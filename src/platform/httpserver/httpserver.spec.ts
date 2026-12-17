@@ -19,6 +19,7 @@ import { createSilentLogger } from '../logger/logger';
 import { assertHttpServer, bootstrapHttpApp } from './http-setup';
 import { internalServerProblem } from './problem-details';
 import { extractRealIp, isRequestSecure, type ProxyAwareRequest } from './proxy';
+import { RAPIDOC_SCRIPT_INTEGRITY, RAPIDOC_SCRIPT_URL } from './rapidoc';
 
 const openApiSummarySchema = z.object({
   openapi: z.string(),
@@ -104,9 +105,15 @@ describe('httpserver', () => {
       expect(docsRes.headers.get('content-type')).toContain('text/html');
       const docsHtml = await docsRes.text();
       expect(docsHtml).toContain('<rapi-doc');
+      expect(docsHtml).toContain(`src="${RAPIDOC_SCRIPT_URL}"`);
+      expect(docsHtml).toContain(`integrity="${RAPIDOC_SCRIPT_INTEGRITY}"`);
       expect(docsHtml).toContain('spec-url="/openapi.json"');
+      expect(docsHtml).toContain('color-scheme="dark"');
       expect(docsHtml).toContain('persist-auth="true"');
       expect(docsHtml).toContain('allow-try="true"');
+      expect(docsHtml).toContain('window.location.origin');
+      expect(docsHtml).toContain("setAttribute('server-url'");
+      expect(docsHtml).toContain("setAttribute('default-api-server'");
       expect(docsHtml).not.toContain('swagger-ui');
 
       const docsHeadRes = await fetch(`${baseUrl}/docs`, { method: 'HEAD' });

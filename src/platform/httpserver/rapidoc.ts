@@ -39,7 +39,7 @@ export function renderRapiDocHtml(options: RenderRapiDocHtmlOptions): string {
         margin: 0;
         padding: 0;
         height: 100%;
-        background: #14171f;
+        background: #1f1f23;
       }
       rapi-doc {
         width: 100%;
@@ -57,11 +57,8 @@ export function renderRapiDocHtml(options: RenderRapiDocHtmlOptions): string {
     <rapi-doc
       id="rapidoc"
       spec-url="${safeSpecUrl}"
-      theme="dark"
-      bg-color="#14171f"
-      text-color="#e5e7eb"
+      color-scheme="dark"
       primary-color="#38bdf8"
-      nav-bg-color="#0f1117"
       render-style="focused"
       show-header="false"
       allow-try="true"
