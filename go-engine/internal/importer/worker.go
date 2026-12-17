@@ -17,10 +17,13 @@ import (
 )
 
 const (
-	MaxImportItems    = 5000
-	MaxNoteTitleRunes = 120
-	MaxNoteBodyRunes  = 5000
+	MaxImportItems                 = 5000
+	MaxNoteTitleRunes              = 120
+	MaxNoteBodyRunes               = 5000
+	sanitizedExecutionErrorMessage = "bulk import failed due to an internal error"
 )
+
+var errLostJobOwnership = errors.New("import job lost processing ownership")
 
 // ImportItem matches the JSON payload stored by NestJS `NoteImportService`
 // inside `note_import_jobs.payload`.
@@ -29,10 +32,11 @@ type ImportItem struct {
 	Body  string `json:"body"`
 }
 
-// Job represents a claimed row from `note_import_jobs`.
+// Job represents a claimed row from `note_import_jobs` with its monotonic attempt lease.
 type Job struct {
 	ID      string
 	OwnerID string
+	Attempt int
 	Payload []byte
 }
 
@@ -211,10 +215,10 @@ func (w *Worker) ProcessNext(ctx context.Context) (bool, error) {
 	start := time.Now()
 	items, parseErr := ParseAndValidateItems(job.Payload)
 	if parseErr != nil {
-		if markErr := w.markJobFailed(ctx, job.ID, parseErr.Error()); markErr != nil {
+		if markErr := w.markJobFailed(ctx, job.ID, job.Attempt, parseErr.Error()); markErr != nil {
 			return true, fmt.Errorf("mark job %s failed: %w", job.ID, markErr)
 		}
-		w.log.Warn("import job rejected due to invalid payload", "job_id", job.ID, "owner_id", job.OwnerID, "err", parseErr)
+		w.log.Warn("import job rejected due to invalid payload", "job_id", job.ID, "owner_id", job.OwnerID, "attempt", job.Attempt, "err", parseErr)
 		return true, nil
 	}
 
@@ -223,10 +227,14 @@ func (w *Worker) ProcessNext(ctx context.Context) (bool, error) {
 		if errors.Is(execErr, context.Canceled) {
 			return true, execErr
 		}
-		if markErr := w.markJobFailed(ctx, job.ID, truncateError(execErr.Error())); markErr != nil {
+		if errors.Is(execErr, errLostJobOwnership) {
+			w.log.Warn("import job lost lease before commit; skipping stale failure write", "job_id", job.ID, "owner_id", job.OwnerID, "attempt", job.Attempt)
+			return true, nil
+		}
+		w.log.Error("import job failed during bulk copy", "job_id", job.ID, "owner_id", job.OwnerID, "attempt", job.Attempt, "err", execErr)
+		if markErr := w.markJobFailed(ctx, job.ID, job.Attempt, sanitizedExecutionErrorMessage); markErr != nil {
 			return true, fmt.Errorf("import job %s failed (%w) and status update failed (%v)", job.ID, execErr, markErr)
 		}
-		w.log.Error("import job failed during bulk copy", "job_id", job.ID, "owner_id", job.OwnerID, "err", execErr)
 		return true, nil
 	}
 
@@ -234,6 +242,7 @@ func (w *Worker) ProcessNext(ctx context.Context) (bool, error) {
 		"import job completed",
 		"job_id", job.ID,
 		"owner_id", job.OwnerID,
+		"attempt", job.Attempt,
 		"imported_count", importedCount,
 		"duration_ms", time.Since(start).Milliseconds(),
 	)
@@ -253,11 +262,11 @@ func (w *Worker) claimNextJob(ctx context.Context) (Job, bool, error) {
 			LIMIT 1
 		)
 		UPDATE note_import_jobs j
-		SET status = 'processing', started_at = NOW(), updated_at = NOW()
+		SET status = 'processing', attempt = j.attempt + 1, started_at = NOW(), updated_at = NOW()
 		FROM next_job
 		WHERE j.id = next_job.id
-		RETURNING j.id::text, j.owner_id, j.payload`,
-	).Scan(&job.ID, &job.OwnerID, &job.Payload)
+		RETURNING j.id::text, j.owner_id, j.attempt, j.payload`,
+	).Scan(&job.ID, &job.OwnerID, &job.Attempt, &job.Payload)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Job{}, false, nil
 	}
@@ -305,15 +314,16 @@ func (w *Worker) executeCopyAndComplete(ctx context.Context, job Job, items []Im
 		     error_message = '',
 		     completed_at = NOW(),
 		     updated_at = NOW()
-		 WHERE id = $1::uuid AND status = 'processing'`,
+		 WHERE id = $1::uuid AND status = 'processing' AND attempt = $3`,
 		job.ID,
 		int(copied),
+		job.Attempt,
 	)
 	if err != nil {
 		return 0, fmt.Errorf("mark job completed: %w", err)
 	}
 	if tag.RowsAffected() != 1 {
-		return 0, fmt.Errorf("import job %s lost processing ownership before commit", job.ID)
+		return 0, errLostJobOwnership
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -322,7 +332,7 @@ func (w *Worker) executeCopyAndComplete(ctx context.Context, job Job, items []Im
 	return int(copied), nil
 }
 
-func (w *Worker) markJobFailed(ctx context.Context, jobID, message string) error {
+func (w *Worker) markJobFailed(ctx context.Context, jobID string, attempt int, message string) error {
 	_, err := w.pool.Exec(
 		ctx,
 		`UPDATE note_import_jobs
@@ -330,15 +340,16 @@ func (w *Worker) markJobFailed(ctx context.Context, jobID, message string) error
 		     error_message = $2,
 		     completed_at = NOW(),
 		     updated_at = NOW()
-		 WHERE id = $1::uuid`,
+		 WHERE id = $1::uuid AND status = 'processing' AND attempt = $3`,
 		jobID,
 		message,
+		attempt,
 	)
 	return err
 }
 
 // ParseAndValidateItems enforces the exact same domain invariants as NestJS `NoteService`
-// (`MAX_NOTE_TITLE_RUNES`, `MAX_NOTE_BODY_RUNES`, bounded batch size) defensively inside Go.
+// (`MAX_NOTE_TITLE_RUNES`, `MAX_NOTE_BODY_RUNES`, trimmed title/body, bounded batch size) defensively inside Go.
 func ParseAndValidateItems(raw []byte) ([]ImportItem, error) {
 	var items []ImportItem
 	if err := json.Unmarshal(raw, &items); err != nil {
@@ -358,21 +369,14 @@ func ParseAndValidateItems(raw []byte) ([]ImportItem, error) {
 		if titleRunes < 1 || titleRunes > MaxNoteTitleRunes {
 			return nil, fmt.Errorf("item[%d].title must be between 1 and %d characters", i, MaxNoteTitleRunes)
 		}
-		if utf8.RuneCountInString(item.Body) > MaxNoteBodyRunes {
+		body := strings.TrimSpace(item.Body)
+		if utf8.RuneCountInString(body) > MaxNoteBodyRunes {
 			return nil, fmt.Errorf("item[%d].body must be at most %d characters", i, MaxNoteBodyRunes)
 		}
 		validated[i] = ImportItem{
 			Title: title,
-			Body:  item.Body,
+			Body:  body,
 		}
 	}
 	return validated, nil
-}
-
-func truncateError(msg string) string {
-	const maxLen = 500
-	if len(msg) <= maxLen {
-		return msg
-	}
-	return msg[:maxLen]
 }

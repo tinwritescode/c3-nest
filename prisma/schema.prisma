@@ -44,6 +44,7 @@ model NoteImportJob {
   id            String    @id @db.Uuid
   ownerId       String    @map("owner_id") @db.Text
   status        String    @default("pending") @db.Text
+  attempt       Int       @default(0)
   payload       Json      @db.JsonB
   totalItems    Int       @default(0) @map("total_items")
   importedCount Int       @default(0) @map("imported_count")

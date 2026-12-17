@@ -20,6 +20,8 @@ import {
 import { parseOwnerId } from '../domain/note.model';
 import { MemoryNoteRepository } from '../domain/note.repository';
 import { InProcessNoteExporter } from '../domain/note-export.port';
+import { parseNoteImportJobId } from '../domain/note-import.model';
+import { MemoryNoteImportRepository } from '../domain/note-import.repository';
 import {
   GO_ENGINE_INTERNAL_SECRET_HEADER,
   GO_ENGINE_REQUEST_ID_HEADER,
@@ -90,7 +92,8 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
     const aliceToken = (await tokenManager.issue({ userId: 'alice', role: 'member' })).accessToken;
     const bobToken = (await tokenManager.issue({ userId: 'bob', role: 'member' })).accessToken;
 
-    const srv = await startTestServer({ cfg, tokenManager });
+    const importRepo = new MemoryNoteImportRepository();
+    const srv = await startTestServer({ cfg, tokenManager, noteImportRepository: importRepo });
     try {
       // Unauthenticated access rejected with 401.
       const unauthExport = await fetch(`${srv.baseUrl}/api/v1/notes/export.csv`);
@@ -150,8 +153,8 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
       const idemKey = `import-${randomUUID()}`;
       const importBody = JSON.stringify({
         items: [
-          { title: 'Batch 1', body: 'First' },
-          { title: 'Batch 2', body: 'Second' },
+          { title: '  Batch 1  ', body: '  First  ' },
+          { title: 'Batch 2', body: '\nSecond\t' },
         ],
       });
       const enqueueRes = await fetch(`${srv.baseUrl}/api/v1/notes/imports`, {
@@ -169,6 +172,10 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
       expect(job.total_items).toBe(2);
       expect(job.imported_count).toBe(0);
       expect(enqueueRes.headers.get('location')).toBe(`/api/v1/notes/imports/${job.id}`);
+      expect(importRepo.getStoredItems(parseNoteImportJobId(job.id))).toEqual([
+        { title: 'Batch 1', body: 'First' },
+        { title: 'Batch 2', body: 'Second' },
+      ]);
 
       // Replaying with the same Idempotency-Key returns cached 202 + Location + Idempotency-Replayed.
       const replayRes = await fetch(`${srv.baseUrl}/api/v1/notes/imports`, {
@@ -430,10 +437,11 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
       });
 
       try {
-        // 1. Enqueue 25 notes via NestJS -> Postgres Outbox -> wakes live Go worker.
+        // 1. Enqueue 25 notes (including leading/trailing title & body whitespace to verify
+        //    trimming parity with NoteService.validateBody) via NestJS -> Postgres Outbox -> Go worker.
         const items = Array.from({ length: 25 }, (_, i) => ({
-          title: `Hybrid Note #${i + 1}, "Go+TS"`,
-          body: `Row ${i + 1}\nCopied by pgx.CopyFrom`,
+          title: `  Hybrid Note #${i + 1}, "Go+TS"  `,
+          body: `  Row ${i + 1}\nCopied by pgx.CopyFrom  `,
         }));
         const idemKey = `hybrid-import-${randomUUID()}`;
         const enqueueRes = await fetch(`${srv.baseUrl}/api/v1/notes/imports`, {
@@ -476,6 +484,8 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
         expect(listRes.status).toBe(200);
         const page = await parseJsonResponse(listRes, cursorNotePageResponseSchema);
         expect(page.items).toHaveLength(25);
+        const note1 = page.items.find((n) => n.title === 'Hybrid Note #1, "Go+TS"');
+        expect(note1?.body).toBe('Row 1\nCopied by pgx.CopyFrom');
 
         // 4. Stream CSV through NestJS -> live Go engine -> Postgres -> client,
         //    and assert BYTE-FOR-BYTE parity with InProcessNoteExporter (TS fallback)!
@@ -514,5 +524,5 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
       ]);
       await prismaService.disconnect();
     }
-  });
+  }, 30_000);
 });

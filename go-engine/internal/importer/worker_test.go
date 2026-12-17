@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/csv"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -21,7 +22,7 @@ import (
 )
 
 func TestParseAndValidateItems(t *testing.T) {
-	validJSON := []byte(`[{"title":"  Hello 🚀 ","body":"world"}]`)
+	validJSON := []byte(`[{"title":"  Hello 🚀 ","body":"  world \n "}]`)
 	items, err := ParseAndValidateItems(validJSON)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -173,6 +174,27 @@ func TestWorkerAndExporterPostgreSQLIntegration(t *testing.T) {
 	}
 	if statusB != "completed" || countB != 2 {
 		t.Fatalf("expected recovered jobStale completed with 2 rows, got status=%q count=%d", statusB, countB)
+	}
+
+	// Prove stale-attempt fencing (S1): a late worker holding an older attempt lease
+	// cannot insert duplicate notes or overwrite a completed job back to failed.
+	staleClaim := Job{ID: jobStale.String(), OwnerID: ownerB, Attempt: 0}
+	if _, err := worker.executeCopyAndComplete(ctx, staleClaim, []ImportItem{{Title: "Dup", Body: "No"}}); !errors.Is(err, errLostJobOwnership) {
+		t.Fatalf("expected errLostJobOwnership for stale attempt, got %v", err)
+	}
+	if err := worker.markJobFailed(ctx, jobStale.String(), 0, sanitizedExecutionErrorMessage); err != nil {
+		t.Fatalf("stale markJobFailed returned unexpected error: %v", err)
+	}
+	var fencedStatus string
+	var fencedCount, ownerBNotes int
+	if err := pool.QueryRow(ctx, `SELECT status, imported_count FROM note_import_jobs WHERE id = $1`, jobStale).Scan(&fencedStatus, &fencedCount); err != nil {
+		t.Fatalf("re-query jobStale: %v", err)
+	}
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM notes WHERE owner_id = $1`, ownerB).Scan(&ownerBNotes); err != nil {
+		t.Fatalf("count ownerB notes: %v", err)
+	}
+	if fencedStatus != "completed" || fencedCount != 2 || ownerBNotes != 2 {
+		t.Fatalf("stale attempt corrupted completed job: status=%q count=%d notes=%d", fencedStatus, fencedCount, ownerBNotes)
 	}
 
 	if err := pool.QueryRow(ctx, `SELECT status, error_message FROM note_import_jobs WHERE id = $1`, jobBad).Scan(&statusBad, &errBad); err != nil {

@@ -158,7 +158,7 @@ export function validateNoteImportItems(
         `items[${i}].title must be between 1 and ${MAX_NOTE_TITLE_RUNES} characters`,
       );
     }
-    const body = raw.body ?? '';
+    const body = (raw.body ?? '').trim();
     if (countCodePoints(body) > MAX_NOTE_BODY_RUNES) {
       throw new InvalidNoteImportBatchError(
         `items[${i}].body must be at most ${MAX_NOTE_BODY_RUNES} characters`,

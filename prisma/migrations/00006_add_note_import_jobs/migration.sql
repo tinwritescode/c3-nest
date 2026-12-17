@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS note_import_jobs (
     owner_id       TEXT        NOT NULL,
     status         TEXT        NOT NULL DEFAULT 'pending'
                                CHECK (status IN ('pending', 'processing', 'completed', 'failed')),
+    attempt        INTEGER     NOT NULL DEFAULT 0,
     payload        JSONB       NOT NULL,
     total_items    INTEGER     NOT NULL DEFAULT 0,
     imported_count INTEGER     NOT NULL DEFAULT 0,
