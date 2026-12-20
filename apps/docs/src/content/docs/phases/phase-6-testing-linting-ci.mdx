@@ -26,21 +26,17 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 
 3. **Static Analysis & GitHub Actions CI (`.github/workflows/ci.yml`)**
 
-   Every PR runs:
-   - `bunx prisma validate && bunx prisma generate`
-   - `bun run check` (Biome format + lint with `noExplicitAny: "error"`)
-   - `bun run typecheck` (`tsc --noEmit` strict mode)
-   - `docker compose config -q`
-   - `bun run test:guard` (Safe-Drop migration policy)
-   - `TEST_DATABASE_URL=... bun test` against a PostgreSQL 16 service container
-   - `bun run build` + Astro Starlight `web` static site build
+   Every PR runs Nx with a local cache only (no Nx Cloud), on the projects the change affects:
+   - `bun run fmt:check` (Biome format), `nx run api:prisma:validate`, `docker compose config -q`
+   - `nx affected -t lint typecheck test build`: Biome lint with `noExplicitAny: "error"`, `tsc --noEmit` strict mode, `bun test` (including the Safe-Drop migration guard) and Go race tests against a PostgreSQL 16 service container, the API bundle, the Go binary and the Starlight docs build
+   - `nx affected -t docker-build`: the API, Go engine and docs images
 
-4. **Differential 1:1 Parity Proof (`bun run prove:parity`)**
+4. **Differential 1:1 Parity Proof (`nx run api:prove:parity`)**
 
-   `scripts/prove-parity.ts` boots the original Go C3 server and C3 NestJS side-by-side on separate ephemeral ports and isolated PostgreSQL databases, firing identical HTTP requests at both and asserting 1:1 equivalence across every RFC standard.
+   `apps/api/scripts/prove-parity.ts` boots the original Go C3 server and C3 NestJS side-by-side on separate ephemeral ports and isolated PostgreSQL databases, firing identical HTTP requests at both and asserting 1:1 equivalence across every RFC standard.
 
 </Steps>
 
 <Aside type="tip" title="Run Everything Locally">
-  Execute `make ci` before pushing to run the exact checks enforced by GitHub Actions.
+  Execute `make ci` before pushing to run the same checks on every project, or `bunx nx affected -t lint typecheck test build` for only what your branch touches.
 </Aside>
