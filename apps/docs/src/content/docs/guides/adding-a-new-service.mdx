@@ -32,8 +32,9 @@ Answer these six questions before creating files:
 2. **`domain/<feature>.repository.ts`** — Consumer-owned repository interface + `Memory<Feature>Repository`.
 3. **`domain/<feature>.service.ts`** — Pure business rules + `domain/<feature>.service.spec.ts`.
 4. **`infrastructure/prisma-<feature>.repository.ts`** — Thin Prisma 7 adapter + real Postgres spec (`prisma-<feature>.repository.spec.ts`).
-5. **`presentation/<feature>.dto.ts` & `<feature>.controller.ts`** — Single-source-of-truth Zod DTOs (`createZodDto`), `@RequireBearerAuth()`, `@UseInterceptors(IdempotencyInterceptor)`, RFC 9457 domain error mapping, and HTTP tests.
+5. **`presentation/<feature>.dto.ts` & `<feature>.controller.ts`** — Single-source-of-truth Zod DTOs (`createZodDto`), `@RequireBearerAuth()`, `@UseInterceptors(IdempotencyInterceptor)`, RFC 9457 domain error mapping, and HTTP tests. Tag each operation `@CoreApi()` or `@TsExtension()` and list its problem statuses with `@ApiProblemResponses(...)`.
 6. **Wire in `src/app.module.ts` and `src/main.ts`** — Inject the concrete Prisma repository once in the Composition Root.
+7. **Regenerate the API contract** — Run `bunx nx run api-contract:generate` and commit `libs/api-contract/src/generated`.
 
 </Steps>
 
