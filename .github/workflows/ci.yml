@@ -16,6 +16,8 @@ concurrency:
 env:
   # Local cache only: no Nx Cloud, no remote cache.
   NX_NO_CLOUD: true
+  # Nx 24 keeps its cache under ~/.nx by default; pin it in the workspace so actions/cache can save it.
+  NX_CACHE_DIRECTORY: .nx/cache
 
 jobs:
   affected:
