@@ -97,6 +97,7 @@ An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Applications live under `
 | `api`          | `apps/api`          | `scope:api`, `type:app`            | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `openapi`, `prove:parity`, `docker-build` |
 | `go-engine`    | `apps/go-engine`    | `scope:api`, `type:app`            | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build`                                                            |
 | `api-contract` | `libs/api-contract` | `scope:shared`, `type:data-access` | `generate`, `generate:check`, `test`, `typecheck`                                                                                     |
+| `oxc`          | `tools/oxc`         | `scope:shared`, `type:util`        | `lint`, `typecheck`, `test`                                                                                                           |
 | `docs`         | `apps/docs`         | `scope:shared`, `type:app`         | `dev`, `build`, `preview`, `docker-build`                                                                                             |
 
 ```text
@@ -177,7 +178,7 @@ bunx nx run docs:dev       # Serves interactive docs at http://localhost:4321
 Useful Nx commands:
 
 ```bash
-bunx nx show projects                  # api, go-engine, docs, oxc
+bunx nx show projects                  # api, go-engine, docs, api-contract, oxc
 bunx nx show project api               # Every inferred target of a project
 bunx nx graph                          # Project graph in the browser
 bunx nx run go-engine:serve            # Go engine (make go-run)

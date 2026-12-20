@@ -128,11 +128,12 @@ jobs:
           path: C3
           persist-credentials: false
 
-      - name: Set up Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Set up Bun and Node (mise.toml)
+        uses: jdx/mise-action@v5
         with:
-          bun-version: '1.4.4'
+          install_args: bun node
 
+      # Go C3 decides its own Go version, not mise.toml.
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
