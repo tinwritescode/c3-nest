@@ -19,7 +19,7 @@
 
 **C3 NestJS** is a 1:1 architectural and wire-protocol remake of [C3](https://github.com/tinwritescode/C3) written in **NestJS + TypeScript on Bun + Prisma 7**, designed around the same three core principles:
 
-1. **Don't Reinvent the Wheel** — Compose battle-tested libraries (`@nestjs/core`, `@nestjs/swagger`, `nestjs-zod`, `zod`, `rapidoc`, `jose`, `prisma` + `@prisma/adapter-pg`, `pino`, `@biomejs/biome`) behind narrow, testable seams.
+1. **Don't Reinvent the Wheel** — Compose battle-tested libraries (`@nestjs/core`, `@nestjs/swagger`, `nestjs-zod`, `zod`, `rapidoc`, `jose`, `prisma` + `@prisma/adapter-pg`, `pino`, `oxlint`, `oxfmt`) behind narrow, testable seams.
 2. **Strict Separation of Concerns (SoC) & DRY** — Organize features as vertical slices (`apps/api/src/modules/note/`) where domain models and business services (`domain/`) have **zero NestJS, Express, HTTP, JWT, or Prisma imports**, wired once in a thin Composition Root (`apps/api/src/main.ts`).
 3. **Production Reliability & IETF Standards** — Ship the mechanisms real production APIs require: `Idempotency-Key` deduplication (with RFC 9651 quoted strings), `ETag`/`If-Match` optimistic locking, keyset cursor pagination (wire-compatible with Go C3!), 3-tier rate limiting, advisory-locked startup migrations, and an automated CI guard against unsafe schema drops.
 
@@ -83,7 +83,7 @@ Every API convention maps directly to an official specification rather than ad-h
 | **PostgreSQL & ORM**            | [**Prisma 7**](https://www.prisma.io/) + [`@prisma/adapter-pg`](https://www.prisma.io/docs/orm/overview/databases/postgresql) + [`pg`](https://node-postgres.com/)                                | Type-safe Prisma Client, `pg.Pool` tuning, composite keyset & atomic `COALESCE` optimistic queries                                                                               |
 | **Migrations**                  | `apps/api/src/platform/database/migrator.ts` (`_prisma_migrations` + `prisma migrate deploy` verified) + `migration-guard.ts`                                                                     | Startup auto-migrations over `pg.Pool` under Postgres session advisory lock `72707369` (verified compatible with `bunx prisma migrate deploy`) + CI Safe-Drop policy enforcement |
 | **Logging & Config**            | [`pino`](https://getpino.io/) + `zod` env parser                                                                                                                                                  | Structured JSON/pretty logging; typed env config with Go-style durations (`10s`, `24h`) & production `JWT_SECRET` guard                                                          |
-| **Monorepo, Testing & Linting** | [**Nx 24**](https://nx.dev) (local cache, `nx affected`), `bun test`, `go test -race`, [**Biome**](https://biomejs.dev/), `tsc --noEmit`                                                          | Fast unit & real PostgreSQL 16 integration tests, zero-`any` linting & formatting                                                                                                |
+| **Monorepo, Testing & Linting** | [**Nx 24**](https://nx.dev) (local cache, `nx affected`), `bun test`, `go test -race`, [**Oxc**](https://oxc.rs/) (oxlint, oxfmt), TypeScript 6 strict                                            | Fast unit & real PostgreSQL 16 integration tests, zero-`any` linting & formatting                                                                                                |
 | **Docs Frontend**               | [**Astro Starlight**](https://starlight.astro.build/) + `starlight-theme-vintage`                                                                                                                 | 6-phase interactive learning guide, engineering playbooks, Pagefind search, View Transitions                                                                                     |
 
 ---
@@ -104,8 +104,13 @@ c3-nest/
 ├── package.json / bun.lock / bunfig.toml     # Bun workspaces (apps/*, libs/*), one lockfile, hoisted node_modules
 ├── go.work                                   # Go workspace (used by @nx-go/nx-go to infer the Go project)
 ├── tsconfig.json                             # API compiler options (Bun and Vercel read it from the repo root)
-├── biome.json                                # Formatting + zero-any linting
+├── tsconfig.base.json                        # Strict TypeScript checks every project extends
+├── .oxlintrc.jsonc, .oxfmtrc.jsonc           # Linting and formatting (see tools/oxc/README.md)
+├── lefthook.yml, .commitlintrc.json          # Git hooks and commit message rules
+├── mise.toml                                 # Bun, Node and Go versions
 ├── api/index.ts                              # Vercel serverless entrypoint (re-exports apps/api/src/serverless.ts)
+├── tools/oxc/                                # Local oxlint rules and tests of the lint and format configs
+├── renovate.json                             # Weekly grouped dependency updates
 ├── vercel.json / .vercelignore               # Vercel deployment of the API (project root = repo root)
 ├── docker-compose.yml                        # Local PostgreSQL 16 (+ Adminer, + Go engine profiles)
 ├── .github/workflows/ci.yml                  # CI: nx affected lint/typecheck/test/build + Docker images
@@ -154,7 +159,8 @@ C3 NestJS enforces the exact same **two-phase Expand–Contract (Deprecate-befor
 
 ```bash
 cp .env.example .env       # Nx loads the root .env into every task
-bun install                # One install for every project
+mise install               # Bun, Node and Go at the pinned versions (https://mise.jdx.dev)
+bun install                # One install for every project; also installs the git hooks
 bunx nx run api:prisma:generate
 make up                    # Starts PostgreSQL 16 (or `make db-tools` for Adminer on :8081)
 bunx nx run api:dev        # Runs advisory-locked migrations, serves API + RapiDoc at http://localhost:8080/docs
@@ -169,7 +175,7 @@ bunx nx run docs:dev       # Serves interactive docs at http://localhost:4321
 Useful Nx commands:
 
 ```bash
-bunx nx show projects                  # api, go-engine, docs
+bunx nx show projects                  # api, go-engine, docs, oxc
 bunx nx show project api               # Every inferred target of a project
 bunx nx graph                          # Project graph in the browser
 bunx nx run go-engine:serve            # Go engine (make go-run)
@@ -218,11 +224,11 @@ curl -i -X POST "$BASE/api/v1/notes/imports" \
 ## Quality Gates, Tests & 1:1 Parity Proof
 
 ```bash
-# Run all CI checks locally (Biome format, Prisma validate, then lint, typecheck, test, build of every project)
+# Run all CI checks locally (oxfmt format, Prisma validate, then lint, typecheck, test, build of every project)
 make ci
 
 # What CI runs: only projects affected since main
-bunx nx affected -t lint typecheck test build
+bunx nx affected -t lint lint:eslint typecheck test build
 
 # Include real PostgreSQL 16 integration tests (API and Go engine)
 TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disable" bunx nx run-many -t test

@@ -38,8 +38,8 @@ Instead of hand-rolling HTTP routers, JWT parsers, loggers, or ad-hoc error wrap
     seams, advisory-locked startup auto-migrations, and an automated Safe-Drop CI guard.
   </Card>
   <Card title="Strict Layer Separation & CI" icon="setting">
-    Domain services have zero NestJS, HTTP, JWT, or Prisma imports. GitHub Actions runs Biome, `tsc
-    --noEmit`, `prisma validate`, Safe-Drop guard, and `bun test` against Postgres 16.
+    Domain services have zero NestJS, HTTP, JWT, or Prisma imports. GitHub Actions runs oxlint,
+    oxfmt, `tsc --noEmit`, `prisma validate`, Safe-Drop guard, and `bun test` against Postgres 16.
   </Card>
 </CardGrid>
 
@@ -73,7 +73,7 @@ Instead of hand-rolling HTTP routers, JWT parsers, loggers, or ad-hoc error wrap
   />
   <LinkCard
     title="Phase 6 — Testing, Linting & GitHub Actions CI"
-    description="bun test unit & Postgres 16 integration suites, Biome, tsc, and live Go-vs-NestJS 1:1 parity proof."
+    description="bun test unit & Postgres 16 integration suites, oxlint, oxfmt, tsc, and live Go-vs-NestJS 1:1 parity proof."
     href="/phases/phase-6-testing-linting-ci/"
   />
 </CardGrid>

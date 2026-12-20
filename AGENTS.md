@@ -6,10 +6,13 @@ Rules for agents working in this repo. The full rule system (per-project AGENTS.
 
 Nx 24 monorepo on Bun workspaces; local Nx cache only (no Nx Cloud).
 
-- Projects: `api` (`apps/api`, NestJS + Prisma), `go-engine` (`apps/go-engine`, via `@nx-go/nx-go` and `go.work`), `docs` (`apps/docs`, Starlight). New libraries go under `libs/`.
+- Projects: `api` (`apps/api`, NestJS + Prisma), `go-engine` (`apps/go-engine`, via `@nx-go/nx-go` and `go.work`), `docs` (`apps/docs`, Starlight), `oxc` (`tools/oxc`, local lint rules). New libraries go under `libs/`.
 - Tag every project by scope (`scope:web`, `scope:api`, `scope:shared`) and type (`type:app`, `type:feature`, `type:data-access`, `type:ui`, `type:util`), in its `package.json` `nx` field or `project.json`.
-- Run work through Nx: `bunx nx run <project>:<target>`, `bunx nx affected -t lint typecheck test build` (what CI runs). `bunx nx show project <name>` lists a project's targets.
+- Run work through Nx: `bunx nx run <project>:<target>`, `bunx nx affected -t lint typecheck test build` (what CI runs, plus `lint:eslint`). `bunx nx show project <name>` lists a project's targets.
 - Postgres-backed tests run when `TEST_DATABASE_URL` is set; use a throwaway Postgres 16 on a random free port.
+- oxfmt formats (`bun run fmt`) and oxlint lints; add repo-specific rules and tests in `tools/oxc` (see its README). ESLint runs only the rules oxlint cannot.
+- Every `tsconfig.json` gets its strictness from `tsconfig.base.json`. TypeScript stays on 6.x (ADR 0005).
+- Commit messages follow Conventional Commits. Lefthook formats, lints and typechecks what a commit touches; `mise install` gives the pinned Bun, Node and Go.
 - Vercel serves the API from the repo root: keep `api/index.ts`, `vercel.json` and the API compiler options in the root `tsconfig.json` (`apps/api/tsconfig.json` extends it).
 
 ## Agent skills
