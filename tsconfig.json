@@ -1,10 +1,26 @@
+// Compiler options for the NestJS API (apps/api extends this file).
+// They live at the repo root because Bun and Vercel run the API's serverless entrypoint
+// (api/index.ts) from here and read only this file, without following "extends".
+// Not a project: "files" is empty; other projects keep their own tsconfig.
 {
-  // Solution file: each project under apps/ has its own tsconfig.json.
-  // Bun reads compilerOptions from the tsconfig in its working directory, and Vercel runs
-  // api/index.ts from the repo root, so NestJS's legacy decorator settings are repeated here.
   "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023"],
+    "types": ["bun", "node"],
     "experimentalDecorators": true,
-    "emitDecoratorMetadata": true
+    "emitDecoratorMetadata": true,
+    "strict": true,
+    "strictNullChecks": true,
+    "noImplicitAny": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedIndexedAccess": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true
   },
   "files": []
 }

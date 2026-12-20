@@ -8,10 +8,12 @@ import type { AppLogger } from '../logger/logger';
 /**
  * Locates `prisma/migrations` from the process working directory: the API project root
  * (local runs, Docker image) or the repository root (Vercel runs `api/index.ts` from there).
+ * Both paths are written as literal `process.cwd()` expressions so Vercel's file tracer
+ * bundles the migrations with the serverless function.
  */
-export function resolveMigrationsDir(cwd: string = process.cwd()): string {
-  const projectDir = resolve(cwd, 'prisma', 'migrations');
-  const repoRootDir = resolve(cwd, 'apps', 'api', 'prisma', 'migrations');
+export function resolveMigrationsDir(): string {
+  const projectDir = resolve(process.cwd(), 'prisma', 'migrations');
+  const repoRootDir = resolve(process.cwd(), 'apps', 'api', 'prisma', 'migrations');
   return !existsSync(projectDir) && existsSync(repoRootDir) ? repoRootDir : projectDir;
 }
 
