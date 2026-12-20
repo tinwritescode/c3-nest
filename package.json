@@ -18,6 +18,8 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@nx-go/nx-go": "24.0.0",
-    "nx": "24.1.1"
+    "@oxlint/plugins": "1.98.0",
+    "nx": "24.1.1",
+    "oxlint": "1.98.0"
   }
 }

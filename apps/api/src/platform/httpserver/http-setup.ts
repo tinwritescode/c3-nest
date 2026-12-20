@@ -10,6 +10,7 @@ import YAML from 'yaml';
 import { type AppConfig, isProduction, parseByteLimit } from '../../config/config';
 import { BEARER_SCHEME_NAME } from '../auth/auth.types';
 import type { AppLogger } from '../logger/logger';
+import { API_SURFACE_TAG_DESCRIPTIONS } from './api-surface';
 import {
   C3ValidationPipe,
   createUnsupportedMediaTypeSentinel,
@@ -19,6 +20,7 @@ import {
   ProblemDetailsFilter,
   sendProblemResponse,
 } from './problem-details';
+import { documentHttpStack, PROBLEM_MODELS } from './problem-responses';
 import { isRequestSecure } from './proxy';
 import { renderRapiDocHtml } from './rapidoc';
 import { createIpRateLimiter } from './rate-limiter';
@@ -43,6 +45,16 @@ export interface HttpSetupHandle {
 export function normalizeRoutePath(rawPath: string): string {
   const withoutTrailing = rawPath.replace(/\/+$/, '');
   return (withoutTrailing === '' ? '/' : withoutTrailing).toLowerCase();
+}
+
+/** Health checks and the API docs stay reachable when an IP is over its limit. */
+function isRateLimitedPath(rawPath: string): boolean {
+  const normalized = normalizeRoutePath(rawPath);
+  return !(
+    normalized === '/healthz' ||
+    normalized === '/docs' ||
+    normalized.startsWith('/openapi')
+  );
 }
 
 function isExpressApp(value: unknown): value is express.Express {
@@ -349,12 +361,7 @@ export async function bootstrapHttpApp(options: {
       rps: cfg.rateLimitRps * 4,
       burst: cfg.rateLimitBurst * 4,
       trustProxyHeaders: cfg.trustProxyHeaders,
-      skip: (req) => {
-        const normalized = normalizeRoutePath(req.path);
-        return (
-          normalized === '/healthz' || normalized === '/docs' || normalized.startsWith('/openapi')
-        );
-      },
+      skip: (req) => !isRateLimitedPath(req.path),
     });
     expressApp.use(edgeLimiter.middleware);
     disposables.push(edgeLimiter.dispose);
@@ -554,15 +561,20 @@ export async function bootstrapHttpApp(options: {
           'Clerk session JWT (AUTH_PROVIDER=clerk) or local dev JWT from POST /api/v1/auth/token (AUTH_PROVIDER=local). Paste only the raw token in RapiDoc; persisted across reloads.',
       },
       BEARER_SCHEME_NAME,
-    )
-    .build();
+    );
+  for (const [tag, description] of Object.entries(API_SURFACE_TAG_DESCRIPTIONS)) {
+    swaggerBuilder.addTag(tag, description);
+  }
 
-  const rawDocument = SwaggerModule.createDocument(app, swaggerBuilder);
-  const cleanedDocument = cleanupOpenApiDoc(rawDocument);
+  const rawDocument = SwaggerModule.createDocument(app, swaggerBuilder.build(), {
+    extraModels: PROBLEM_MODELS,
+  });
+  const cleanedDocument = cleanupOpenApiDoc(rawDocument, { version: '3.1' });
   const openApiDocument: OpenAPIObject = {
     ...cleanedDocument,
     openapi: '3.1.0',
   };
+  documentHttpStack({ document: openApiDocument, isRateLimited: isRateLimitedPath });
 
   const openApiJson = JSON.stringify(openApiDocument, null, 2);
   const openApiYaml = YAML.stringify(openApiDocument);

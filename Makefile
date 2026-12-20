@@ -1,4 +1,4 @@
-.PHONY: up down db-tools hybrid-up docs docs-build prisma-gen prisma-check test typecheck fmt fmt-check lint ci affected run build parity go-run go-test go-vet go-build graph
+.PHONY: up down db-tools hybrid-up docs docs-build prisma-gen prisma-check test typecheck fmt fmt-check lint ci affected run build parity go-run go-test go-vet go-build graph contract
 
 NX = bunx nx
 
@@ -44,6 +44,10 @@ lint:
 build:
 	$(NX) run-many -t build
 
+# Regenerate libs/api-contract after changing an endpoint or DTO.
+contract:
+	$(NX) run api-contract:generate
+
 parity:
 	$(NX) run api:prove:parity
 
@@ -67,7 +71,7 @@ graph:
 
 # Only the projects touched since origin/main (what CI runs).
 affected:
-	$(NX) affected -t lint typecheck test build
+	$(NX) affected -t generate:check lint typecheck test build
 
 ci: fmt-check prisma-check
-	$(NX) run-many -t lint typecheck test build
+	$(NX) run-many -t generate:check lint typecheck test build

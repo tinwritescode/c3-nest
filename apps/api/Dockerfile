@@ -6,7 +6,7 @@ FROM oven/bun:1-alpine AS builder
 WORKDIR /src
 
 COPY package.json bun.lock bunfig.toml tsconfig.json ./
-COPY --parents apps/*/package.json ./
+COPY --parents apps/*/package.json libs/*/package.json ./
 RUN bun install --frozen-lockfile --filter @c3/api
 
 WORKDIR /src/apps/api

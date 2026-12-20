@@ -6,9 +6,11 @@ Rules for agents working in this repo. The full rule system (per-project AGENTS.
 
 Nx 24 monorepo on Bun workspaces; local Nx cache only (no Nx Cloud).
 
-- Projects: `api` (`apps/api`, NestJS + Prisma), `go-engine` (`apps/go-engine`, via `@nx-go/nx-go` and `go.work`), `docs` (`apps/docs`, Starlight). New libraries go under `libs/`.
+- Projects: `api` (`apps/api`, NestJS + Prisma), `go-engine` (`apps/go-engine`, via `@nx-go/nx-go` and `go.work`), `docs` (`apps/docs`, Starlight), `api-contract` (`libs/api-contract`, the web's generated API client). New libraries go under `libs/`.
 - Tag every project by scope (`scope:web`, `scope:api`, `scope:shared`) and type (`type:app`, `type:feature`, `type:data-access`, `type:ui`, `type:util`), in its `package.json` `nx` field or `project.json`.
 - Run work through Nx: `bunx nx run <project>:<target>`, `bunx nx affected -t lint typecheck test build` (what CI runs). `bunx nx show project <name>` lists a project's targets.
+- The API owns the contract (ADR 0003): after changing an endpoint or DTO, run `bunx nx run api-contract:generate` and commit the result. Never edit `libs/api-contract/src/generated`, and never write API types, API schemas or query keys by hand; see `libs/api-contract/README.md`.
+- Tag every API operation with `@CoreApi()` (same wire behaviour as Go C3, compared by `api:prove:parity`) or `@TsExtension()` (ADR 0007), and declare the problem statuses its handler raises with `@ApiProblemResponses(...)`.
 - Postgres-backed tests run when `TEST_DATABASE_URL` is set; use a throwaway Postgres 16 on a random free port.
 - Vercel serves the API from the repo root: keep `api/index.ts`, `vercel.json` and the API compiler options in the root `tsconfig.json` (`apps/api/tsconfig.json` extends it).
 
