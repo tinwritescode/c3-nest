@@ -61,7 +61,7 @@ export async function runMigrations(options: {
   const migrationDirs = entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
   const client = await pool.connect();
   const applied: AppliedMigration[] = [];

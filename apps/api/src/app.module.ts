@@ -25,15 +25,15 @@ export interface AppModuleOptions {
   readonly cfg: AppConfig;
   readonly log: AppLogger;
   readonly noteRepository: NoteRepository;
-  readonly noteExporter?: NoteCsvExporter;
-  readonly noteImportRepository?: NoteImportRepository;
-  readonly noteImportWakeNotifier?: NoteImportWakeNotifier;
+  readonly noteExporter?: NoteCsvExporter | undefined;
+  readonly noteImportRepository?: NoteImportRepository | undefined;
+  readonly noteImportWakeNotifier?: NoteImportWakeNotifier | undefined;
   readonly idempotencyStore: IdempotencyStore;
-  readonly prismaService?: PrismaService;
-  readonly verifier?: AuthVerifier;
-  readonly tokenManager?: LocalTokenManager;
-  readonly demoCredentials?: DemoCredentials;
-  readonly mountLocalTokenRoute?: boolean;
+  readonly prismaService?: PrismaService | undefined;
+  readonly verifier?: AuthVerifier | undefined;
+  readonly tokenManager?: LocalTokenManager | undefined;
+  readonly demoCredentials?: DemoCredentials | undefined;
+  readonly mountLocalTokenRoute?: boolean | undefined;
 }
 
 @Global()

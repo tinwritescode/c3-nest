@@ -27,9 +27,9 @@ const IMPORT_JOB_SELECT_COLUMNS = Prisma.sql`
 `;
 
 const rawImportJobRowSchema = z.object({
-  id: z.string().refine(isNoteImportJobId, { message: 'invalid import job UUID from database' }),
-  owner_id: z.string().refine(isOwnerId, { message: 'invalid owner_id from database' }),
-  status: z.string().refine(isNoteImportJobStatus, { message: 'invalid import job status' }),
+  id: z.string().refine(isNoteImportJobId, { error: 'invalid import job UUID from database' }),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
+  status: z.string().refine(isNoteImportJobStatus, { error: 'invalid import job status' }),
   total_items: z.coerce.number().int(),
   imported_count: z.coerce.number().int(),
   error_message: z.string(),
@@ -130,7 +130,7 @@ export class PrismaNoteImportRepository implements NoteImportRepository {
         return rawRowToDomainJob(row);
       });
     } catch (err) {
-      translateCancellation(err);
+      return translateCancellation(err);
     }
   }
 }

@@ -81,7 +81,7 @@ export async function validateMigrationsDir(migrationsDir: string): Promise<void
  *     referencing an existing earlier migration version.
  */
 export function validateMigrations(entries: readonly MigrationFileEntry[]): void {
-  const sorted = [...entries].sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const sorted = entries.toSorted((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   const versions = new Map<bigint, string>();
 
   for (const entry of sorted) {

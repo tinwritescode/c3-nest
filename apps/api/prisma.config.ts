@@ -7,6 +7,7 @@ export default defineConfig({
   },
   datasource: {
     url:
-      process.env.DATABASE_URL ?? 'postgres://postgres:postgres@localhost:5432/c3?sslmode=disable',
+      process.env['DATABASE_URL'] ??
+      'postgres://postgres:postgres@localhost:5432/c3?sslmode=disable',
   },
 });

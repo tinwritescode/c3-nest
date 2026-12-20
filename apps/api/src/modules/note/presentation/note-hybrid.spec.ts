@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve as resolvePath } from 'node:path';
 
 import { z } from 'zod';
 
@@ -46,7 +46,7 @@ const problemSchema = z.object({
 });
 
 async function allocateFreePort(): Promise<number> {
-  return new Promise<number>((resolvePort, reject) => {
+  return new Promise<number>((resolve, reject) => {
     const srv = createNetServer();
     srv.unref();
     srv.on('error', reject);
@@ -62,7 +62,7 @@ async function allocateFreePort(): Promise<number> {
           reject(closeErr);
           return;
         }
-        resolvePort(port);
+        resolve(port);
       });
     });
   });
@@ -264,7 +264,7 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
       res.end();
     });
 
-    await new Promise<void>((resolveListen) => stubGoServer.listen(0, '127.0.0.1', resolveListen));
+    await new Promise<void>((resolve) => stubGoServer.listen(0, '127.0.0.1', resolve));
     const stubPort = getBoundPort(stubGoServer);
     const stubUrl = `http://127.0.0.1:${stubPort}`;
 
@@ -346,12 +346,12 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
       expect(resilientImportRes.status).toBe(202);
     } finally {
       await srv.close();
-      await new Promise<void>((resolveClose) => stubGoServer.close(() => resolveClose()));
+      await new Promise<void>((resolve) => stubGoServer.close(() => resolve()));
     }
   });
 
   test('LIVE End-to-End Hybrid NestJS (Bun+Prisma) <-> Go Engine binary <-> PostgreSQL 16', async () => {
-    const testDbUrl = process.env.TEST_DATABASE_URL?.trim();
+    const testDbUrl = process.env['TEST_DATABASE_URL']?.trim();
     if (!testDbUrl) {
       return;
     }
@@ -369,13 +369,13 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
     try {
       await runMigrations({
         pool: prismaService.pool,
-        migrationsDir: resolve(process.cwd(), 'prisma', 'migrations'),
+        migrationsDir: resolvePath(process.cwd(), 'prisma', 'migrations'),
         log,
       });
 
       // Compile the real go-engine binary so this test exercises the actual Go runtime.
       const buildProc = Bun.spawnSync(['go', 'build', '-o', binaryPath, './cmd/engine'], {
-        cwd: resolve(process.cwd(), '..', 'go-engine'),
+        cwd: resolvePath(process.cwd(), '..', 'go-engine'),
         stderr: 'pipe',
         stdout: 'pipe',
       });

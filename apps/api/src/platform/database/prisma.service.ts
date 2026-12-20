@@ -20,8 +20,8 @@ export type DatabasePoolConfig = Pick<
 export type PrismaQueryClient = PrismaClient | Prisma.TransactionClient;
 
 export interface DatabaseCancellationOptions {
-  readonly signal?: AbortSignal;
-  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly timeoutMs?: number | undefined;
 }
 
 /**

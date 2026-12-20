@@ -19,7 +19,7 @@ import { PrismaNoteRepository } from './prisma-note.repository';
 
 describe('PrismaNoteRepository PostgreSQL integration', () => {
   test('auto-migrations + prisma migrate deploy interop, BOLA, partial PATCH, microsecond pagination, and REQUEST_TIMEOUT DB cancellation', async () => {
-    const dbUrl = process.env.TEST_DATABASE_URL;
+    const dbUrl = process.env['TEST_DATABASE_URL'];
     if (!dbUrl) {
       return;
     }

@@ -24,14 +24,14 @@ import {
 const titleFieldSchema = z
   .string()
   .refine((v) => countCodePoints(v) >= 1, {
-    message: 'String must contain at least 1 character(s)',
+    error: 'String must contain at least 1 character(s)',
   })
   .refine((v) => countCodePoints(v) <= MAX_NOTE_TITLE_RUNES, {
-    message: `String must contain at most ${MAX_NOTE_TITLE_RUNES} character(s)`,
+    error: `String must contain at most ${MAX_NOTE_TITLE_RUNES} character(s)`,
   });
 
 const bodyFieldSchema = z.string().refine((v) => countCodePoints(v) <= MAX_NOTE_BODY_RUNES, {
-  message: `String must contain at most ${MAX_NOTE_BODY_RUNES} character(s)`,
+  error: `String must contain at most ${MAX_NOTE_BODY_RUNES} character(s)`,
 });
 
 export const createNoteBodySchema = z.strictObject({
@@ -84,7 +84,7 @@ export const listNotesQuerySchema = z.object({
 export class ListNotesQueryDto extends createZodDto(listNotesQuerySchema) {}
 
 export const noteIdParamSchema = z.object({
-  id: z.string().uuid().refine(isNoteId, { message: 'Invalid UUID' }).meta({
+  id: z.uuid().refine(isNoteId, { error: 'Invalid UUID' }).meta({
     description: 'Note UUID',
     example: '550e8400-e29b-41d4-a716-446655440000',
   }),
@@ -93,7 +93,7 @@ export const noteIdParamSchema = z.object({
 export class NoteIdParamDto extends createZodDto(noteIdParamSchema) {}
 
 export const noteResponseSchema = z.object({
-  id: z.string().uuid().meta({
+  id: z.uuid().meta({
     description: 'Unique note UUID',
     example: '550e8400-e29b-41d4-a716-446655440000',
   }),
@@ -158,7 +158,7 @@ export const createNoteImportBodySchema = z.strictObject({
 export class CreateNoteImportDto extends createZodDto(createNoteImportBodySchema) {}
 
 export const noteImportJobIdParamSchema = z.object({
-  id: z.string().uuid().refine(isNoteImportJobId, { message: 'Invalid UUID' }).meta({
+  id: z.uuid().refine(isNoteImportJobId, { error: 'Invalid UUID' }).meta({
     description: 'Note import job UUID',
     example: '550e8400-e29b-41d4-a716-446655440000',
   }),
@@ -167,7 +167,7 @@ export const noteImportJobIdParamSchema = z.object({
 export class NoteImportJobIdParamDto extends createZodDto(noteImportJobIdParamSchema) {}
 
 export const noteImportJobResponseSchema = z.object({
-  id: z.string().uuid().meta({
+  id: z.uuid().meta({
     description: 'Unique import job UUID',
     example: '550e8400-e29b-41d4-a716-446655440000',
   }),

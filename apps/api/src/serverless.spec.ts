@@ -41,7 +41,7 @@ async function waitForPort(proc: ReturnType<typeof Bun.spawn>): Promise<number> 
 
 describe('Vercel serverless entrypoint (api/index.ts)', () => {
   test('serves the API from the repo root and applies migrations on a fresh database', async () => {
-    const testDbUrl = process.env.TEST_DATABASE_URL?.trim();
+    const testDbUrl = process.env['TEST_DATABASE_URL']?.trim();
     if (!testDbUrl) {
       return;
     }

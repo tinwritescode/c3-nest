@@ -21,9 +21,9 @@ import { NoteController } from './presentation/note.controller';
 
 export interface NoteModuleOptions {
   readonly repository: NoteRepository;
-  readonly exporter?: NoteCsvExporter;
-  readonly importRepository?: NoteImportRepository;
-  readonly importWakeNotifier?: NoteImportWakeNotifier;
+  readonly exporter?: NoteCsvExporter | undefined;
+  readonly importRepository?: NoteImportRepository | undefined;
+  readonly importWakeNotifier?: NoteImportWakeNotifier | undefined;
 }
 
 @Module({})

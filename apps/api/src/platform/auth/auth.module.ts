@@ -22,10 +22,10 @@ import { LocalTokenManager } from './local-token-manager';
 
 export interface AuthModuleOptions {
   readonly cfg: AppConfig;
-  readonly verifier?: AuthVerifier;
-  readonly tokenManager?: LocalTokenManager;
-  readonly demoCredentials?: DemoCredentials;
-  readonly mountLocalTokenRoute?: boolean;
+  readonly verifier?: AuthVerifier | undefined;
+  readonly tokenManager?: LocalTokenManager | undefined;
+  readonly demoCredentials?: DemoCredentials | undefined;
+  readonly mountLocalTokenRoute?: boolean | undefined;
 }
 
 function resolveLocalTokenManager(options: AuthModuleOptions): LocalTokenManager {

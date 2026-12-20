@@ -266,7 +266,7 @@ describe('ClerkVerifier JWKS & static PEM security checks', () => {
         ClerkVerifier.create({ jwtKey: primary.publicPem, authorizedParties: [' ', ''] }),
       ).rejects.toThrow();
     } finally {
-      jwksServer.stop(true);
+      await jwksServer.stop(true);
     }
   });
 
@@ -348,7 +348,7 @@ describe('ClerkVerifier JWKS & static PEM security checks', () => {
       }
       expect(jwksHits).toBe(1);
     } finally {
-      jwksServer.stop(true);
+      await jwksServer.stop(true);
     }
   });
 });

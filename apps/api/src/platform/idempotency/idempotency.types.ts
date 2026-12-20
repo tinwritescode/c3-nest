@@ -79,8 +79,8 @@ export interface ClaimInput extends IdempotencyKeyRef {
   readonly path: string;
   readonly requestHash: string;
   readonly expiresAt: Date;
-  readonly signal?: AbortSignal;
-  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly timeoutMs?: number | undefined;
 }
 
 export type ClaimResult =
@@ -97,11 +97,11 @@ export interface StoredResponse {
 export interface CompleteIdempotencyInput {
   readonly ref: IdempotencyKeyRef;
   readonly response: StoredResponse;
-  readonly timeoutMs?: number;
+  readonly timeoutMs?: number | undefined;
 }
 
 export interface ReleaseIdempotencyInput extends IdempotencyKeyRef {
-  readonly timeoutMs?: number;
+  readonly timeoutMs?: number | undefined;
 }
 
 /**

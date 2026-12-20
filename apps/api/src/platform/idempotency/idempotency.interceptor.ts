@@ -15,7 +15,11 @@ import { catchError, EMPTY, from, mergeMap, type Observable, of } from 'rxjs';
 
 import { QueryCanceledError } from '../database/prisma.service';
 import { normalizeRoutePath } from '../httpserver/http-setup';
-import { internalServerProblem, ProblemDetailsException } from '../httpserver/problem-details';
+import {
+  internalServerProblem,
+  isServerErrorStatus,
+  ProblemDetailsException,
+} from '../httpserver/problem-details';
 import {
   ensureRequestContext,
   getRequestCancellation,
@@ -87,21 +91,28 @@ function isWritableChunk(value: unknown): value is string | Uint8Array {
   return typeof value === 'string' || value instanceof Uint8Array;
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error('idempotency persistence timeout')), timeoutMs);
-    timer.unref?.();
-    promise.then(
-      (val) => {
-        clearTimeout(timer);
-        resolve(val);
-      },
-      (err: unknown) => {
-        clearTimeout(timer);
-        reject(err);
-      },
-    );
+/** Stringifies a chunk Node would reject, so a late bad write never breaks the capture. */
+function toWritableChunk(chunk: unknown): string | Uint8Array {
+  if (isWritableChunk(chunk)) {
+    return chunk;
+  }
+  if (chunk === undefined || chunk === null) {
+    return '';
+  }
+  return JSON.stringify(chunk);
+}
+
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('idempotency persistence timeout')), timeoutMs);
+    timer.unref();
   });
+  try {
+    return await Promise.race([promise, timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 function collectReplayableHeaders(ctx: RequestContext, res: Response): Record<string, string> {
@@ -116,7 +127,7 @@ function collectReplayableHeaders(ctx: RequestContext, res: Response): Record<st
     if (typeof val === 'string' && val !== '') {
       captured[name] = val;
     } else if (Array.isArray(val) && val[0]) {
-      captured[name] = String(val[0]);
+      captured[name] = val[0];
     }
   }
   return captured;
@@ -186,14 +197,13 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
     const ctx = ensureRequestContext(req);
     const rawBody =
-      ctx.rawBody !== undefined
-        ? ctx.rawBody
-        : req.body !== undefined && req.body !== null && typeof req.body === 'object'
-          ? Buffer.from(JSON.stringify(req.body), 'utf8')
-          : Buffer.alloc(0);
+      ctx.rawBody ??
+      (req.body !== undefined && req.body !== null && typeof req.body === 'object'
+        ? Buffer.from(JSON.stringify(req.body), 'utf8')
+        : Buffer.alloc(0));
 
     const ref: IdempotencyKeyRef = {
-      principalId: parseIdempotencyPrincipalId(ctx.principal?.user_id || 'anonymous'),
+      principalId: parseIdempotencyPrincipalId(ctx.principal?.user_id ?? 'anonymous'),
       key: normalizedKey,
     };
     const requestHash = hashIdempotentRequest({
@@ -258,11 +268,10 @@ export class IdempotencyInterceptor implements NestInterceptor {
     // If the request already timed out or client disconnected while claiming the lock,
     // never invoke downstream mutation; release the unused lock with a detached DB timeout.
     if (ctx.timedOut || ctx.disconnected || ctx.abortController?.signal.aborted) {
-      await withTimeout(
-        this.store.release({ ...ref, timeoutMs: DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS }),
-        DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS,
-      ).catch((err: unknown) => {
-        this.log?.error({ err }, 'idempotency release after pre-handler cancellation failed');
+      await this.releaseKey({
+        store: this.store,
+        ref,
+        failureMessage: 'idempotency release after pre-handler cancellation failed',
       });
       return EMPTY;
     }
@@ -318,17 +327,29 @@ export class IdempotencyInterceptor implements NestInterceptor {
       catchError((err: unknown) => {
         if (ctx.timedOut || ctx.disconnected || res.headersSent || res.destroyed) {
           return from(
-            withTimeout(
-              store.release({ ...ref, timeoutMs: DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS }),
-              DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS,
-            ).catch((relErr: unknown) => {
-              this.log?.error({ err: relErr }, 'idempotency detached release failed');
-            }),
+            this.releaseKey({ store, ref, failureMessage: 'idempotency detached release failed' }),
           ).pipe(mergeMap(() => EMPTY));
         }
         throw err;
       }),
     );
+  }
+
+  /** Releases the key under a detached database deadline. A failure is logged, never thrown. */
+  private async releaseKey(params: {
+    readonly store: IdempotencyStore;
+    readonly ref: IdempotencyKeyRef;
+    readonly failureMessage: string;
+  }): Promise<void> {
+    const { store, ref, failureMessage } = params;
+    try {
+      await withTimeout(
+        store.release({ ...ref, timeoutMs: DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS }),
+        DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS,
+      );
+    } catch (err) {
+      this.log?.error({ err }, failureMessage);
+    }
   }
 
   private installResponseCapture(params: {
@@ -366,15 +387,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
       }
 
       const statusCode = res.statusCode || HttpStatus.OK;
-      if (statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
-        try {
-          await withTimeout(
-            store.release({ ...ref, timeoutMs: DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS }),
-            DEFAULT_IDEMPOTENCY_DB_TIMEOUT_MS,
-          );
-        } catch (err) {
-          this.log?.error({ err }, 'idempotency release failed');
-        }
+      if (isServerErrorStatus(statusCode)) {
+        await this.releaseKey({ store, ref, failureMessage: 'idempotency release failed' });
         return;
       }
 
@@ -424,7 +438,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
     ): boolean {
       const encoding = typeof encodingOrCb === 'string' ? encodingOrCb : undefined;
       collectChunk(chunk, encoding);
-      const safeChunk = isWritableChunk(chunk) ? chunk : String(chunk ?? '');
+      const safeChunk = toWritableChunk(chunk);
       if (typeof encodingOrCb === 'function') {
         return origWrite(safeChunk, encodingOrCb);
       }
@@ -460,7 +474,7 @@ export class IdempotencyInterceptor implements NestInterceptor {
             Reflect.apply(chunkOrCb, res, []);
           });
         } else if (chunkOrCb !== undefined) {
-          const safeChunk = isWritableChunk(chunkOrCb) ? chunkOrCb : String(chunkOrCb);
+          const safeChunk = toWritableChunk(chunkOrCb);
           if (typeof encodingOrCb === 'function') {
             origEnd(safeChunk, encodingOrCb);
           } else if (encoding !== undefined) {

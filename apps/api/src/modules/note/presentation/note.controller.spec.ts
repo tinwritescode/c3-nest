@@ -51,7 +51,7 @@ describe('Notes HTTP CRUD, RFC compliance & OpenAPI 3.1 spec', () => {
       expect(spec.openapi).toBe('3.1.0');
       expect(spec.paths).toHaveProperty('/api/v1/notes');
       expect(spec.paths).toHaveProperty('/api/v1/notes/{id}');
-      expect(spec.paths['/api/v1/notes']?.get?.security?.length).toBeGreaterThan(0);
+      expect(spec.paths['/api/v1/notes']?.['get']?.security?.length).toBeGreaterThan(0);
 
       // 1. Unauthenticated request is rejected with 401.
       const unauthRes = await fetch(`${srv.baseUrl}/api/v1/notes`);

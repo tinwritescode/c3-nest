@@ -66,7 +66,7 @@ export interface ProblemDetails {
   readonly title: string;
   readonly status: number;
   readonly detail: string;
-  readonly errors?: ProblemErrorDetail[];
+  readonly errors?: ProblemErrorDetail[] | undefined;
 }
 
 const zodIssueLikeSchema = z.object({
@@ -92,8 +92,8 @@ export function httpStatusTitle(status: number): string {
 export function buildProblemDetails(options: {
   status: number;
   detail: string;
-  title?: string;
-  errors?: ProblemErrorDetail[];
+  title?: string | undefined;
+  errors?: ProblemErrorDetail[] | undefined;
 }): ProblemDetails {
   const base: ProblemDetails = {
     title: options.title ?? httpStatusTitle(options.status),
@@ -140,9 +140,9 @@ export function sendProblemResponse(options: {
   res: Response;
   status: number;
   detail: string;
-  title?: string;
-  errors?: ProblemErrorDetail[];
-  headers?: Record<string, string>;
+  title?: string | undefined;
+  errors?: ProblemErrorDetail[] | undefined;
+  headers?: Record<string, string> | undefined;
 }): void {
   const { req, res, status, detail, title, errors, headers } = options;
   if (res.headersSent || res.destroyed) {
@@ -176,9 +176,9 @@ export class ProblemDetailsException extends HttpException {
   constructor(options: {
     status: number;
     detail: string;
-    title?: string;
-    errors?: ProblemErrorDetail[];
-    headers?: Record<string, string>;
+    title?: string | undefined;
+    errors?: ProblemErrorDetail[] | undefined;
+    headers?: Record<string, string> | undefined;
   }) {
     const problem = buildProblemDetails(options);
     super(problem, options.status);
@@ -200,6 +200,11 @@ export function internalServerProblem(
   });
 }
 
+/** True for any 5xx status. */
+export function isServerErrorStatus(statusCode: number): boolean {
+  return statusCode >= 500;
+}
+
 function mapParamTypeToLocation(paramType: ArgumentMetadata['type']): string {
   switch (paramType) {
     case 'param':
@@ -208,6 +213,7 @@ function mapParamTypeToLocation(paramType: ArgumentMetadata['type']): string {
       return 'query';
     case 'body':
       return 'body';
+    case 'custom':
     default:
       return 'request';
   }

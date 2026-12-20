@@ -43,8 +43,8 @@ export function getRequestContext(req: IncomingMessage): RequestContext | undefi
  * so downstream PostgreSQL operations honor REQUEST_TIMEOUT and client-disconnect cancellation.
  */
 export function getRequestCancellation(req: IncomingMessage): {
-  readonly signal?: AbortSignal;
-  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly timeoutMs?: number | undefined;
 } {
   const ctx = requestContexts.get(req);
   if (!ctx) {

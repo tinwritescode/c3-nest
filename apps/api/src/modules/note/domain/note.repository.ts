@@ -132,8 +132,8 @@ export class MemoryNoteRepository implements NoteRepository {
 
     const updated: Note = {
       ...existing,
-      title: input.title !== undefined ? input.title : existing.title,
-      body: input.body !== undefined ? input.body : existing.body,
+      title: input.title ?? existing.title,
+      body: input.body ?? existing.body,
       version: existing.version + 1,
       updatedAt,
     };
