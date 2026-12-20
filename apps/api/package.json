@@ -96,6 +96,11 @@
           "prisma:generate"
         ]
       },
+      "prove:parity": {
+        "dependsOn": [
+          "prisma:generate"
+        ]
+      },
       "build": {
         "dependsOn": [
           "^build",

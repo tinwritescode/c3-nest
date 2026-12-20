@@ -272,7 +272,7 @@ async function run(): Promise<void> {
         DATABASE_URL: nestDbUrl,
       },
       stdout: 'pipe',
-      stderr: 'pipe',
+      stderr: 'inherit',
     });
 
     await Promise.all([waitForHealth(goBase, 'Go C3'), waitForHealth(nestBase, 'NestJS C3')]);
