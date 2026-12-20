@@ -19,7 +19,7 @@ bunx nx run oxc:test           # local rules and config tests
 ## Add a local rule
 
 1. Write the rule in `src/rules/<rule-name>.ts` with `defineRule` from `@oxlint/plugins`. The API is ESLint's: `meta` plus a `create(context)` visitor. Put what to do instead in the message.
-2. Test it in `src/rules/<rule-name>.spec.ts` with `RuleTester` from `oxlint/plugins-dev`, as `require-disable-reason.spec.ts` does.
+2. Test it in `src/rules/<rule-name>.spec.ts` with `RuleTester` from `test/rule-tester.ts`, as `require-disable-reason.spec.ts` does.
 3. Register it in `src/index.ts`.
 4. Turn it on as `c3/<rule-name>` in `.oxlintrc.jsonc`. To limit it to some files, use `overrides`.
 5. Add a row with a fixture to `test/lint-config.spec.ts`, so a config change cannot silently turn it off.
