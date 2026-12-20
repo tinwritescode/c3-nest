@@ -87,6 +87,13 @@
         "dependsOn": [
           "prisma:generate"
         ]
+      },
+      "docker-build": {
+        "command": "docker build -f apps/api/Dockerfile -t c3-nest-api .",
+        "options": {
+          "cwd": "{workspaceRoot}"
+        },
+        "cache": false
       }
     }
   }

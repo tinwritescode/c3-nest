@@ -53,6 +53,13 @@
           "vet"
         ]
       }
+    },
+    "docker-build": {
+      "command": "docker build -t c3-nest-go-engine apps/go-engine",
+      "options": {
+        "cwd": "{workspaceRoot}"
+      },
+      "cache": false
     }
   }
 }

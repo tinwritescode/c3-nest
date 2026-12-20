@@ -24,6 +24,13 @@
         "outputs": [
           "{projectRoot}/dist"
         ]
+      },
+      "docker-build": {
+        "command": "docker build -f apps/docs/Dockerfile -t c3-nest-docs .",
+        "options": {
+          "cwd": "{workspaceRoot}"
+        },
+        "cache": false
       }
     }
   }
