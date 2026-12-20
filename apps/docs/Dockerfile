@@ -1,11 +1,14 @@
 # syntax=docker/dockerfile:1
+# Build from the repository root: docker build -f apps/docs/Dockerfile .
 
 # Stage 1: Build static Astro Starlight interactive docs site + Pagefind search index
 FROM oven/bun:1-alpine AS builder
 WORKDIR /src
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
-COPY . ./
+COPY package.json bun.lock bunfig.toml ./
+COPY --parents apps/*/package.json ./
+RUN bun install --frozen-lockfile --filter @c3/docs
+COPY apps/docs/ ./apps/docs/
+WORKDIR /src/apps/docs
 ARG PUBLIC_SITE_URL=https://c3.tinwritescode.xyz
 ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 ARG PUBLIC_API_URL=http://localhost:8080
@@ -14,8 +17,8 @@ RUN bun run build
 
 # Stage 2: Ultra-lightweight Caddy static file server (~5MB RAM, fast Serverless cold-start)
 FROM caddy:2-alpine
-COPY Caddyfile /etc/caddy/Caddyfile
-COPY --from=builder /src/dist /srv
+COPY apps/docs/Caddyfile /etc/caddy/Caddyfile
+COPY --from=builder /src/apps/docs/dist /srv
 
 ENV PORT=8080
 EXPOSE 8080

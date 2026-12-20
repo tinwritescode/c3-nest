@@ -372,7 +372,7 @@ describe('Hybrid NestJS + Go Engine patterns (export.csv & async imports)', () =
 
       // Compile the real go-engine binary so this test exercises the actual Go runtime.
       const buildProc = Bun.spawnSync(['go', 'build', '-o', binaryPath, './cmd/engine'], {
-        cwd: resolve(process.cwd(), 'go-engine'),
+        cwd: resolve(process.cwd(), '..', 'go-engine'),
         stderr: 'pipe',
         stdout: 'pipe',
       });

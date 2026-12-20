@@ -1,5 +1,5 @@
 {
-  "name": "c3-nest-docs",
+  "name": "@c3/docs",
   "type": "module",
   "version": "1.0.0",
   "private": true,
@@ -12,5 +12,19 @@
     "@astrojs/starlight": "^0.43.3",
     "astro": "^7.5.1",
     "starlight-theme-vintage": "^0.3.0"
+  },
+  "nx": {
+    "name": "docs",
+    "tags": [
+      "scope:shared",
+      "type:app"
+    ],
+    "targets": {
+      "build": {
+        "outputs": [
+          "{projectRoot}/dist"
+        ]
+      }
+    }
   }
 }

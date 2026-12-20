@@ -3,9 +3,9 @@ dist/
 coverage/
 .env
 .DS_Store
-src/generated/
-web/node_modules/
-web/dist/
-web/.astro/
+apps/api/src/generated/
+apps/docs/.astro/
 *.log
 .vercel
+.nx/cache
+.nx/workspace-data

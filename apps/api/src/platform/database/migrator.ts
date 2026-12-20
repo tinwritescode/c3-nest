@@ -1,8 +1,19 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { Pool } from 'pg';
 import type { AppLogger } from '../logger/logger';
+
+/**
+ * Locates `prisma/migrations` from the process working directory: the API project root
+ * (local runs, Docker image) or the repository root (Vercel runs `api/index.ts` from there).
+ */
+export function resolveMigrationsDir(cwd: string = process.cwd()): string {
+  const projectDir = resolve(cwd, 'prisma', 'migrations');
+  const repoRootDir = resolve(cwd, 'apps', 'api', 'prisma', 'migrations');
+  return !existsSync(projectDir) && existsSync(repoRootDir) ? repoRootDir : projectDir;
+}
 
 /**
  * Same advisory lock key used by Prisma Migrate (72707369 = ASCII "Hpsi")

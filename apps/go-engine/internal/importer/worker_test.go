@@ -51,7 +51,8 @@ func TestParseAndValidateItems(t *testing.T) {
 
 func applyRepoMigrations(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
 	t.Helper()
-	migrationsDir := filepath.Join("..", "..", "..", "prisma", "migrations")
+	// Prisma migrations are owned by the API project (apps/api).
+	migrationsDir := filepath.Join("..", "..", "..", "api", "prisma", "migrations")
 	entries, err := os.ReadDir(migrationsDir)
 	if err != nil {
 		t.Fatalf("read migrations dir %s: %v", migrationsDir, err)

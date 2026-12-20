@@ -1,6 +1,5 @@
 import 'reflect-metadata';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
@@ -11,7 +10,7 @@ import {
 } from './modules/note/infrastructure/go-engine-note-exporter';
 import { PrismaNoteRepository } from './modules/note/infrastructure/prisma-note.repository';
 import { PrismaNoteImportRepository } from './modules/note/infrastructure/prisma-note-import.repository';
-import { runMigrations } from './platform/database/migrator';
+import { resolveMigrationsDir, runMigrations } from './platform/database/migrator';
 import { PrismaService } from './platform/database/prisma.service';
 import { bootstrapHttpApp, type HttpSetupHandle } from './platform/httpserver/http-setup';
 import { PrismaIdempotencyStore } from './platform/idempotency/prisma-idempotency.store';
@@ -47,7 +46,7 @@ export async function createC3App(): Promise<C3AppContext> {
 
   try {
     if (cfg.dbAutoMigrate) {
-      const migrationsDir = resolve(process.cwd(), 'prisma', 'migrations');
+      const migrationsDir = resolveMigrationsDir();
       await runMigrations({
         pool: prismaService.pool,
         migrationsDir,

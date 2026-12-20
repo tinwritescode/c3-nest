@@ -6,13 +6,23 @@ import { Pool } from 'pg';
 import { z } from 'zod';
 import { decodeCursor } from '../src/platform/pagination/pagination';
 
-const GO_C3_DIR = resolve(process.cwd(), '..', 'C3');
+// This script lives in apps/api/scripts; Go C3 is checked out next to the repository root.
+const API_PROJECT_DIR = resolve(import.meta.dir, '..');
+const GO_C3_DIR = process.env.PARITY_GO_C3_DIR ?? resolve(API_PROJECT_DIR, '..', '..', '..', 'C3');
 const PG_ADMIN_URL =
   process.env.PARITY_PG_ADMIN_URL ?? 'postgres://postgres:postgres@localhost:55432/postgres';
 const PG_BASE_URL =
   process.env.PARITY_PG_BASE_URL ?? 'postgres://postgres:postgres@localhost:55432';
 const SHARED_JWT_SECRET = 'shared-parity-jwt-secret-32bytes!';
 const SHARED_JWT_ISSUER = 'c3-api';
+// Hybrid Go-engine endpoints that Go C3 does not have: outside the C3 Core API, so excluded from parity.
+const NEST_ONLY_PATHS: ReadonlySet<string> = new Set([
+  '/api/v1/notes/export.csv',
+  '/api/v1/notes/imports',
+  '/api/v1/notes/imports/{id}',
+]);
+// The hybrid import outbox table backing those endpoints; Go C3 has no equivalent.
+const NEST_ONLY_TABLES = ['note_import_jobs'];
 
 const healthSchema = z.object({ status: z.string() });
 const problemStatusSchema = z.object({ status: z.number() });
@@ -134,7 +144,9 @@ async function inspectDbSchema(dbUrl: string): Promise<{
       `SELECT table_name FROM information_schema.tables
        WHERE table_schema = 'public'
          AND table_name NOT IN ('goose_db_version', '_prisma_migrations')
+         AND NOT (table_name = ANY($1::text[]))
        ORDER BY table_name`,
+      [NEST_ONLY_TABLES],
     );
     const noteColsRes = await pool.query<{ col: string }>(
       `SELECT column_name || ':' || data_type AS col
@@ -245,7 +257,7 @@ async function run(): Promise<void> {
     });
 
     nestProc = Bun.spawn(['bun', 'src/main.ts'], {
-      cwd: process.cwd(),
+      cwd: API_PROJECT_DIR,
       env: {
         ...process.env,
         ...sharedEnv,
@@ -345,8 +357,16 @@ async function run(): Promise<void> {
       assertEqual(goSpec.openapi, '3.1.0', 'go openapi version');
       assertEqual(nestSpec.openapi, '3.1.0', 'nest openapi version');
 
-      const goPaths = Object.keys(goSpec.paths).sort();
-      const nestPaths = Object.keys(nestSpec.paths).sort();
+      const coreApi = (spec: z.infer<typeof openApiSchema>): z.infer<typeof openApiSchema> => ({
+        ...spec,
+        paths: Object.fromEntries(
+          Object.entries(spec.paths).filter(([path]) => !NEST_ONLY_PATHS.has(path)),
+        ),
+      });
+      const goCore = coreApi(goSpec);
+      const nestCore = coreApi(nestSpec);
+      const goPaths = Object.keys(goCore.paths).sort();
+      const nestPaths = Object.keys(nestCore.paths).sort();
       assertEqual(JSON.stringify(nestPaths), JSON.stringify(goPaths), 'openapi paths exact match');
 
       const extractOpIds = (spec: z.infer<typeof openApiSchema>): string[] => {
@@ -358,8 +378,8 @@ async function run(): Promise<void> {
         }
         return ids.sort();
       };
-      const goOps = extractOpIds(goSpec);
-      const nestOps = extractOpIds(nestSpec);
+      const goOps = extractOpIds(goCore);
+      const nestOps = extractOpIds(nestCore);
       assertEqual(JSON.stringify(nestOps), JSON.stringify(goOps), 'operationIds exact match');
 
       assertEqual(goSpec.components.securitySchemes.bearerAuth?.scheme, 'bearer', 'go bearer');

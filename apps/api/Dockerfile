@@ -1,25 +1,28 @@
 # syntax=docker/dockerfile:1
+# Build from the repository root: docker build -f apps/api/Dockerfile .
 
 # Stage 1: Install deps, generate Prisma 7 client, and build Bun runtime bundle
 FROM oven/bun:1-alpine AS builder
 WORKDIR /src
 
-COPY package.json bun.lock ./
-RUN bun install --frozen-lockfile
+COPY package.json bun.lock bunfig.toml ./
+COPY --parents apps/*/package.json ./
+RUN bun install --frozen-lockfile --filter @c3/api
 
-COPY prisma.config.ts tsconfig.json ./
-COPY prisma/ ./prisma/
+WORKDIR /src/apps/api
+COPY apps/api/prisma.config.ts apps/api/tsconfig.json ./
+COPY apps/api/prisma/ ./prisma/
 RUN bunx prisma generate
 
-COPY src/ ./src/
+COPY apps/api/src/ ./src/
 RUN bun run build
 
 # Stage 2: Minimal Bun runtime image (non-root, fast cold start, startup auto-migrations)
 FROM oven/bun:1-alpine AS runtime
 WORKDIR /app
 
-COPY --from=builder /src/dist ./dist
-COPY --from=builder /src/prisma ./prisma
+COPY --from=builder /src/apps/api/dist ./dist
+COPY --from=builder /src/apps/api/prisma ./prisma
 
 ENV APP_ENV=production \
     DB_AUTO_MIGRATE=true \
