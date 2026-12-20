@@ -1,3 +1,7 @@
+// Compiler options for the NestJS API (apps/api extends this file).
+// They live at the repo root because Bun and Vercel run the API's serverless entrypoint
+// (api/index.ts) from here and read only this file, without following "extends".
+// Not a project: "files" is empty; other projects keep their own tsconfig.
 {
   "compilerOptions": {
     "target": "ES2023",
@@ -16,10 +20,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "isolatedModules": true,
-    "outDir": "./dist",
-    "rootDir": "."
+    "isolatedModules": true
   },
-  "include": ["src/**/*.ts", "api/**/*.ts", "scripts/**/*.ts", "prisma.config.ts"],
-  "exclude": ["node_modules", "dist", "web"]
+  "files": []
 }

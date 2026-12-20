@@ -34,7 +34,7 @@ services:
   #   docker compose --profile hybrid up -d --build
   go-engine:
     build:
-      context: ./go-engine
+      context: ./apps/go-engine
       dockerfile: Dockerfile
     container_name: c3-nest-go-engine
     profiles: ["hybrid"]

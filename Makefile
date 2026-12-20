@@ -1,4 +1,6 @@
-.PHONY: up down db-tools hybrid-up docs docs-build prisma-gen prisma-check test typecheck fmt fmt-check lint ci run build parity go-run go-test go-vet go-build
+.PHONY: up down db-tools hybrid-up docs docs-build prisma-gen prisma-check test typecheck fmt fmt-check lint ci affected run build parity go-run go-test go-vet go-build graph
+
+NX = bunx nx
 
 up:
 	docker compose up -d
@@ -13,22 +15,22 @@ hybrid-up:
 	docker compose --profile hybrid up -d --build
 
 docs:
-	bun run --cwd web dev
+	$(NX) run docs:dev
 
 docs-build:
-	bun run --cwd web build
+	$(NX) run docs:build
 
 prisma-gen:
-	bunx prisma generate
+	$(NX) run api:prisma:generate
 
 prisma-check:
-	bunx prisma validate
+	$(NX) run api:prisma:validate
 
 test:
-	bun test
+	$(NX) run-many -t test
 
 typecheck:
-	bun run typecheck
+	$(NX) run-many -t typecheck
 
 fmt:
 	bun run fmt
@@ -37,27 +39,35 @@ fmt-check:
 	bun run fmt:check
 
 lint:
-	bun run check
+	$(NX) run-many -t lint
 
 build:
-	bun run build
+	$(NX) run-many -t build
 
 parity:
-	bun run prove:parity
-
-go-run:
-	cd go-engine && go run ./cmd/engine
-
-go-vet:
-	cd go-engine && go vet ./...
-
-go-test:
-	cd go-engine && go test -race ./...
-
-go-build:
-	cd go-engine && go build -o /dev/null ./cmd/engine
-
-ci: prisma-gen fmt-check lint typecheck prisma-check test build go-vet go-test go-build docs-build
+	$(NX) run api:prove:parity
 
 run:
-	bun run start
+	$(NX) run api:start
+
+go-run:
+	$(NX) run go-engine:serve
+
+go-vet:
+	$(NX) run go-engine:lint
+
+go-test:
+	$(NX) run go-engine:test
+
+go-build:
+	$(NX) run go-engine:build
+
+graph:
+	$(NX) graph
+
+# Only the projects touched since origin/main (what CI runs).
+affected:
+	$(NX) affected -t lint typecheck test build
+
+ci: fmt-check prisma-check
+	$(NX) run-many -t lint typecheck test build

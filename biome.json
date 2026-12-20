@@ -7,13 +7,13 @@
   },
   "files": {
     "includes": [
-      "src/**/*.ts",
-      "scripts/**/*.ts",
-      "prisma.config.ts",
-      "!src/generated",
-      "!dist",
-      "!web",
-      "!node_modules"
+      "apps/api/src/**/*.ts",
+      "apps/api/scripts/**/*.ts",
+      "apps/api/prisma.config.ts",
+      "api/**/*.ts",
+      "!apps/api/src/generated",
+      "!**/dist",
+      "!**/node_modules"
     ]
   },
   "formatter": {
