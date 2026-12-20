@@ -1,5 +1,11 @@
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+
+import {
+  isNoteImportJobId,
+  MAX_NOTE_IMPORT_ITEMS,
+  NOTE_IMPORT_JOB_STATUSES,
+} from '../domain/note-import.model';
 import {
   countCodePoints,
   isNoteId,
@@ -7,11 +13,6 @@ import {
   MAX_NOTE_TITLE_RUNES,
   MAX_NOTE_VERSION,
 } from '../domain/note.model';
-import {
-  isNoteImportJobId,
-  MAX_NOTE_IMPORT_ITEMS,
-  NOTE_IMPORT_JOB_STATUSES,
-} from '../domain/note-import.model';
 
 /**
  * Intentional defense-in-depth boundary schemas:

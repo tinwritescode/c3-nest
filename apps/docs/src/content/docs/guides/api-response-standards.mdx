@@ -5,7 +5,8 @@ description: Industry-standard REST response shapes (direct resource, RFC 9457 P
 
 import { Tabs, TabItem, Aside, Badge } from '@astrojs/starlight/components';
 
-<Badge text="REST Standard" variant="tip" /> <Badge text="RFC 9457 + Keyset Pagination" variant="note" />
+<Badge text="REST Standard" variant="tip" />
+<Badge text="RFC 9457 + Keyset Pagination" variant="note" />
 
 C3 NestJS follows modern REST standards shared by **Stripe**, **Google AIP-158**, **GitHub**, and **RFC 9457** — wire-compatible down to the byte with Go C3 (including opaque pagination cursors!).
 
@@ -28,6 +29,7 @@ C3 NestJS follows modern REST standards shared by **Stripe**, **Google AIP-158**
       "updated_at": "2026-12-15T14:00:00.000Z"
     }
     ```
+
   </TabItem>
 
   <TabItem label="Cursor Pagination (Default for Lists)">
@@ -44,6 +46,7 @@ C3 NestJS follows modern REST standards shared by **Stripe**, **Google AIP-158**
 
     When `has_more` is `true`, C3 NestJS also emits the RFC 8288 header:
     `Link: </api/v1/notes?limit=2&cursor=...>; rel="next"`.
+
   </TabItem>
 
   <TabItem label="Offset Pagination (Admin Tables Only)">
@@ -59,6 +62,7 @@ C3 NestJS follows modern REST standards shared by **Stripe**, **Google AIP-158**
       "has_more": true
     }
     ```
+
   </TabItem>
 
   <TabItem label="Error (RFC 9457 Problem Details)">
@@ -71,6 +75,7 @@ C3 NestJS follows modern REST standards shared by **Stripe**, **Google AIP-158**
       "detail": "invalid pagination cursor: invalid base64"
     }
     ```
+
   </TabItem>
 </Tabs>
 
@@ -78,11 +83,11 @@ C3 NestJS follows modern REST standards shared by **Stripe**, **Google AIP-158**
 
 ## 2. Why Keyset Cursor Pagination Wins
 
-| Criterion | Cursor (Keyset) Pagination (**Default**) | Offset Pagination (`page` / `limit`) |
-|---|---|---|
-| **DB Performance** | **`O(1)` B-tree index seek** via `(created_at, id) > ($1, $2)` | **`O(N)` scan & discard** at deep pages |
-| **Write Consistency** | **Zero duplicates or skipped rows** under concurrent inserts | Drifts immediately on new writes |
-| **`COUNT(*)` Cost** | **None** (`LIMIT limit + 1` sentinel trick) | Extra `SELECT COUNT(*)` per request |
+| Criterion             | Cursor (Keyset) Pagination (**Default**)                       | Offset Pagination (`page` / `limit`)    |
+| --------------------- | -------------------------------------------------------------- | --------------------------------------- |
+| **DB Performance**    | **`O(1)` B-tree index seek** via `(created_at, id) > ($1, $2)` | **`O(N)` scan & discard** at deep pages |
+| **Write Consistency** | **Zero duplicates or skipped rows** under concurrent inserts   | Drifts immediately on new writes        |
+| **`COUNT(*)` Cost**   | **None** (`LIMIT limit + 1` sentinel trick)                    | Extra `SELECT COUNT(*)` per request     |
 
 <Aside type="tip" title="Go C3 Cursor Interoperability">
   Both Go C3 and C3 NestJS encode cursors as base64url JSON `{"c":"<ISO8601-UTC>","i":"<uuid>"}` — a cursor issued by one server decodes seamlessly on the other.

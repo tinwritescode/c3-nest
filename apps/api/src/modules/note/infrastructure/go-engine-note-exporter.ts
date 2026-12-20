@@ -1,5 +1,4 @@
 import type { AppLogger } from '../../../platform/logger/logger';
-import { RequestAbortedError } from '../domain/note.model';
 import {
   ExportEngineUnavailableError,
   type ExportNotesCsvParams,
@@ -7,6 +6,7 @@ import {
   type NoteCsvExportStream,
 } from '../domain/note-export.port';
 import type { NoteImportWakeNotifier } from '../domain/note-import.repository';
+import { RequestAbortedError } from '../domain/note.model';
 
 export const GO_ENGINE_INTERNAL_SECRET_HEADER = 'X-Internal-Secret';
 export const GO_ENGINE_REQUEST_ID_HEADER = 'X-Request-Id';

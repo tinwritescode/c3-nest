@@ -169,7 +169,7 @@ export function stripSqlCommentsAndLiterals(sql: string): string {
   let out = '';
   const n = sql.length;
 
-  for (let i = 0; i < n; ) {
+  for (let i = 0; i < n;) {
     const ch = sql[i] ?? '';
     const next = i + 1 < n ? (sql[i + 1] ?? '') : '';
     const prev = i > 0 ? (sql[i - 1] ?? '') : '';

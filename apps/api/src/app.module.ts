@@ -1,11 +1,12 @@
 import { type DynamicModule, Global, Module, type Provider } from '@nestjs/common';
+
 import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
-import type { NoteRepository } from './modules/note/domain/note.repository';
 import type { NoteCsvExporter } from './modules/note/domain/note-export.port';
 import type {
   NoteImportRepository,
   NoteImportWakeNotifier,
 } from './modules/note/domain/note-import.repository';
+import type { NoteRepository } from './modules/note/domain/note.repository';
 import { NoteModule } from './modules/note/note.module';
 import { AuthModule } from './platform/auth/auth.module';
 import type { AuthVerifier, DemoCredentials } from './platform/auth/auth.types';

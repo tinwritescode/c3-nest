@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+
 import type { AppLogger } from '../../../platform/logger/logger';
-import { InvalidNoteOwnerError, type OperationCancellation, type OwnerId } from './note.model';
+
 import {
   type NoteImportJob,
   type NoteImportJobId,
@@ -8,6 +9,7 @@ import {
   validateNoteImportItems,
 } from './note-import.model';
 import type { NoteImportRepository, NoteImportWakeNotifier } from './note-import.repository';
+import { InvalidNoteOwnerError, type OperationCancellation, type OwnerId } from './note.model';
 
 export interface NoteImportServiceDeps {
   readonly repo: NoteImportRepository;

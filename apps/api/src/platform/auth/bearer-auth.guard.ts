@@ -10,9 +10,11 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import type { Request } from 'express';
+
 import { ProblemDetailsException } from '../httpserver/problem-details';
 import { PrincipalRateLimitGuard } from '../httpserver/rate-limiter';
 import { ensureRequestContext, getRequestContext } from '../httpserver/request-context';
+
 import {
   AUTH_VERIFIER_TOKEN,
   type AuthVerifier,

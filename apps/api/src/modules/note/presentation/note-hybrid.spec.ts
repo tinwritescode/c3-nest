@@ -5,7 +5,9 @@ import { createServer as createHttpServer } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
 import { z } from 'zod';
+
 import { LocalTokenManager } from '../../../platform/auth/local-token-manager';
 import { runMigrations } from '../../../platform/database/migrator';
 import { PrismaService } from '../../../platform/database/prisma.service';
@@ -17,19 +19,20 @@ import {
   parseJsonResponse,
   startTestServer,
 } from '../../../test/http-test-helper';
-import { parseOwnerId } from '../domain/note.model';
-import { MemoryNoteRepository } from '../domain/note.repository';
 import { InProcessNoteExporter } from '../domain/note-export.port';
 import { parseNoteImportJobId } from '../domain/note-import.model';
 import { MemoryNoteImportRepository } from '../domain/note-import.repository';
+import { parseOwnerId } from '../domain/note.model';
+import { MemoryNoteRepository } from '../domain/note.repository';
 import {
   GO_ENGINE_INTERNAL_SECRET_HEADER,
   GO_ENGINE_REQUEST_ID_HEADER,
   GoEngineNoteExporter,
   GoEngineWakeNotifier,
 } from '../infrastructure/go-engine-note-exporter';
-import { PrismaNoteRepository } from '../infrastructure/prisma-note.repository';
 import { PrismaNoteImportRepository } from '../infrastructure/prisma-note-import.repository';
+import { PrismaNoteRepository } from '../infrastructure/prisma-note.repository';
+
 import {
   cursorNotePageResponseSchema,
   noteImportJobResponseSchema,

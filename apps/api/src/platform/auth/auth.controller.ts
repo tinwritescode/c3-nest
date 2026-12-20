@@ -1,4 +1,5 @@
 import { timingSafeEqual } from 'node:crypto';
+
 import {
   Body,
   Controller,
@@ -12,12 +13,14 @@ import {
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+
 import {
   internalServerProblem,
   ProblemDetailsException,
   safeSetHeader,
 } from '../httpserver/problem-details';
 import { APP_LOGGER_TOKEN, type AppLogger } from '../logger/logger';
+
 import { IssueTokenDto, PrincipalResponseDto, TokenResponseDto } from './auth.dto';
 import {
   DEFAULT_ROLE,

@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
+
 import { LocalTokenManager } from '../../../platform/auth/local-token-manager';
 import { runMigrations } from '../../../platform/database/migrator';
 import { PrismaService } from '../../../platform/database/prisma.service';
@@ -13,6 +14,7 @@ import {
   toNoteJson,
 } from '../domain/note.model';
 import { NoteService } from '../domain/note.service';
+
 import { PrismaNoteRepository } from './prisma-note.repository';
 
 describe('PrismaNoteRepository PostgreSQL integration', () => {

@@ -1,4 +1,5 @@
 import { type DynamicModule, Global, Module, type Provider } from '@nestjs/common';
+
 import { type AppConfig, AUTH_PROVIDER_CLERK } from '../../config/config';
 import {
   PRINCIPAL_RATE_LIMIT_OPTIONS_TOKEN,
@@ -6,6 +7,7 @@ import {
   PrincipalRateLimitGuard,
   PrincipalRateLimitStore,
 } from '../httpserver/rate-limiter';
+
 import { AuthMeController, LocalAuthController } from './auth.controller';
 import {
   AUTH_VERIFIER_TOKEN,

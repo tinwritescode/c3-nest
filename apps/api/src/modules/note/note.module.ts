@@ -1,7 +1,7 @@
 import { type DynamicModule, Module } from '@nestjs/common';
+
 import { APP_LOGGER_TOKEN, type AppLogger } from '../../platform/logger/logger';
-import { NOTE_REPOSITORY_TOKEN, type NoteRepository } from './domain/note.repository';
-import { NoteService } from './domain/note.service';
+
 import {
   InProcessNoteExporter,
   NOTE_CSV_EXPORTER_TOKEN,
@@ -15,6 +15,8 @@ import {
   type NoteImportWakeNotifier,
 } from './domain/note-import.repository';
 import { NoteImportService } from './domain/note-import.service';
+import { NOTE_REPOSITORY_TOKEN, type NoteRepository } from './domain/note.repository';
+import { NoteService } from './domain/note.service';
 import { NoteController } from './presentation/note.controller';
 
 export interface NoteModuleOptions {

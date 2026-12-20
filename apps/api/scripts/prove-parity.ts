@@ -1,9 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { resolve } from 'node:path';
+
 import { SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { z } from 'zod';
+
 import { decodeCursor } from '../src/platform/pagination/pagination';
 
 // This script lives in apps/api/scripts; Go C3 is checked out next to the repository root.

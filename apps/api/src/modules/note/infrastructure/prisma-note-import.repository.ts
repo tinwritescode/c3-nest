@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+
 import { Prisma } from '../../../generated/prisma/client';
 import { type PrismaService, QueryCanceledError } from '../../../platform/database/prisma.service';
 import { formatRfc3339Utc } from '../../../platform/pagination/pagination';
-import { isOwnerId, RequestAbortedError } from '../domain/note.model';
 import {
   isNoteImportJobId,
   isNoteImportJobStatus,
@@ -15,6 +15,7 @@ import type {
   GetNoteImportJobParams,
   NoteImportRepository,
 } from '../domain/note-import.repository';
+import { isOwnerId, RequestAbortedError } from '../domain/note.model';
 
 const IMPORT_JOB_SELECT_COLUMNS = Prisma.sql`
   id, owner_id, status, total_items, imported_count, error_message,

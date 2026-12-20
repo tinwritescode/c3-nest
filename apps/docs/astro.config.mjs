@@ -1,5 +1,5 @@
-import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { defineConfig } from 'astro/config';
 import starlightThemeVintage from 'starlight-theme-vintage';
 
 const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://c3.tinwritescode.xyz').replace(/\/+$/, '');

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { z } from 'zod';
+
 import { AppModule, type AppModuleOptions } from '../app.module';
 import {
   type AppConfig,

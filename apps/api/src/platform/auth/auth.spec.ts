@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+
 import { SignJWT } from 'jose';
 import { z } from 'zod';
+
 import { createTestConfig, parseJsonResponse, startTestServer } from '../../test/http-test-helper';
+
 import { BEARER_SCHEME_NAME, parseUserId } from './auth.types';
 import { LocalTokenManager } from './local-token-manager';
 

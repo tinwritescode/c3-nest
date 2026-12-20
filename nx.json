@@ -3,14 +3,8 @@
   "defaultBase": "main",
   "neverConnectToCloud": true,
   "namedInputs": {
-    "default": [
-      "{projectRoot}/**/*",
-      "sharedGlobals"
-    ],
-    "sharedGlobals": [
-      "{workspaceRoot}/bun.lock",
-      "{workspaceRoot}/tsconfig.json"
-    ],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
+    "sharedGlobals": ["{workspaceRoot}/bun.lock", "{workspaceRoot}/tsconfig.json"],
     "production": [
       "default",
       "!{projectRoot}/**/*.spec.ts",
@@ -18,33 +12,20 @@
       "!{projectRoot}/scripts/**/*"
     ]
   },
-  "plugins": [
-    "@nx-go/nx-go"
-  ],
+  "plugins": ["@nx-go/nx-go"],
   "targetDefaults": {
     "build": {
       "cache": true,
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "production",
-        "^production"
-      ]
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production"]
     },
     "typecheck": {
       "cache": true,
-      "inputs": [
-        "default",
-        "^production"
-      ]
+      "inputs": ["default", "^production"]
     },
     "lint": {
       "cache": true,
-      "inputs": [
-        "default",
-        "^production"
-      ]
+      "inputs": ["default", "^production"]
     },
     "test": {
       "cache": true,

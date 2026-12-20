@@ -25,16 +25,21 @@ Instead of hand-rolling HTTP routers, JWT parsers, loggers, or ad-hoc error wrap
 
 <CardGrid>
   <Card title="NestJS 11 + Zod + OpenAPI 3.1 + Scalar" icon="rocket">
-    One Zod DTO class (`nestjs-zod`) acts as the single source of truth for request parsing, runtime schema validation (RFC 9457 `422`), OpenAPI 3.1.0, and interactive **Scalar** docs at `/docs`.
+    One Zod DTO class (`nestjs-zod`) acts as the single source of truth for request parsing, runtime
+    schema validation (RFC 9457 `422`), OpenAPI 3.1.0, and interactive **Scalar** docs at `/docs`.
   </Card>
   <Card title="Clerk & Bearer JWT Auth" icon="approve-check-circle">
-    `@RequireBearerAuth()` enforces Clerk RS256 JWKS/PEM or local dev HS256 (`jose`) behind `AuthVerifier`, applies post-auth per-principal rate limiting, and annotates OpenAPI `bearerAuth` in one decorator.
+    `@RequireBearerAuth()` enforces Clerk RS256 JWKS/PEM or local dev HS256 (`jose`) behind
+    `AuthVerifier`, applies post-auth per-principal rate limiting, and annotates OpenAPI
+    `bearerAuth` in one decorator.
   </Card>
   <Card title="PostgreSQL + Prisma 7 + Safe Migrations" icon="seti:db">
-    Type-safe Prisma 7 (`@prisma/adapter-pg` + `pg.Pool`) hidden behind consumer-owned repository seams, advisory-locked startup auto-migrations, and an automated Safe-Drop CI guard.
+    Type-safe Prisma 7 (`@prisma/adapter-pg` + `pg.Pool`) hidden behind consumer-owned repository
+    seams, advisory-locked startup auto-migrations, and an automated Safe-Drop CI guard.
   </Card>
   <Card title="Strict Layer Separation & CI" icon="setting">
-    Domain services have zero NestJS, HTTP, JWT, or Prisma imports. GitHub Actions runs Biome, `tsc --noEmit`, `prisma validate`, Safe-Drop guard, and `bun test` against Postgres 16.
+    Domain services have zero NestJS, HTTP, JWT, or Prisma imports. GitHub Actions runs Biome, `tsc
+    --noEmit`, `prisma validate`, Safe-Drop guard, and `bun test` against Postgres 16.
   </Card>
 </CardGrid>
 

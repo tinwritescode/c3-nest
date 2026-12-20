@@ -1,5 +1,6 @@
 import { type CryptoKey, decodeProtectedHeader, importJWK, importSPKI, jwtVerify } from 'jose';
 import { z } from 'zod';
+
 import { type AuthVerifier, DEFAULT_ROLE, type Principal, parseUserId } from './auth.types';
 
 const DEFAULT_CLERK_BACKEND_URL = 'https://api.clerk.com/v1';

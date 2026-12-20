@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+
 import type { AppLogger } from '../../../platform/logger/logger';
 import {
   type Cursor,
@@ -8,6 +9,7 @@ import {
   decodeCursor,
   encodeCursor,
 } from '../../../platform/pagination/pagination';
+
 import {
   type CreateNoteInput,
   countCodePoints,

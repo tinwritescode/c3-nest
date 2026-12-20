@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
 import { resolve } from 'node:path';
+
 import {
   Body,
   Controller,
@@ -16,6 +17,7 @@ import {
 import { NestFactory } from '@nestjs/core';
 import type { Response } from 'express';
 import { z } from 'zod';
+
 import { AppModule } from '../../app.module';
 import { type Note, parseOwnerId } from '../../modules/note/domain/note.model';
 import {
@@ -33,6 +35,7 @@ import { runMigrations } from '../database/migrator';
 import { PrismaService } from '../database/prisma.service';
 import { bootstrapHttpApp } from '../httpserver/http-setup';
 import { createSilentLogger } from '../logger/logger';
+
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import {
   IDEMPOTENCY_HEADER_NAME,

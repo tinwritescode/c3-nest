@@ -13,7 +13,8 @@ export const IDEMPOTENCY_STATUS_IN_PROGRESS = 'in_progress' as const;
 export const IDEMPOTENCY_STATUS_COMPLETED = 'completed' as const;
 
 export type IdempotencyStatus =
-  typeof IDEMPOTENCY_STATUS_IN_PROGRESS | typeof IDEMPOTENCY_STATUS_COMPLETED;
+  | typeof IDEMPOTENCY_STATUS_IN_PROGRESS
+  | typeof IDEMPOTENCY_STATUS_COMPLETED;
 
 /**
  * Branded normalized idempotency key (non-empty, max 128 chars).
@@ -83,7 +84,8 @@ export interface ClaimInput extends IdempotencyKeyRef {
 }
 
 export type ClaimResult =
-  { readonly acquired: true } | { readonly acquired: false; readonly existing: IdempotencyRecord };
+  | { readonly acquired: true }
+  | { readonly acquired: false; readonly existing: IdempotencyRecord };
 
 export interface StoredResponse {
   readonly statusCode: number;

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+
 import { z } from 'zod';
+
 import { LocalTokenManager } from '../../../platform/auth/local-token-manager';
 import {
   IDEMPOTENCY_HEADER_NAME,
@@ -10,6 +12,7 @@ import {
   parseJsonResponse,
   startTestServer,
 } from '../../../test/http-test-helper';
+
 import { cursorNotePageResponseSchema, noteResponseSchema } from './note.dto';
 
 const openApiNotesSpecSchema = z.object({

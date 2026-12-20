@@ -8,11 +8,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-c3}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - c3_nest_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-c3}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-c3}']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -22,13 +22,13 @@ services:
   adminer:
     image: adminer:4
     container_name: c3-nest-adminer
-    profiles: ["tools"]
+    profiles: ['tools']
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "${ADMINER_PORT:-8081}:8080"
+      - '${ADMINER_PORT:-8081}:8080'
 
   # Optional Hybrid Go Engine (sync streaming CSV exporter + async SKIP LOCKED pgx.CopyFrom worker):
   #   docker compose --profile hybrid up -d --build
@@ -37,20 +37,20 @@ services:
       context: ./apps/go-engine
       dockerfile: Dockerfile
     container_name: c3-nest-go-engine
-    profiles: ["hybrid"]
+    profiles: ['hybrid']
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       APP_ENV: development
-      ADDR: ":8082"
+      ADDR: ':8082'
       DATABASE_URL: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${POSTGRES_DB:-c3}?sslmode=disable
       GO_ENGINE_INTERNAL_SECRET: ${GO_ENGINE_INTERNAL_SECRET:-dev-only-internal-secret-change-me}
       WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
       WORKER_POLL_INTERVAL: ${WORKER_POLL_INTERVAL:-500ms}
     ports:
-      - "${GO_ENGINE_PORT:-8082}:8082"
+      - '${GO_ENGINE_PORT:-8082}:8082'
 
 volumes:
   c3_nest_pgdata:

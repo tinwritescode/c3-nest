@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { z } from 'zod';
+
 import type { AppConfig } from '../../config/config';
 import { type Prisma, PrismaClient } from '../../generated/prisma/client';
 import type { AppLogger } from '../logger/logger';

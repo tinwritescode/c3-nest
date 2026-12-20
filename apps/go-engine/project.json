@@ -2,10 +2,7 @@
   "$schema": "../../node_modules/nx/schemas/project-schema.json",
   "name": "go-engine",
   "projectType": "application",
-  "tags": [
-    "scope:api",
-    "type:app"
-  ],
+  "tags": ["scope:api", "type:app"],
   "targets": {
     "build": {
       "executor": "@nx-go/nx-go:build",
@@ -17,15 +14,10 @@
         "!{projectRoot}/**/*_test.go",
         "{workspaceRoot}/go.work"
       ],
-      "outputs": [
-        "{workspaceRoot}/dist/{projectRoot}"
-      ],
+      "outputs": ["{workspaceRoot}/dist/{projectRoot}"],
       "options": {
         "main": "./cmd/engine",
-        "flags": [
-          "-trimpath",
-          "-ldflags='-s -w'"
-        ],
+        "flags": ["-trimpath", "-ldflags='-s -w'"],
         "env": {
           "CGO_ENABLED": "0"
         }
@@ -49,9 +41,7 @@
     "lint": {
       "options": {
         "linter": "go",
-        "args": [
-          "vet"
-        ]
+        "args": ["vet"]
       }
     },
     "serve": {

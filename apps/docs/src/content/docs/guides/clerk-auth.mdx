@@ -5,7 +5,8 @@ description: Offload Google OAuth, Passwordless OTP/Magic Links, MFA, passkeys, 
 
 import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 
-<Badge text="jose RS256 JWKS" variant="tip" /> <Badge text="Static PEM" variant="note" /> <Badge text="Zero Domain Lock-in" variant="success" />
+<Badge text="jose RS256 JWKS" variant="tip" /> <Badge text="Static PEM" variant="note" />
+<Badge text="Zero Domain Lock-in" variant="success" />
 
 Rather than maintaining custom OAuth/OIDC callbacks, email OTP delivery, and refresh-token rotation tables, **C3 NestJS delegates production authentication to [Clerk](https://clerk.com)** behind the narrow `AuthVerifier` interface (`src/platform/auth/auth.types.ts`).
 
@@ -49,5 +50,6 @@ export interface AuthVerifier {
 </Steps>
 
 <Aside type="caution" title="Never Trust Frontend User IDs in Request Bodies">
-  Always read the caller identity from `@CurrentPrincipal()` (populated by `BearerAuthGuard`) and pass `principal.user_id` into domain services and Prisma `WHERE owner_id = ...` filters.
+  Always read the caller identity from `@CurrentPrincipal()` (populated by `BearerAuthGuard`) and
+  pass `principal.user_id` into domain services and Prisma `WHERE owner_id = ...` filters.
 </Aside>

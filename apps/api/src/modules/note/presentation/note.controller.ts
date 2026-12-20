@@ -28,6 +28,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
+
 import type { Principal } from '../../../platform/auth/auth.types';
 import { CurrentPrincipal, RequireBearerAuth } from '../../../platform/auth/bearer-auth.guard';
 import {
@@ -40,6 +41,9 @@ import { IdempotencyInterceptor } from '../../../platform/idempotency/idempotenc
 import { IDEMPOTENCY_HEADER_NAME } from '../../../platform/idempotency/idempotency.types';
 import { APP_LOGGER_TOKEN, type AppLogger } from '../../../platform/logger/logger';
 import { type CursorPage, InvalidCursorError } from '../../../platform/pagination/pagination';
+import { NOTE_CSV_EXPORTER_TOKEN, type NoteCsvExporter } from '../domain/note-export.port';
+import { type NoteImportJobJson, toNoteImportJobJson } from '../domain/note-import.model';
+import { NoteImportService } from '../domain/note-import.service';
 import {
   MAX_NOTE_VERSION,
   NoteConflictError,
@@ -50,9 +54,7 @@ import {
   toNoteJson,
 } from '../domain/note.model';
 import { NoteService } from '../domain/note.service';
-import { NOTE_CSV_EXPORTER_TOKEN, type NoteCsvExporter } from '../domain/note-export.port';
-import { type NoteImportJobJson, toNoteImportJobJson } from '../domain/note-import.model';
-import { NoteImportService } from '../domain/note-import.service';
+
 import {
   CreateNoteDto,
   CreateNoteImportDto,

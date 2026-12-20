@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
 import { type C3AppContext, createC3App } from './app-bootstrap';
 
 let appPromise: Promise<C3AppContext> | undefined;

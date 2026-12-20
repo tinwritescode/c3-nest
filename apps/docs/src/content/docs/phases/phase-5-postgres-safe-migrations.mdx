@@ -1,5 +1,5 @@
 ---
-title: "Phase 5: PostgreSQL, Prisma Migrations & Safe Auto-Migrations"
+title: 'Phase 5: PostgreSQL, Prisma Migrations & Safe Auto-Migrations'
 description: Days 10–12 — Run PostgreSQL 16 locally with Docker Compose, auto-migrate on boot under Postgres session advisory locks, and block unsafe DROP migrations in CI.
 ---
 
@@ -34,5 +34,6 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 </Steps>
 
 <Aside type="tip" title="Zero-CLI Production Container">
-  Because `migrator.ts` executes migrations directly over `pg.Pool` at startup, the production Bun Docker image does not need to bundle the Prisma CLI binary at runtime.
+  Because `migrator.ts` executes migrations directly over `pg.Pool` at startup, the production Bun
+  Docker image does not need to bundle the Prisma CLI binary at runtime.
 </Aside>

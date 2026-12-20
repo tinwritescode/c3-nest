@@ -2,8 +2,8 @@
   "name": "@c3/api",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "description": "Production-grade NestJS (Bun + Prisma) web architecture — 1:1 remake of C3 with IETF RFC compliance, strict SoC, OpenAPI 3.1 + RapiDoc, Clerk/JWT auth, and zero-downtime migrations.",
+  "type": "module",
   "scripts": {
     "dev": "bun --watch src/main.ts",
     "start": "bun src/main.ts",
