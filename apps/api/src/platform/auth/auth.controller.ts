@@ -12,11 +12,13 @@ import {
 } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { CoreApi } from '../httpserver/api-surface';
 import {
   internalServerProblem,
   ProblemDetailsException,
   safeSetHeader,
 } from '../httpserver/problem-details';
+import { ApiProblemResponses } from '../httpserver/problem-responses';
 import { APP_LOGGER_TOKEN, type AppLogger } from '../logger/logger';
 import { IssueTokenDto, PrincipalResponseDto, TokenResponseDto } from './auth.dto';
 import {
@@ -42,6 +44,7 @@ function constantTimeEquals(a: string, b: string): boolean {
  * Mounted ONLY when AUTH_PROVIDER=local for zero-setup local dev & Scalar testing.
  */
 @ApiTags('Auth')
+@CoreApi()
 @Controller('/api/v1/auth')
 export class LocalAuthController {
   constructor(
@@ -66,15 +69,18 @@ export class LocalAuthController {
     type: TokenResponseDto,
     headers: {
       'Cache-Control': {
+        required: true,
         description: 'Prevents intermediary caching of issued credentials',
         schema: { type: 'string', example: 'no-store' },
       },
       Pragma: {
+        required: true,
         description: 'Legacy HTTP/1.0 no-cache directive',
         schema: { type: 'string', example: 'no-cache' },
       },
     },
   })
+  @ApiProblemResponses(HttpStatus.UNAUTHORIZED)
   async issueToken(
     @Body() body: IssueTokenDto,
     @Res({ passthrough: true }) res: Response,
@@ -117,6 +123,7 @@ export class LocalAuthController {
  * Mounted for BOTH AUTH_PROVIDER=clerk and AUTH_PROVIDER=local.
  */
 @ApiTags('Auth')
+@CoreApi()
 @Controller('/api/v1/auth')
 export class AuthMeController {
   @Get('/me')

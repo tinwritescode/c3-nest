@@ -24,17 +24,18 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
-  ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import type { Principal } from '../../../platform/auth/auth.types';
 import { CurrentPrincipal, RequireBearerAuth } from '../../../platform/auth/bearer-auth.guard';
+import { CoreApi, TsExtension } from '../../../platform/httpserver/api-surface';
 import {
   internalServerProblem,
   ProblemDetailsException,
   safeSetHeader,
 } from '../../../platform/httpserver/problem-details';
+import { ApiProblemResponses } from '../../../platform/httpserver/problem-responses';
 import { getRequestCancellation } from '../../../platform/httpserver/request-context';
 import { IdempotencyInterceptor } from '../../../platform/idempotency/idempotency.interceptor';
 import { IDEMPOTENCY_HEADER_NAME } from '../../../platform/idempotency/idempotency.types';
@@ -155,6 +156,7 @@ export class NoteController {
   ) {}
 
   @Get()
+  @CoreApi()
   @ApiOperation({
     operationId: 'list-notes',
     summary: 'List notes (cursor paginated)',
@@ -170,6 +172,7 @@ export class NoteController {
       },
     },
   })
+  @ApiProblemResponses(HttpStatus.BAD_REQUEST)
   async list(
     @CurrentPrincipal() principal: Principal,
     @Query() query: ListNotesQueryDto,
@@ -214,6 +217,7 @@ export class NoteController {
   }
 
   @Post()
+  @CoreApi()
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     operationId: 'create-note',
@@ -232,10 +236,12 @@ export class NoteController {
     type: NoteResponseDto,
     headers: {
       ETag: {
+        required: true,
         description: 'RFC 9110 strong entity-tag representing the current note version',
         schema: { type: 'string', example: '"1"' },
       },
       Location: {
+        required: true,
         description: 'RFC 9110 Location URI of the newly created note',
         schema: {
           type: 'string',
@@ -269,22 +275,25 @@ export class NoteController {
   }
 
   @Get('export.csv')
+  @TsExtension()
   @ApiOperation({
     operationId: 'export-notes-csv',
     summary: 'Stream notes as RFC 4180 CSV (Hybrid NestJS + Go Engine example)',
     description:
       'Streams all notes owned by the authenticated principal as text/csv. Delegates to go-engine (X-Export-Engine: go) when GO_ENGINE_URL is configured for O(1) streaming memory, or falls back to InProcessNoteExporter (X-Export-Engine: ts).',
   })
-  @ApiProduces('text/csv')
   @ApiOkResponse({
     description: 'RFC 4180 CSV stream of notes',
+    content: { 'text/csv': { schema: { type: 'string' } } },
     headers: {
       'X-Export-Engine': {
+        required: true,
         description: 'Execution engine that produced the CSV stream ("go" or "ts")',
         schema: { type: 'string', enum: ['go', 'ts'], example: 'go' },
       },
     },
   })
+  @ApiProblemResponses(HttpStatus.BAD_GATEWAY)
   async exportCsv(
     @CurrentPrincipal() principal: Principal,
     @Req() req: Request,
@@ -348,6 +357,7 @@ export class NoteController {
   }
 
   @Post('imports')
+  @TsExtension()
   @HttpCode(HttpStatus.ACCEPTED)
   @ApiOperation({
     operationId: 'enqueue-note-import',
@@ -366,6 +376,7 @@ export class NoteController {
     type: NoteImportJobResponseDto,
     headers: {
       Location: {
+        required: true,
         description: 'RFC 9110 status polling URI for the queued import job',
         schema: {
           type: 'string',
@@ -404,6 +415,7 @@ export class NoteController {
   }
 
   @Get('imports/:id')
+  @TsExtension()
   @ApiOperation({
     operationId: 'get-note-import-job',
     summary: 'Get async bulk note import job status',
@@ -417,6 +429,7 @@ export class NoteController {
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @ApiOkResponse({ type: NoteImportJobResponseDto })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
   async getImportById(
     @CurrentPrincipal() principal: Principal,
     @Param() params: NoteImportJobIdParamDto,
@@ -437,6 +450,7 @@ export class NoteController {
   }
 
   @Get(':id')
+  @CoreApi()
   @ApiOperation({
     operationId: 'get-note',
     summary: 'Get a note by ID',
@@ -452,11 +466,13 @@ export class NoteController {
     type: NoteResponseDto,
     headers: {
       ETag: {
+        required: true,
         description: 'RFC 9110 strong entity-tag representing the current note version',
         schema: { type: 'string', example: '"1"' },
       },
     },
   })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
   async get(
     @CurrentPrincipal() principal: Principal,
     @Param() params: NoteIdParamDto,
@@ -479,6 +495,7 @@ export class NoteController {
   }
 
   @Patch(':id')
+  @CoreApi()
   @ApiOperation({
     operationId: 'update-note',
     summary: 'Partially update a note (RFC 9110 ETag / If-Match optimistic locking)',
@@ -502,11 +519,19 @@ export class NoteController {
     type: NoteResponseDto,
     headers: {
       ETag: {
+        required: true,
         description: 'RFC 9110 strong entity-tag representing the updated note version',
         schema: { type: 'string', example: '"2"' },
       },
     },
   })
+  @ApiProblemResponses(
+    HttpStatus.BAD_REQUEST,
+    HttpStatus.NOT_FOUND,
+    HttpStatus.CONFLICT,
+    HttpStatus.PRECONDITION_FAILED,
+    HttpStatus.PRECONDITION_REQUIRED,
+  )
   async update(
     @CurrentPrincipal() principal: Principal,
     @Param() params: NoteIdParamDto,
@@ -579,6 +604,7 @@ export class NoteController {
   }
 
   @Delete(':id')
+  @CoreApi()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     operationId: 'delete-note',
@@ -592,6 +618,7 @@ export class NoteController {
     example: '550e8400-e29b-41d4-a716-446655440000',
   })
   @ApiNoContentResponse({ description: 'Note deleted successfully' })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
   async remove(
     @CurrentPrincipal() principal: Principal,
     @Param() params: NoteIdParamDto,

@@ -2,6 +2,7 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
+import { CoreApi } from './api-surface';
 
 export const healthResponseSchema = z.object({
   status: z.literal('ok').meta({
@@ -13,6 +14,7 @@ export const healthResponseSchema = z.object({
 export class HealthResponseDto extends createZodDto(healthResponseSchema) {}
 
 @ApiTags('System')
+@CoreApi()
 @Controller()
 export class HealthController {
   @Get('/healthz')
