@@ -9,7 +9,6 @@
     ],
     "sharedGlobals": [
       "{workspaceRoot}/bun.lock",
-      "{workspaceRoot}/biome.json",
       "{workspaceRoot}/tsconfig.json"
     ],
     "production": [

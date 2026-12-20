@@ -1,0 +1,21 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "singleQuote": true,
+  // Side-effect imports (reflect-metadata) keep their position; the rest sort by group.
+  "sortImports": {
+    "groups": [
+      "builtin",
+      "external",
+      ["internal", "subpath"],
+      "parent",
+      ["sibling", "index"],
+      "style",
+      "unknown",
+    ],
+  },
+  "sortTailwindcss": {
+    "functions": ["cn", "cva", "clsx", "tv"],
+  },
+  "ignorePatterns": ["**/generated/**", "**/.astro/**", "**/dist/**", "bun.lock"],
+}
