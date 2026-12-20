@@ -72,6 +72,9 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose config -q
 
+      - name: Check the generated API contract is up to date
+        run: bunx nx affected -t generate:check
+
       - name: Lint, typecheck, test and build affected projects
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/c3_test?sslmode=disable
@@ -95,6 +98,62 @@ jobs:
 
       - name: Typecheck affected projects
         run: bunx nx affected -t typecheck:tsgo
+
+  parity:
+    name: C3 Core API parity with Go C3
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout Go C3
+        uses: actions/checkout@v4
+        with:
+          repository: tinwritescode/C3
+          path: C3
+          persist-credentials: false
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: C3/go.mod
+          cache-dependency-path: C3/go.sum
+
+      # checkout only writes inside the workspace, where Nx would take Go C3 for one of our projects.
+      - name: Move Go C3 next to the repository
+        run: mv C3 ../C3
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Derive affected base and head
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Compare the C3 Core API with Go C3
+        env:
+          PARITY_PG_ADMIN_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres
+          PARITY_PG_BASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}
+        run: bunx nx affected -t prove:parity
 
   docker:
     name: Docker images of affected projects

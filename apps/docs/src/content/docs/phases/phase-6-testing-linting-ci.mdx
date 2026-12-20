@@ -29,11 +29,12 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
    Every PR runs Nx with a local cache only (no Nx Cloud), on the projects the change affects:
    - `bun run fmt:check` (oxfmt), `nx run api:prisma:validate`, `docker compose config -q`
    - `nx affected -t lint typecheck test build`: oxlint with `typescript/no-explicit-any`, `tsc --noEmit` strict mode, `bun test` (including the Safe-Drop migration guard) and Go race tests against a PostgreSQL 16 service container, the API bundle, the Go binary and the Starlight docs build
+   - `nx affected -t generate:check`: fails when the committed API contract (`libs/api-contract`) is not what the OpenAPI document produces
    - `nx affected -t docker-build`: the API, Go engine and docs images
 
 4. **Differential 1:1 Parity Proof (`nx run api:prove:parity`)**
 
-   `apps/api/scripts/prove-parity.ts` boots the original Go C3 server and C3 NestJS side-by-side on separate ephemeral ports and isolated PostgreSQL databases, firing identical HTTP requests at both and asserting 1:1 equivalence across every RFC standard.
+   `apps/api/scripts/prove-parity.ts` boots the original Go C3 server and C3 NestJS side-by-side on separate ephemeral ports and isolated PostgreSQL databases, firing identical HTTP requests at both and asserting 1:1 equivalence across every RFC standard. Only operations tagged `C3 Core API` in the OpenAPI document are compared; CI runs it against the public Go C3 repository.
 
 </Steps>
 

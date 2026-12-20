@@ -53,21 +53,30 @@ function isUnsupportedMediaTypeSentinel(value: unknown): value is UnsupportedMed
   );
 }
 
-export interface ProblemErrorDetail {
-  readonly location?: string;
-  readonly message: string;
-  readonly value?: unknown;
-}
+const problemErrorDetailSchema = z.object({
+  location: z.string().optional().meta({
+    description: 'Where the problem is, e.g. body.title, query.limit or path.id',
+    example: 'body.title',
+  }),
+  message: z.string().meta({ description: 'What is wrong with the value' }),
+  value: z.unknown().optional().meta({ description: 'The rejected value' }),
+});
+
+export type ProblemErrorDetail = Readonly<z.infer<typeof problemErrorDetailSchema>>;
 
 /**
  * RFC 9457 Problem Details for HTTP APIs (wire-compatible with Huma v2 / C3).
  */
-export interface ProblemDetails {
-  readonly title: string;
-  readonly status: number;
-  readonly detail: string;
-  readonly errors?: ProblemErrorDetail[] | undefined;
-}
+export const problemDetailsSchema = z.object({
+  title: z.string().meta({ description: 'HTTP status phrase' }),
+  status: z.number().int(),
+  detail: z.string().meta({ description: 'Human-readable explanation of this occurrence' }),
+  errors: z.array(problemErrorDetailSchema).optional().meta({
+    description: 'One entry per invalid field',
+  }),
+});
+
+export type ProblemDetails = Readonly<z.infer<typeof problemDetailsSchema>>;
 
 const zodIssueLikeSchema = z.object({
   path: z.array(z.union([z.string(), z.number(), z.symbol()])),

@@ -90,13 +90,14 @@ Every API convention maps directly to an official specification rather than ad-h
 
 ## Project Layout
 
-An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Every project lives under `apps/` (shared libraries will go under `libs/`), is tagged by scope (`scope:api`, `scope:web`, `scope:shared`) and type (`type:app`, `type:feature`, `type:data-access`, `type:ui`, `type:util`), and gets its targets inferred: from `package.json` scripts for TypeScript projects and from `go.mod` (via [`@nx-go/nx-go`](https://github.com/nx-go/nx-go)) for Go. Caching is local only (no Nx Cloud).
+An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Applications live under `apps/` and shared libraries under `libs/`. Every project is tagged by scope (`scope:api`, `scope:web`, `scope:shared`) and type (`type:app`, `type:feature`, `type:data-access`, `type:ui`, `type:util`), and gets its targets inferred: from `package.json` scripts for TypeScript projects and from `go.mod` (via [`@nx-go/nx-go`](https://github.com/nx-go/nx-go)) for Go. Caching is local only (no Nx Cloud).
 
-| Project     | Path             | Tags                       | Main targets                                                                                                               |
-| ----------- | ---------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `api`       | `apps/api`       | `scope:api`, `type:app`    | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `prove:parity`, `docker-build` |
-| `go-engine` | `apps/go-engine` | `scope:api`, `type:app`    | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build`                                                 |
-| `docs`      | `apps/docs`      | `scope:shared`, `type:app` | `dev`, `build`, `preview`, `docker-build`                                                                                  |
+| Project        | Path                | Tags                               | Main targets                                                                                                                          |
+| -------------- | ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`          | `apps/api`          | `scope:api`, `type:app`            | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `openapi`, `prove:parity`, `docker-build` |
+| `go-engine`    | `apps/go-engine`    | `scope:api`, `type:app`            | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build`                                                            |
+| `api-contract` | `libs/api-contract` | `scope:shared`, `type:data-access` | `generate`, `generate:check`, `test`, `typecheck`                                                                                     |
+| `docs`         | `apps/docs`         | `scope:shared`, `type:app`         | `dev`, `build`, `preview`, `docker-build`                                                                                             |
 
 ```text
 c3-nest/
@@ -114,6 +115,7 @@ c3-nest/
 ├── vercel.json / .vercelignore               # Vercel deployment of the API (project root = repo root)
 ├── docker-compose.yml                        # Local PostgreSQL 16 (+ Adminer, + Go engine profiles)
 ├── .github/workflows/ci.yml                  # CI: nx affected lint/typecheck/test/build + Docker images
+├── libs/api-contract/                        # Web client generated from the API's OpenAPI document (types, SDK, Zod, TanStack Query)
 └── apps/
     ├── api/                                  # NestJS API (Bun + Prisma 7)
     │   ├── Dockerfile                        # Build from the repo root: docker build -f apps/api/Dockerfile .
@@ -236,6 +238,9 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disabl
 # Build the Docker images
 bunx nx run-many -t docker-build
 
-# Run live differential 1:1 parity suite against the original Go C3 server (checked out next to this repo)
+# Regenerate the web's API contract after changing an endpoint or DTO (CI fails when it is out of date)
+bunx nx run api-contract:generate
+
+# Run live differential 1:1 parity suite for the operations tagged "C3 Core API" against the original Go C3 server (checked out next to this repo)
 bunx nx run api:prove:parity
 ```

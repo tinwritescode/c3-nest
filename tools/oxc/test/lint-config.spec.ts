@@ -58,6 +58,7 @@ describe('repo oxlint config', () => {
       '@tanstack/router(create-route-property-order)',
     ],
     ['local rules', 'disable-without-reason.ts', 'c3(require-disable-reason)'],
+    ['local rules', 'hand-written-contract.ts', 'c3(no-hand-written-contract)'],
     ['Nx module boundaries', 'module-boundaries.ts', '@nx(enforce-module-boundaries)'],
   ])('%s report %s as %s', async (_name, fixture, rule) => {
     expect(await oxlint(fixture)).toContain(rule);

@@ -86,6 +86,7 @@
     "eslint/no-await-in-loop": "off",
 
     // Local rules
+    "c3/no-hand-written-contract": "error",
     "c3/require-disable-reason": "error",
 
     // JS plugins. @tanstack/query/no-void-query-fn and @tanstack/router/prefer-structural-sharing
@@ -105,6 +106,14 @@
     "@tanstack/router/route-param-names": "error",
     "@tanstack/router/no-unselected-router-state": "error",
   },
+  "overrides": [
+    {
+      // The API defines the contract, the library holds the generated copy, and tools/oxc/src
+      // holds the rule itself.
+      "files": ["api/**", "apps/api/**", "libs/api-contract/**", "tools/oxc/src/**"],
+      "rules": { "c3/no-hand-written-contract": "off" },
+    },
+  ],
   // .gitignore already covers build output.
   "ignorePatterns": ["**/generated/**", "tools/oxc/test/fixtures/**"],
 }

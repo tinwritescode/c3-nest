@@ -64,6 +64,23 @@
           "{projectRoot}/src/generated"
         ]
       },
+      "openapi": {
+        "command": "bun scripts/export-openapi.ts ../../dist/openapi/api.json",
+        "options": {
+          "cwd": "{projectRoot}"
+        },
+        "cache": true,
+        "dependsOn": [
+          "prisma:generate"
+        ],
+        "inputs": [
+          "production",
+          "{projectRoot}/scripts/export-openapi.ts"
+        ],
+        "outputs": [
+          "{workspaceRoot}/dist/openapi"
+        ]
+      },
       "typecheck": {
         "dependsOn": [
           "prisma:generate"

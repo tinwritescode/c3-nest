@@ -18,7 +18,8 @@
     "lintConfig": [
       "{workspaceRoot}/.oxlintrc.jsonc",
       "{workspaceRoot}/eslint.config.mjs",
-      "{workspaceRoot}/tools/oxc/src/**/*"
+      "{workspaceRoot}/tools/oxc/src/**/*",
+      "{workspaceRoot}/libs/api-contract/src/generated/openapi.json"
     ]
   },
   "plugins": [
