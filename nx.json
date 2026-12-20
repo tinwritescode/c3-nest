@@ -4,15 +4,32 @@
   "neverConnectToCloud": true,
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
-    "sharedGlobals": ["{workspaceRoot}/bun.lock", "{workspaceRoot}/tsconfig.json"],
+    "sharedGlobals": [
+      "{workspaceRoot}/bun.lock",
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/tsconfig.base.json"
+    ],
     "production": [
       "default",
       "!{projectRoot}/**/*.spec.ts",
       "!{projectRoot}/src/test/**/*",
       "!{projectRoot}/scripts/**/*"
+    ],
+    "lintConfig": [
+      "{workspaceRoot}/.oxlintrc.jsonc",
+      "{workspaceRoot}/eslint.config.mjs",
+      "{workspaceRoot}/tools/oxc/src/**/*"
     ]
   },
-  "plugins": ["@nx-go/nx-go"],
+  "plugins": [
+    "@nx-go/nx-go",
+    {
+      "plugin": "@nx/oxlint",
+      "options": {
+        "targetName": "lint"
+      }
+    }
+  ],
   "targetDefaults": {
     "build": {
       "cache": true,
@@ -23,9 +40,13 @@
       "cache": true,
       "inputs": ["default", "^production"]
     },
-    "lint": {
+    "typecheck:tsgo": {
       "cache": true,
       "inputs": ["default", "^production"]
+    },
+    "lint": {
+      "cache": true,
+      "inputs": ["default", "^default", "lintConfig"]
     },
     "test": {
       "cache": true,
@@ -36,6 +57,10 @@
           "env": "TEST_DATABASE_URL"
         }
       ]
+    },
+    "lint:eslint": {
+      "cache": true,
+      "inputs": ["default", "^default", "lintConfig"]
     }
   }
 }

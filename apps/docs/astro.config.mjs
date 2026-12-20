@@ -2,8 +2,18 @@ import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import starlightThemeVintage from 'starlight-theme-vintage';
 
-const siteUrl = (process.env.PUBLIC_SITE_URL || 'https://c3.tinwritescode.xyz').replace(/\/+$/, '');
-const apiBaseUrl = (process.env.PUBLIC_API_URL || 'http://localhost:8080').replace(/\/+$/, '');
+/**
+ * Reads a base URL without its trailing slashes. A blank variable counts as unset.
+ * @param {string | undefined} value
+ * @param {string} fallback
+ */
+function readBaseUrl(value, fallback) {
+  const url = value === undefined || value === '' ? fallback : value;
+  return url.replace(/\/+$/, '');
+}
+
+const siteUrl = readBaseUrl(process.env.PUBLIC_SITE_URL, 'https://c3.tinwritescode.xyz');
+const apiBaseUrl = readBaseUrl(process.env.PUBLIC_API_URL, 'http://localhost:8080');
 const apiDocsUrl = `${apiBaseUrl}/docs`;
 
 export default defineConfig({

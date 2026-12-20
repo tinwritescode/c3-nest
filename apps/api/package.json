@@ -10,6 +10,7 @@
     "build": "bun build src/main.ts --outdir dist --target bun --sourcemap --external @nestjs/websockets --external @nestjs/websockets/socket-module --external @nestjs/microservices --external @nestjs/microservices/microservices-module --external class-validator --external class-transformer --external @fastify/static --external pino-pretty",
     "start:prod": "bun dist/main.js",
     "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
     "prisma:generate": "bunx prisma generate",
     "prisma:validate": "bunx prisma validate",
     "prisma:deploy": "bunx prisma migrate deploy",
@@ -35,7 +36,7 @@
   },
   "devDependencies": {
     "@nestjs/testing": "^11.2.14",
-    "@types/bun": "latest",
+    "@types/bun": "^1.5.0",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.20.0",
@@ -68,6 +69,11 @@
           "prisma:generate"
         ]
       },
+      "typecheck:tsgo": {
+        "dependsOn": [
+          "prisma:generate"
+        ]
+      },
       "test": {
         "dependsOn": [
           "prisma:generate"
@@ -85,7 +91,19 @@
       "lint": {
         "dependsOn": [
           "prisma:generate"
-        ]
+        ],
+        "inputs": [
+          "default",
+          "^default",
+          "lintConfig",
+          "{workspaceRoot}/api/**/*"
+        ],
+        "options": {
+          "lintFilePatterns": [
+            "{projectRoot}",
+            "api"
+          ]
+        }
       },
       "docker-build": {
         "command": "docker build -f apps/api/Dockerfile -t c3-nest-api .",

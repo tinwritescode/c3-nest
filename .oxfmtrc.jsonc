@@ -17,5 +17,6 @@
   "sortTailwindcss": {
     "functions": ["cn", "cva", "clsx", "tv"],
   },
-  "ignorePatterns": ["**/generated/**", "**/.astro/**", "**/dist/**", "bun.lock"],
+  // .gitignore already covers build output.
+  "ignorePatterns": ["**/generated/**"],
 }

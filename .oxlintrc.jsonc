@@ -1,0 +1,110 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // Setting "plugins" replaces oxlint's default list, so every built-in plugin in use is named here.
+  "plugins": [
+    "eslint",
+    "typescript",
+    "unicorn",
+    "oxc",
+    "import",
+    "promise",
+    "react",
+    "jsx-a11y",
+    "vitest",
+  ],
+  // "./tools/oxc/src/index.ts" holds this repo's own rules (c3/*); see tools/oxc/README.md.
+  "jsPlugins": [
+    "./tools/oxc/src/index.ts",
+    "@nx/oxlint/boundaries-plugin",
+    "@tanstack/eslint-plugin-query",
+    "@tanstack/eslint-plugin-router",
+  ],
+  "options": {
+    "typeAware": true,
+    "denyWarnings": true,
+    "reportUnusedDisableDirectives": "error",
+  },
+  "env": { "builtin": true, "es2024": true },
+  // React, React Compiler, JSX a11y, import, Vitest, promise and type-aware rules in these
+  // categories are on by default. "rules" below adds stricter ones and records each exception.
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "error" },
+  "rules": {
+    // TypeScript
+    "typescript/no-explicit-any": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
+    "typescript/no-unsafe-function-type": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/return-await": "error",
+    "typescript/only-throw-error": "error",
+    "typescript/prefer-promise-reject-errors": "error",
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/prefer-nullish-coalescing": "error",
+    "typescript/no-deprecated": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-empty-object-type": "error",
+    "typescript/no-namespace": "error",
+    "typescript/no-require-imports": "error",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+
+    // JavaScript
+    "eslint/eqeqeq": "error",
+    "eslint/no-console": "error",
+    "eslint/no-var": "error",
+    "unicorn/prefer-node-protocol": "error",
+
+    // Imports
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "import/no-unassigned-import": ["error", { "allow": ["reflect-metadata", "**/*.css"] }],
+
+    // Promises
+    "promise/param-names": "error",
+    "promise/no-return-wrap": "error",
+
+    // React. The automatic JSX runtime needs no React import.
+    "react/react-in-jsx-scope": "off",
+    "react/rules-of-hooks": "error",
+    // React Compiler's copy of rules-of-hooks; one report per mistake is enough.
+    "react/hooks": "off",
+    "react/unsupported-syntax": "error",
+    "react/button-has-type": "error",
+    "react/no-danger": "error",
+    "react/jsx-no-target-blank": "error",
+
+    // Nest: handlers return object literals typed by their DTO class, which never needs its constructor.
+    "typescript/no-unsafe-class-instance-assignment": "off",
+    // `const _exhaustive: never` closes every exhaustive switch.
+    "eslint/no-underscore-dangle": ["error", { "allow": ["_exhaustive"] }],
+
+    // Sequential awaits are deliberate here: cursor paging, migrations, streamed reads.
+    "eslint/no-await-in-loop": "off",
+
+    // Local rules
+    "c3/require-disable-reason": "error",
+
+    // JS plugins. @tanstack/query/no-void-query-fn and @tanstack/router/prefer-structural-sharing
+    // need type information, so they run in eslint.config.mjs.
+    "@nx/enforce-module-boundaries": [
+      "error",
+      { "depConstraints": [{ "sourceTag": "*", "onlyDependOnLibsWithTags": ["*"] }] },
+    ],
+    "@tanstack/query/exhaustive-deps": "error",
+    "@tanstack/query/stable-query-client": "error",
+    "@tanstack/query/no-rest-destructuring": "error",
+    "@tanstack/query/no-unstable-deps": "error",
+    "@tanstack/query/infinite-query-property-order": "error",
+    "@tanstack/query/mutation-property-order": "error",
+    "@tanstack/query/prefer-query-options": "error",
+    "@tanstack/router/create-route-property-order": "error",
+    "@tanstack/router/route-param-names": "error",
+    "@tanstack/router/no-unselected-router-state": "error",
+  },
+  // .gitignore already covers build output.
+  "ignorePatterns": ["**/generated/**", "tools/oxc/test/fixtures/**"],
+}
