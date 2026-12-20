@@ -360,7 +360,7 @@ async function run(): Promise<void> {
               .filter(([, operation]) => isCore(operation.tags))
               .map(([method, operation]) => `${method} ${path} ${operation.operationId}`),
           )
-          .sort();
+          .toSorted();
       const goOps = operations(goSpec, () => true);
       const nestOps = operations(nestSpec, (tags) => tags.includes(C3_CORE_API_TAG));
       assertEqual(JSON.stringify(nestOps), JSON.stringify(goOps), 'core operations exact match');

@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
+
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { z } from 'zod';
 import { MemoryNoteRepository } from './modules/note/domain/note.repository';
@@ -60,7 +61,7 @@ describe('OpenAPI document', () => {
     expect(surfaces.filter((entry) => entry.surfaces !== 1)).toEqual([]);
 
     const core = operations.filter(({ tags }) => tags.includes('C3 Core API'));
-    expect(core.map(({ operationId }) => operationId).sort()).toEqual(C3_CORE_API_OPERATIONS);
+    expect(core.map(({ operationId }) => operationId).toSorted()).toEqual(C3_CORE_API_OPERATIONS);
     expect(document.tags?.map((tag) => tag.name)).toEqual(['C3 Core API', 'C3 TS Extension']);
   });
 
@@ -71,12 +72,12 @@ describe('OpenAPI document', () => {
         headers: { Origin: 'https://app.example.com' },
       });
       const exposed = (res.headers.get('access-control-expose-headers') ?? '').split(', ');
-      const corsSafelisted = ['Cache-Control', 'Pragma'];
+      const corsSafelisted = new Set(['Cache-Control', 'Pragma']);
       const documented = listOperations(document).flatMap((operation) =>
         Object.values(operation.responses).flatMap((response) => Object.keys(response.headers)),
       );
       const unreadable = documented.filter(
-        (name) => !exposed.includes(name) && !corsSafelisted.includes(name),
+        (name) => !exposed.includes(name) && !corsSafelisted.has(name),
       );
       expect([...new Set(unreadable)]).toEqual([]);
     } finally {
@@ -115,6 +116,11 @@ async function expectDocumented(operationId: string, res: Response): Promise<voi
   }
 }
 
+async function expectCase(operationId: string, status: number, res: Response): Promise<void> {
+  expect(res.status).toBe(status);
+  await expectDocumented(operationId, res);
+}
+
 describe('live responses match the document', () => {
   let server: RunningTestServer;
   let authorization = '';
@@ -148,11 +154,6 @@ describe('live responses match the document', () => {
   });
 
   const missingId = '00000000-0000-4000-8000-000000000000';
-
-  async function expectCase(operationId: string, status: number, res: Response): Promise<void> {
-    expect(res.status).toBe(status);
-    await expectDocumented(operationId, res);
-  }
 
   test('reads, writes and client errors', async () => {
     await start();

@@ -1,7 +1,9 @@
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+
 import { createClient } from '@hey-api/openapi-ts';
+
 import { emitInfiniteQueries, emitProblems, emitResponseHeaders } from './emit-from-document';
 
 /**
@@ -19,7 +21,7 @@ async function generate(outputDir: string): Promise<void> {
 
   await createClient({
     input: DOCUMENT_FILE,
-    output: { path: outputDir, clean: true, importFileExtension: null },
+    output: { path: outputDir, clean: true, module: { extension: null } },
     logs: { level: 'error', file: false },
     plugins: [
       '@hey-api/client-fetch',
@@ -28,7 +30,7 @@ async function generate(outputDir: string): Promise<void> {
       { name: '@tanstack/react-query', infiniteQueryOptions: false },
       {
         name: 'zod',
-        '~resolvers': {
+        $resolvers: {
           string: (ctx) => {
             ctx.nodes.maxLength = ({ chain, plugin, schema }) => {
               if (schema.maxLength === undefined) {
@@ -77,7 +79,7 @@ async function listFiles(dir: string): Promise<string[]> {
 async function findDrift(expectedDir: string, actualDir: string): Promise<string[]> {
   const files = new Set([...(await listFiles(expectedDir)), ...(await listFiles(actualDir))]);
   const drifted: string[] = [];
-  for (const file of [...files].sort()) {
+  for (const file of [...files].toSorted()) {
     const [expected, actual] = await Promise.all(
       [expectedDir, actualDir].map((dir) =>
         Bun.file(join(dir, file))

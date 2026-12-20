@@ -2,8 +2,8 @@
   "name": "@c3/api-contract",
   "version": "1.0.0",
   "private": true,
-  "type": "module",
   "description": "Fetch SDK, Zod schemas and TanStack Query options generated from the API's OpenAPI document.",
+  "type": "module",
   "exports": {
     ".": "./src/index.ts",
     "./react-query": "./src/react-query.ts",
@@ -18,13 +18,13 @@
   "dependencies": {
     "zod": "^4.6.7"
   },
-  "peerDependencies": {
-    "@tanstack/react-query": "^5.108.9"
-  },
   "devDependencies": {
     "@hey-api/openapi-ts": "0.99.0",
     "@tanstack/react-query": "5.108.9",
     "react": "19.3.1"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.108.9"
   },
   "nx": {
     "name": "api-contract",

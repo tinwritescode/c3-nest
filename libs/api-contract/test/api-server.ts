@@ -29,7 +29,7 @@ export async function startApi(): Promise<ApiServer> {
   return {
     baseUrl: output.trim(),
     close: async () => {
-      proc.stdin.end();
+      await proc.stdin.end();
       await proc.exited;
     },
   };

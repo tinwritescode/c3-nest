@@ -1,6 +1,7 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
 import type { OpenAPIObject } from '@nestjs/swagger';
+
 import { AppModule } from './app.module';
 import { loadConfig } from './config/config';
 import { MemoryNoteRepository } from './modules/note/domain/note.repository';

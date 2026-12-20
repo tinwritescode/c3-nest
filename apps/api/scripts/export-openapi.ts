@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+
 import { createOpenApiDocument } from '../src/openapi-document';
 
 const [outFile] = process.argv.slice(2);

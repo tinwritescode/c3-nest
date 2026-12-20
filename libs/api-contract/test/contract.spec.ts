@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+
 import { InfiniteQueryObserver, QueryClient, useInfiniteQuery } from '@tanstack/react-query';
+
 import {
   client,
   createNote,
@@ -14,6 +16,7 @@ import {
 } from '../src';
 import { getNoteOptions, listNotesInfiniteOptions, listNotesQueryKey } from '../src/react-query';
 import { zApiProblem, zCreateNoteBody, zNoteResponseDto } from '../src/zod';
+
 import { type ApiServer, startApi } from './api-server';
 
 let api: ApiServer;
@@ -102,15 +105,18 @@ describe('generated Zod schemas', () => {
   test.each([
     ['120 emoji', emoji.repeat(120), true],
     ['121 emoji', emoji.repeat(121), false],
-  ])('a title of %s gets the same answer from the form schema and the API', async (_, title, ok) => {
-    expect(zCreateNoteBody.safeParse({ title }).success).toBe(ok);
+  ])(
+    'a title of %s gets the same answer from the form schema and the API',
+    async (_, title, ok) => {
+      expect(zCreateNoteBody.safeParse({ title }).success).toBe(ok);
 
-    const { response } = await createNote({
-      body: { title },
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-    });
-    expect(response?.status).toBe(ok ? 201 : 422);
-  });
+      const { response } = await createNote({
+        body: { title },
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+      });
+      expect(response?.status).toBe(ok ? 201 : 422);
+    },
+  );
 });
 
 describe('generated TanStack Query options', () => {
@@ -118,9 +124,9 @@ describe('generated TanStack Query options', () => {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const { note } = await newNote('queried');
 
-    expect(await queryClient.fetchQuery(getNoteOptions({ path: { id: note.id } }))).toEqual(note);
+    expect(await queryClient.query(getNoteOptions({ path: { id: note.id } }))).toEqual(note);
 
-    const missing = queryClient.fetchQuery(getNoteOptions({ path: { id: crypto.randomUUID() } }));
+    const missing = queryClient.query(getNoteOptions({ path: { id: crypto.randomUUID() } }));
     const error = await missing.then(
       () => undefined,
       (reason: unknown) => zApiProblem.parse(reason),
