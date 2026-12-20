@@ -39,7 +39,7 @@ fmt-check:
 	bun run fmt:check
 
 lint:
-	$(NX) run-many -t lint
+	$(NX) run-many -t lint lint:eslint
 
 build:
 	$(NX) run-many -t build
@@ -67,7 +67,7 @@ graph:
 
 # Only the projects touched since origin/main (what CI runs).
 affected:
-	$(NX) affected -t lint typecheck test build
+	$(NX) affected -t lint lint:eslint typecheck test build
 
 ci: fmt-check prisma-check
-	$(NX) run-many -t lint typecheck test build
+	$(NX) run-many -t lint lint:eslint typecheck test build
