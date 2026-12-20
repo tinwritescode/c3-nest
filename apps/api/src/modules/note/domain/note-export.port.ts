@@ -1,4 +1,5 @@
 import { type Cursor, formatRfc3339Utc } from '../../../platform/pagination/pagination';
+
 import {
   type Note,
   NoteDomainError,

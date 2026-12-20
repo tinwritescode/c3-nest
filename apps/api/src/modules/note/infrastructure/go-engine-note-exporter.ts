@@ -1,5 +1,4 @@
 import type { AppLogger } from '../../../platform/logger/logger';
-import { RequestAbortedError } from '../domain/note.model';
 import {
   ExportEngineUnavailableError,
   type ExportNotesCsvParams,
@@ -7,6 +6,7 @@ import {
   type NoteCsvExportStream,
 } from '../domain/note-export.port';
 import type { NoteImportWakeNotifier } from '../domain/note-import.repository';
+import { RequestAbortedError } from '../domain/note.model';
 
 export const GO_ENGINE_INTERNAL_SECRET_HEADER = 'X-Internal-Secret';
 export const GO_ENGINE_REQUEST_ID_HEADER = 'X-Request-Id';
@@ -15,7 +15,7 @@ export interface GoEngineClientOptions {
   readonly baseUrl: string;
   readonly internalSecret: string;
   readonly timeoutMs: number;
-  readonly log?: AppLogger;
+  readonly log?: AppLogger | undefined;
   readonly fetchImpl?: typeof fetch;
 }
 
@@ -51,7 +51,7 @@ export class GoEngineNoteExporter implements NoteCsvExporter {
   private readonly baseUrl: string;
   private readonly internalSecret: string;
   private readonly timeoutMs: number;
-  private readonly log?: AppLogger;
+  private readonly log: AppLogger | undefined;
   private readonly fetchImpl: typeof fetch;
 
   constructor(options: GoEngineClientOptions) {
@@ -86,7 +86,7 @@ export class GoEngineNoteExporter implements NoteCsvExporter {
           [GO_ENGINE_REQUEST_ID_HEADER]: params.requestId,
           Accept: 'text/csv',
         },
-        signal,
+        signal: signal ?? null,
       });
     } catch (err: unknown) {
       if (params.signal?.aborted) {

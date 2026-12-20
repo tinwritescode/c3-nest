@@ -64,7 +64,9 @@ For heavy batch writes, you do **not** need Redis or Kafka to decouple NestJS fr
 ## Guardrails for Polyglot TS + Go Projects
 
 <Aside type="caution" title="Keep One Migration Owner">
-  Only **one** place should own schema migrations. In C3 NestJS, `apps/api/prisma/migrations/` is the single source of truth (guarded by `migration-guard.ts`). `go-engine` reads and writes those tables via `pgx/v5` without maintaining duplicate DDL.
+  Only **one** place should own schema migrations. In C3 NestJS, `apps/api/prisma/migrations/` is
+  the single source of truth (guarded by `migration-guard.ts`). `go-engine` reads and writes those
+  tables via `pgx/v5` without maintaining duplicate DDL.
 </Aside>
 
 - **Production Secret Guard:** Both NestJS (`src/config/config.ts`) and Go (`apps/go-engine/internal/config/config.go`) refuse to start in `APP_ENV=production` if `GO_ENGINE_URL` is set with the dev fallback or a weak `< 16`-byte `GO_ENGINE_INTERNAL_SECRET`.

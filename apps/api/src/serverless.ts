@@ -1,16 +1,15 @@
 import 'reflect-metadata';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
 import { type C3AppContext, createC3App } from './app-bootstrap';
 
 let appPromise: Promise<C3AppContext> | undefined;
 
 function getApp(): Promise<C3AppContext> {
-  if (!appPromise) {
-    appPromise = createC3App().catch((err: unknown) => {
-      appPromise = undefined;
-      throw err;
-    });
-  }
+  appPromise ??= createC3App().catch((err: unknown) => {
+    appPromise = undefined;
+    throw err;
+  });
   return appPromise;
 }
 

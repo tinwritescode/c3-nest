@@ -7,6 +7,7 @@ During a rolling deployment (or an emergency rollback), older application instan
 Therefore, removing any table or column is ALWAYS a **two-release process**:
 
 ### Phase 1 — Release N: Remove Application Logic & Mark Deprecated (Keep Schema)
+
 1. Remove all TypeScript/Prisma reads & writes referencing the table or column (mark the Prisma model `@@ignore` or make columns nullable first if removing a `NOT NULL` column).
 2. Add a forward Prisma migration (`prisma/migrations/<version>_<name>/migration.sql`) that **marks** the table/column as deprecated using PostgreSQL `COMMENT ON` (no `DROP`!):
    ```sql
@@ -17,6 +18,7 @@ Therefore, removing any table or column is ALWAYS a **two-release process**:
 4. Deploy Release N to **all environments** (dev → staging → production) and confirm zero old instances remain and rollback to Release N-1 is no longer needed.
 
 ### Phase 2 — Release N+1: Physical Drop (Enforced by Automated Test Guard)
+
 1. Once all environments run Release N cleanly, add a cleanup migration with an explicit confirmation header:
    ```sql
    -- safe-drop: deprecated-in=00002 confirmed-unused-in-all-envs
@@ -30,14 +32,14 @@ Therefore, removing any table or column is ALWAYS a **two-release process**:
 
 ## Deprecated Registry
 
-| Object (Table / Column) | Deprecated In Migration | Code Removed In Release | Target Drop Release | Notes |
-|---|---|---|---|---|
-| `users` | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration | Next release (`00006+`) | Replaced by managed Clerk auth (`@clerk/backend`) |
-| `user_identities` | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration | Next release (`00006+`) | Replaced by managed Clerk auth |
-| `auth_challenges` | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration | Next release (`00006+`) | Replaced by managed Clerk auth |
-| `oidc_auth_states` | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration | Next release (`00006+`) | Replaced by managed Clerk auth |
-| `oidc_exchange_codes` | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration | Next release (`00006+`) | Replaced by managed Clerk auth |
-| `refresh_tokens` | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration | Next release (`00006+`) | Replaced by managed Clerk auth |
+| Object (Table / Column) | Deprecated In Migration                   | Code Removed In Release | Target Drop Release     | Notes                                             |
+| ----------------------- | ----------------------------------------- | ----------------------- | ----------------------- | ------------------------------------------------- |
+| `users`                 | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration    | Next release (`00006+`) | Replaced by managed Clerk auth (`@clerk/backend`) |
+| `user_identities`       | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration    | Next release (`00006+`) | Replaced by managed Clerk auth                    |
+| `auth_challenges`       | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration    | Next release (`00006+`) | Replaced by managed Clerk auth                    |
+| `oidc_auth_states`      | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration    | Next release (`00006+`) | Replaced by managed Clerk auth                    |
+| `oidc_exchange_codes`   | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration    | Next release (`00006+`) | Replaced by managed Clerk auth                    |
+| `refresh_tokens`        | `00005_deprecate_self_hosted_auth_tables` | Clerk auth migration    | Next release (`00006+`) | Replaced by managed Clerk auth                    |
 
 > **Data cutover note:** Prior self-hosted auth existed only in demo/reference environments (no production user migration needed). Existing demo rows in `notes` owned by legacy UUID `owner_id` values are intentionally left untouched and will not match Clerk `user_*` subjects.
 >

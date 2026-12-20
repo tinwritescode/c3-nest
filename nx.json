@@ -3,49 +3,51 @@
   "defaultBase": "main",
   "neverConnectToCloud": true,
   "namedInputs": {
-    "default": [
-      "{projectRoot}/**/*",
-      "sharedGlobals"
-    ],
+    "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": [
       "{workspaceRoot}/bun.lock",
-      "{workspaceRoot}/biome.json",
-      "{workspaceRoot}/tsconfig.json"
+      "{workspaceRoot}/tsconfig.json",
+      "{workspaceRoot}/tsconfig.base.json"
     ],
     "production": [
       "default",
       "!{projectRoot}/**/*.spec.ts",
       "!{projectRoot}/src/test/**/*",
       "!{projectRoot}/scripts/**/*"
+    ],
+    "lintConfig": [
+      "{workspaceRoot}/.oxlintrc.jsonc",
+      "{workspaceRoot}/eslint.config.mjs",
+      "{workspaceRoot}/tools/oxc/src/**/*",
+      "{workspaceRoot}/libs/api-contract/src/generated/openapi.json"
     ]
   },
   "plugins": [
-    "@nx-go/nx-go"
+    "@nx-go/nx-go",
+    {
+      "plugin": "@nx/oxlint",
+      "options": {
+        "targetName": "lint"
+      }
+    }
   ],
   "targetDefaults": {
     "build": {
       "cache": true,
-      "dependsOn": [
-        "^build"
-      ],
-      "inputs": [
-        "production",
-        "^production"
-      ]
+      "dependsOn": ["^build"],
+      "inputs": ["production", "^production"]
     },
     "typecheck": {
       "cache": true,
-      "inputs": [
-        "default",
-        "^production"
-      ]
+      "inputs": ["default", "^production"]
+    },
+    "typecheck:tsgo": {
+      "cache": true,
+      "inputs": ["default", "^production"]
     },
     "lint": {
       "cache": true,
-      "inputs": [
-        "default",
-        "^production"
-      ]
+      "inputs": ["default", "^default", "lintConfig"]
     },
     "test": {
       "cache": true,
@@ -56,6 +58,10 @@
           "env": "TEST_DATABASE_URL"
         }
       ]
+    },
+    "lint:eslint": {
+      "cache": true,
+      "inputs": ["default", "^default", "lintConfig"]
     }
   }
 }

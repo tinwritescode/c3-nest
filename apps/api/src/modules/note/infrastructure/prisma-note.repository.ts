@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+
 import { Prisma } from '../../../generated/prisma/client';
 import { type PrismaService, QueryCanceledError } from '../../../platform/database/prisma.service';
 import { DEFAULT_LIMIT, formatRfc3339Utc } from '../../../platform/pagination/pagination';
@@ -31,8 +32,8 @@ const NOTE_SELECT_COLUMNS = Prisma.sql`
 `;
 
 const rawNoteRowSchema = z.object({
-  id: z.string().refine(isNoteId, { message: 'invalid note UUID from database' }),
-  owner_id: z.string().refine(isOwnerId, { message: 'invalid owner_id from database' }),
+  id: z.string().refine(isNoteId, { error: 'invalid note UUID from database' }),
+  owner_id: z.string().refine(isOwnerId, { error: 'invalid owner_id from database' }),
   title: z.string(),
   body: z.string(),
   version: z.coerce.number().int(),
@@ -122,7 +123,7 @@ export class PrismaNoteRepository implements NoteRepository {
         return rawRowToDomainNote(row);
       });
     } catch (err) {
-      translateCancellation(err);
+      return translateCancellation(err);
     }
   }
 
@@ -157,7 +158,7 @@ export class PrismaNoteRepository implements NoteRepository {
         return parseRawNoteRows(rawRows).map(rawRowToDomainNote);
       });
     } catch (err) {
-      translateCancellation(err);
+      return translateCancellation(err);
     }
   }
 
@@ -217,7 +218,7 @@ export class PrismaNoteRepository implements NoteRepository {
         return rawRowToDomainNote(updated);
       });
     } catch (err) {
-      translateCancellation(err);
+      return translateCancellation(err);
     }
   }
 

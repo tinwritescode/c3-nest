@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import net from 'node:net';
+
 import { Controller, Get, HttpException, HttpStatus, Module, Res } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import type { Response } from 'express';
 import { z } from 'zod';
+
 import { AppModule } from '../../app.module';
 import { MemoryNoteRepository } from '../../modules/note/domain/note.repository';
 import {
@@ -16,6 +18,7 @@ import { RequireBearerAuth } from '../auth/bearer-auth.guard';
 import { LocalTokenManager } from '../auth/local-token-manager';
 import { MemoryIdempotencyStore } from '../idempotency/idempotency.types';
 import { createSilentLogger } from '../logger/logger';
+
 import { assertHttpServer, bootstrapHttpApp } from './http-setup';
 import { internalServerProblem } from './problem-details';
 import { extractRealIp, isRequestSecure, type ProxyAwareRequest } from './proxy';

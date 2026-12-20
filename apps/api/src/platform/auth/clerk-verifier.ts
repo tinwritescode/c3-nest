@@ -1,5 +1,6 @@
 import { type CryptoKey, decodeProtectedHeader, importJWK, importSPKI, jwtVerify } from 'jose';
 import { z } from 'zod';
+
 import { type AuthVerifier, DEFAULT_ROLE, type Principal, parseUserId } from './auth.types';
 
 const DEFAULT_CLERK_BACKEND_URL = 'https://api.clerk.com/v1';
@@ -15,14 +16,14 @@ const DISALLOWED_TOKEN_TYPES = new Set(['at+jwt', 'application/at+jwt']);
 
 const jwkEntrySchema = z.object({
   kty: z.string(),
-  kid: z.string().optional(),
-  alg: z.string().optional(),
-  use: z.string().optional(),
-  n: z.string().optional(),
-  e: z.string().optional(),
-  crv: z.string().optional(),
-  x: z.string().optional(),
-  y: z.string().optional(),
+  kid: z.string().exactOptional(),
+  alg: z.string().exactOptional(),
+  use: z.string().exactOptional(),
+  n: z.string().exactOptional(),
+  e: z.string().exactOptional(),
+  crv: z.string().exactOptional(),
+  x: z.string().exactOptional(),
+  y: z.string().exactOptional(),
 });
 
 const jwksResponseSchema = z.object({
@@ -445,7 +446,8 @@ async function readResponseBytesWithCap(response: Response, maxBytes: number): P
   if (!response.body) {
     return new Uint8Array(0);
   }
-  const reader = response.body.getReader();
+  const body: ReadableStream<Uint8Array> = response.body;
+  const reader = body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
 

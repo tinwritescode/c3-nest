@@ -1,11 +1,12 @@
 import { type DynamicModule, Global, Module, type Provider } from '@nestjs/common';
+
 import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
-import type { NoteRepository } from './modules/note/domain/note.repository';
 import type { NoteCsvExporter } from './modules/note/domain/note-export.port';
 import type {
   NoteImportRepository,
   NoteImportWakeNotifier,
 } from './modules/note/domain/note-import.repository';
+import type { NoteRepository } from './modules/note/domain/note.repository';
 import { NoteModule } from './modules/note/note.module';
 import { AuthModule } from './platform/auth/auth.module';
 import type { AuthVerifier, DemoCredentials } from './platform/auth/auth.types';
@@ -24,15 +25,15 @@ export interface AppModuleOptions {
   readonly cfg: AppConfig;
   readonly log: AppLogger;
   readonly noteRepository: NoteRepository;
-  readonly noteExporter?: NoteCsvExporter;
-  readonly noteImportRepository?: NoteImportRepository;
-  readonly noteImportWakeNotifier?: NoteImportWakeNotifier;
+  readonly noteExporter?: NoteCsvExporter | undefined;
+  readonly noteImportRepository?: NoteImportRepository | undefined;
+  readonly noteImportWakeNotifier?: NoteImportWakeNotifier | undefined;
   readonly idempotencyStore: IdempotencyStore;
-  readonly prismaService?: PrismaService;
-  readonly verifier?: AuthVerifier;
-  readonly tokenManager?: LocalTokenManager;
-  readonly demoCredentials?: DemoCredentials;
-  readonly mountLocalTokenRoute?: boolean;
+  readonly prismaService?: PrismaService | undefined;
+  readonly verifier?: AuthVerifier | undefined;
+  readonly tokenManager?: LocalTokenManager | undefined;
+  readonly demoCredentials?: DemoCredentials | undefined;
+  readonly mountLocalTokenRoute?: boolean | undefined;
 }
 
 @Global()

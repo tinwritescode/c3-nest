@@ -1,19 +1,22 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
-import { resolve } from 'node:path';
+import { resolve as resolvePath } from 'node:path';
+
 import { SignJWT } from 'jose';
 import { Pool } from 'pg';
 import { z } from 'zod';
+
 import { C3_CORE_API_TAG } from '../src/platform/httpserver/api-surface';
 import { decodeCursor } from '../src/platform/pagination/pagination';
 
 // This script lives in apps/api/scripts; Go C3 is checked out next to the repository root.
-const API_PROJECT_DIR = resolve(import.meta.dir, '..');
-const GO_C3_DIR = process.env.PARITY_GO_C3_DIR ?? resolve(API_PROJECT_DIR, '..', '..', '..', 'C3');
+const API_PROJECT_DIR = resolvePath(import.meta.dir, '..');
+const GO_C3_DIR =
+  process.env['PARITY_GO_C3_DIR'] ?? resolvePath(API_PROJECT_DIR, '..', '..', '..', 'C3');
 const PG_ADMIN_URL =
-  process.env.PARITY_PG_ADMIN_URL ?? 'postgres://postgres:postgres@localhost:55432/postgres';
+  process.env['PARITY_PG_ADMIN_URL'] ?? 'postgres://postgres:postgres@localhost:55432/postgres';
 const PG_BASE_URL =
-  process.env.PARITY_PG_BASE_URL ?? 'postgres://postgres:postgres@localhost:55432';
+  process.env['PARITY_PG_BASE_URL'] ?? 'postgres://postgres:postgres@localhost:55432';
 const SHARED_JWT_SECRET = 'shared-parity-jwt-secret-32bytes!';
 const SHARED_JWT_ISSUER = 'c3-api';
 
@@ -67,7 +70,7 @@ interface ParityCheckResult {
 }
 
 async function getFreePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
+  return new Promise((resolve, reject) => {
     const server = createServer();
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -76,10 +79,22 @@ async function getFreePort(): Promise<number> {
         return;
       }
       const { port } = addr;
-      server.close(() => resolvePort(port));
+      server.close(() => resolve(port));
     });
     server.on('error', reject);
   });
+}
+
+async function hitUntil429(url: string): Promise<Response> {
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'demo', password: 'wrong' }),
+    });
+    if (response.status === 429) return response;
+  }
+  throw new Error(`expected 429 from ${url}`);
 }
 
 async function waitForHealth(baseUrl: string, name: string, timeoutMs = 15_000): Promise<void> {
@@ -365,14 +380,22 @@ async function run(): Promise<void> {
       const nestOps = operations(nestSpec, (tags) => tags.includes(C3_CORE_API_TAG));
       assertEqual(JSON.stringify(nestOps), JSON.stringify(goOps), 'core operations exact match');
 
-      assertEqual(goSpec.components.securitySchemes.bearerAuth?.scheme, 'bearer', 'go bearer');
-      assertEqual(nestSpec.components.securitySchemes.bearerAuth?.scheme, 'bearer', 'nest bearer');
+      assertEqual(
+        goSpec.components.securitySchemes['bearerAuth']?.['scheme'],
+        'bearer',
+        'go bearer',
+      );
+      assertEqual(
+        nestSpec.components.securitySchemes['bearerAuth']?.['scheme'],
+        'bearer',
+        'nest bearer',
+      );
       assertTrue(
-        Boolean(goSpec.paths['/api/v1/notes']?.get?.security?.length),
+        Boolean(goSpec.paths['/api/v1/notes']?.['get']?.security?.length),
         'go notes security',
       );
       assertTrue(
-        Boolean(nestSpec.paths['/api/v1/notes']?.get?.security?.length),
+        Boolean(nestSpec.paths['/api/v1/notes']?.['get']?.security?.length),
         'nest notes security',
       );
       return {
@@ -694,11 +717,11 @@ async function run(): Promise<void> {
         ]);
         const goKeys = Object.keys(goBody)
           .filter((key) => key !== '$schema')
-          .sort();
-        const nestKeys = Object.keys(nestBody).sort();
+          .toSorted();
+        const nestKeys = Object.keys(nestBody).toSorted();
         assertEqual(JSON.stringify(nestKeys), JSON.stringify(goKeys), 'note JSON keys exact match');
-        goNoteId = String(goBody.id);
-        nestNoteId = String(nestBody.id);
+        goNoteId = String(goBody['id']);
+        nestNoteId = String(nestBody['id']);
         assertEqual(goRes.headers.get('etag'), '"1"', 'go etag');
         assertEqual(nestRes.headers.get('etag'), '"1"', 'nest etag');
         assertEqual(goRes.headers.get('location'), `/api/v1/notes/${goNoteId}`, 'go location');
@@ -1201,17 +1224,6 @@ async function run(): Promise<void> {
       'RFC 6585 RateLimit',
       'Auth burst exceeded -> 429 + Retry-After + X-RateLimit-Limit',
       async () => {
-        const hitUntil429 = async (url: string): Promise<Response> => {
-          for (let attempt = 0; attempt < 6; attempt++) {
-            const response = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ username: 'demo', password: 'wrong' }),
-            });
-            if (response.status === 429) return response;
-          }
-          throw new Error(`expected 429 from ${url}`);
-        };
         const [go429Res, nest429Res] = await Promise.all([
           hitUntil429(`${goBase}/api/v1/auth/token`),
           hitUntil429(`${nestBase}/api/v1/auth/token`),

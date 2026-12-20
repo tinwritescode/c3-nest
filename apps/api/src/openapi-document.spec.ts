@@ -2,8 +2,9 @@ import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { z } from 'zod';
-import { MemoryNoteRepository } from './modules/note/domain/note.repository';
+
 import { ExportEngineUnavailableError } from './modules/note/domain/note-export.port';
+import { MemoryNoteRepository } from './modules/note/domain/note.repository';
 import { createOpenApiDocument } from './openapi-document';
 import { createTestConfig, type RunningTestServer, startTestServer } from './test/http-test-helper';
 

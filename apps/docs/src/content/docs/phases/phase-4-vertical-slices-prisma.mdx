@@ -1,5 +1,5 @@
 ---
-title: "Phase 4: Vertical Slices & Type-Safe Prisma 7"
+title: 'Phase 4: Vertical Slices & Type-Safe Prisma 7'
 description: Days 7–9 — Keep domain services 100% pure TypeScript while backing repositories with Prisma 7 (@prisma/adapter-pg) behind consumer-owned interfaces.
 ---
 
@@ -40,5 +40,7 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 </Steps>
 
 <Aside type="note" title="Prisma Types Never Leak">
-  Notice `PrismaClient` and generated Prisma types appear **only** inside `src/platform/database/` and `infrastructure/` repository files. Swapping or upgrading Prisma never touches domain logic or controllers.
+  Notice `PrismaClient` and generated Prisma types appear **only** inside `src/platform/database/`
+  and `infrastructure/` repository files. Swapping or upgrading Prisma never touches domain logic or
+  controllers.
 </Aside>

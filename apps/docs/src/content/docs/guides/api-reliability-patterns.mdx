@@ -11,17 +11,17 @@ Happy-path CRUD is the easy 20% of backend engineering. Production incidents hap
 
 ## Standards & Maintained Libraries Compliance Matrix
 
-| Concern | Official Open Standard / IETF RFC | Implementation in C3 NestJS |
-|---|---|---|
-| **HTTP Errors** | **RFC 9457** (`application/problem+json`) | Global `ProblemDetailsFilter` + `sendProblemResponse` |
-| **API Schema & Docs** | **OpenAPI 3.1.0** | `nestjs-zod` + `@nestjs/swagger` + **Scalar UI** (`/docs`) |
-| **Authentication** | **RFC 7519** (JWT) + **RFC 6750** (`Bearer` + `WWW-Authenticate`) | `BearerAuthGuard` + `ClerkVerifier` (`@clerk/backend` + `jose`) / `LocalTokenManager` |
-| **Idempotency** | **`draft-ietf-httpapi-idempotency-key-header`** + **RFC 9651** | `IdempotencyInterceptor` + `PrismaIdempotencyStore` (`ON CONFLICT DO NOTHING`) |
-| **Optimistic Concurrency** | **RFC 9110 §8.8.3 / §13.1.1** (`ETag` + `If-Match` → `412`) + **RFC 6585** (`428`) | `PATCH /api/v1/notes/:id` (atomic `COALESCE` + `ANY` Prisma query) |
-| **Pagination & Linking** | **Google AIP-158** / Stripe Keyset Cursor + **RFC 8288** (`Link`) | `src/platform/pagination` + `(owner_id, created_at, id)` B-tree index |
-| **Rate Limiting** | **RFC 6585 §4** (`429`) + **RFC 9110 §10.2.3** (`Retry-After`) | Edge IP + Auth IP Express limiters + post-auth `PrincipalRateLimitGuard` |
-| **Migrations & SQL** | Expand–Contract (Deprecate-before-Drop) | `migrator.ts` (`pg_advisory_lock`) + Prisma 7 + `migration-guard.ts` |
-| **Logging & Config** | 12-Factor Env Config + Structured JSON | `pino` + Zod env validation (`src/config/config.ts`) |
+| Concern                    | Official Open Standard / IETF RFC                                                  | Implementation in C3 NestJS                                                           |
+| -------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **HTTP Errors**            | **RFC 9457** (`application/problem+json`)                                          | Global `ProblemDetailsFilter` + `sendProblemResponse`                                 |
+| **API Schema & Docs**      | **OpenAPI 3.1.0**                                                                  | `nestjs-zod` + `@nestjs/swagger` + **Scalar UI** (`/docs`)                            |
+| **Authentication**         | **RFC 7519** (JWT) + **RFC 6750** (`Bearer` + `WWW-Authenticate`)                  | `BearerAuthGuard` + `ClerkVerifier` (`@clerk/backend` + `jose`) / `LocalTokenManager` |
+| **Idempotency**            | **`draft-ietf-httpapi-idempotency-key-header`** + **RFC 9651**                     | `IdempotencyInterceptor` + `PrismaIdempotencyStore` (`ON CONFLICT DO NOTHING`)        |
+| **Optimistic Concurrency** | **RFC 9110 §8.8.3 / §13.1.1** (`ETag` + `If-Match` → `412`) + **RFC 6585** (`428`) | `PATCH /api/v1/notes/:id` (atomic `COALESCE` + `ANY` Prisma query)                    |
+| **Pagination & Linking**   | **Google AIP-158** / Stripe Keyset Cursor + **RFC 8288** (`Link`)                  | `src/platform/pagination` + `(owner_id, created_at, id)` B-tree index                 |
+| **Rate Limiting**          | **RFC 6585 §4** (`429`) + **RFC 9110 §10.2.3** (`Retry-After`)                     | Edge IP + Auth IP Express limiters + post-auth `PrincipalRateLimitGuard`              |
+| **Migrations & SQL**       | Expand–Contract (Deprecate-before-Drop)                                            | `migrator.ts` (`pg_advisory_lock`) + Prisma 7 + `migration-guard.ts`                  |
+| **Logging & Config**       | 12-Factor Env Config + Structured JSON                                             | `pino` + Zod env validation (`src/config/config.ts`)                                  |
 
 ---
 
@@ -39,5 +39,6 @@ Happy-path CRUD is the easy 20% of backend engineering. Production incidents hap
 </Steps>
 
 <Aside type="tip" title="Verify Everything Live">
-  Run `bun run prove:parity` to verify every single RFC scenario above side-by-side against the original Go C3 server.
+  Run `bun run prove:parity` to verify every single RFC scenario above side-by-side against the
+  original Go C3 server.
 </Aside>

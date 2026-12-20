@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
+
 import { type JWTPayload, jwtVerify, SignJWT } from 'jose';
 import { z } from 'zod';
+
 import {
   type AuthVerifier,
   DEFAULT_ROLE,
@@ -45,12 +47,7 @@ export class LocalTokenManager implements AuthVerifier {
   private readonly ttlMs: number;
   private readonly now: () => Date;
 
-  constructor(options: {
-    secret: string;
-    issuer: string;
-    ttlMs: number;
-    now?: () => Date;
-  }) {
+  constructor(options: { secret: string; issuer: string; ttlMs: number; now?: () => Date }) {
     if (!options.secret) {
       throw new Error('jwt secret must not be empty');
     }

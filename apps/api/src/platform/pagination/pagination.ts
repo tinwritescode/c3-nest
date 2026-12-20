@@ -26,7 +26,7 @@ const GO_ZERO_TIME_MS = Date.parse('0001-01-01T00:00:00.000Z');
 // Strict RFC 3339 timestamp with timezone offset (Z or ±HH:MM) and optional fractional seconds.
 const cursorPayloadSchema = z.object({
   c: z.iso.datetime({ offset: true }),
-  i: z.string().uuid(),
+  i: z.uuid(),
 });
 
 /**

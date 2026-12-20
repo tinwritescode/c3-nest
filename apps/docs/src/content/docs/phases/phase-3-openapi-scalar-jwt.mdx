@@ -1,5 +1,5 @@
 ---
-title: "Phase 3: OpenAPI 3.1, Scalar UI & JWT BearerAuth"
+title: 'Phase 3: OpenAPI 3.1, Scalar UI & JWT BearerAuth'
 description: Days 5–6 — Drive validation, OpenAPI 3.1.0, and Scalar UI from Zod DTOs, and enforce Clerk or local HS256 JWT auth from a single @RequireBearerAuth() decorator.
 ---
 
@@ -39,5 +39,7 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 </Steps>
 
 <Aside type="tip" title="Automatic Local Route Isolation">
-  `POST /api/v1/auth/token` is mounted **only** when `AUTH_PROVIDER=local`. Switching to `AUTH_PROVIDER=clerk` removes the demo login route completely while keeping `GET /api/v1/auth/me` and all protected routes identical.
+  `POST /api/v1/auth/token` is mounted **only** when `AUTH_PROVIDER=local`. Switching to
+  `AUTH_PROVIDER=clerk` removes the demo login route completely while keeping `GET /api/v1/auth/me`
+  and all protected routes identical.
 </Aside>

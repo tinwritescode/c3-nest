@@ -1,6 +1,6 @@
 ---
-title: "Phase 6: Testing, Biome Linting, CI & 1:1 Parity Proof"
-description: Days 13–14 — Fast bun test unit & Postgres 16 integration suites, Biome zero-any checks, GitHub Actions CI, and automated Go-vs-NestJS parity proof.
+title: 'Phase 6: Testing, Linting, CI & 1:1 Parity Proof'
+description: Days 13–14 — Fast bun test unit & Postgres 16 integration suites, oxlint zero-any checks, GitHub Actions CI, and automated Go-vs-NestJS parity proof.
 ---
 
 import { Steps, Aside, Badge } from '@astrojs/starlight/components';
@@ -27,8 +27,8 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 3. **Static Analysis & GitHub Actions CI (`.github/workflows/ci.yml`)**
 
    Every PR runs Nx with a local cache only (no Nx Cloud), on the projects the change affects:
-   - `bun run fmt:check` (Biome format), `nx run api:prisma:validate`, `docker compose config -q`
-   - `nx affected -t lint typecheck test build`: Biome lint with `noExplicitAny: "error"`, `tsc --noEmit` strict mode, `bun test` (including the Safe-Drop migration guard) and Go race tests against a PostgreSQL 16 service container, the API bundle, the Go binary and the Starlight docs build
+   - `bun run fmt:check` (oxfmt), `nx run api:prisma:validate`, `docker compose config -q`
+   - `nx affected -t lint typecheck test build`: oxlint with `typescript/no-explicit-any`, `tsc --noEmit` strict mode, `bun test` (including the Safe-Drop migration guard) and Go race tests against a PostgreSQL 16 service container, the API bundle, the Go binary and the Starlight docs build
    - `nx affected -t generate:check`: fails when the committed API contract (`libs/api-contract`) is not what the OpenAPI document produces
    - `nx affected -t docker-build`: the API, Go engine and docs images
 
@@ -39,5 +39,6 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
 </Steps>
 
 <Aside type="tip" title="Run Everything Locally">
-  Execute `make ci` before pushing to run the same checks on every project, or `bunx nx affected -t lint typecheck test build` for only what your branch touches.
+  Execute `make ci` before pushing to run the same checks on every project, or `bunx nx affected -t
+  lint typecheck test build` for only what your branch touches.
 </Aside>

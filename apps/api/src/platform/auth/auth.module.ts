@@ -1,4 +1,5 @@
 import { type DynamicModule, Global, Module, type Provider } from '@nestjs/common';
+
 import { type AppConfig, AUTH_PROVIDER_CLERK } from '../../config/config';
 import {
   PRINCIPAL_RATE_LIMIT_OPTIONS_TOKEN,
@@ -6,6 +7,7 @@ import {
   PrincipalRateLimitGuard,
   PrincipalRateLimitStore,
 } from '../httpserver/rate-limiter';
+
 import { AuthMeController, LocalAuthController } from './auth.controller';
 import {
   AUTH_VERIFIER_TOKEN,
@@ -20,10 +22,10 @@ import { LocalTokenManager } from './local-token-manager';
 
 export interface AuthModuleOptions {
   readonly cfg: AppConfig;
-  readonly verifier?: AuthVerifier;
-  readonly tokenManager?: LocalTokenManager;
-  readonly demoCredentials?: DemoCredentials;
-  readonly mountLocalTokenRoute?: boolean;
+  readonly verifier?: AuthVerifier | undefined;
+  readonly tokenManager?: LocalTokenManager | undefined;
+  readonly demoCredentials?: DemoCredentials | undefined;
+  readonly mountLocalTokenRoute?: boolean | undefined;
 }
 
 function resolveLocalTokenManager(options: AuthModuleOptions): LocalTokenManager {

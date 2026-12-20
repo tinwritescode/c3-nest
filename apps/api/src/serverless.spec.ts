@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
+
 import { Pool } from 'pg';
 import { z } from 'zod';
 
@@ -40,7 +41,7 @@ async function waitForPort(proc: ReturnType<typeof Bun.spawn>): Promise<number> 
 
 describe('Vercel serverless entrypoint (api/index.ts)', () => {
   test('serves the API from the repo root and applies migrations on a fresh database', async () => {
-    const testDbUrl = process.env.TEST_DATABASE_URL?.trim();
+    const testDbUrl = process.env['TEST_DATABASE_URL']?.trim();
     if (!testDbUrl) {
       return;
     }

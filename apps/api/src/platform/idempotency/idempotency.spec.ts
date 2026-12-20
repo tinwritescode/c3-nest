@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import net from 'node:net';
-import { resolve } from 'node:path';
+import { resolve as resolvePath } from 'node:path';
+
 import {
   Body,
   Controller,
@@ -16,6 +17,7 @@ import {
 import { NestFactory } from '@nestjs/core';
 import type { Response } from 'express';
 import { z } from 'zod';
+
 import { AppModule } from '../../app.module';
 import { type Note, parseOwnerId } from '../../modules/note/domain/note.model';
 import {
@@ -33,6 +35,7 @@ import { runMigrations } from '../database/migrator';
 import { PrismaService } from '../database/prisma.service';
 import { bootstrapHttpApp } from '../httpserver/http-setup';
 import { createSilentLogger } from '../logger/logger';
+
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import {
   IDEMPOTENCY_HEADER_NAME,
@@ -57,7 +60,7 @@ function sendChunkedPost(options: {
   headers: Record<string, string>;
   body: string;
 }): Promise<{ statusCode: number; body: string }> {
-  return new Promise((resolvePromise, reject) => {
+  return new Promise((resolve, reject) => {
     const req = http.request(
       {
         hostname: '127.0.0.1',
@@ -73,7 +76,7 @@ function sendChunkedPost(options: {
         const chunks: Buffer[] = [];
         res.on('data', (chunk: Buffer) => chunks.push(chunk));
         res.on('end', () => {
-          resolvePromise({
+          resolve({
             statusCode: res.statusCode ?? 0,
             body: Buffer.concat(chunks).toString('utf8'),
           });
@@ -91,11 +94,11 @@ describe('idempotency', () => {
     let calls = 0;
     let releaseSlow!: () => void;
     let notifySlowStarted!: () => void;
-    const slowStarted = new Promise<void>((res) => {
-      notifySlowStarted = res;
+    const slowStarted = new Promise<void>((resolve) => {
+      notifySlowStarted = resolve;
     });
-    const slowBarrier = new Promise<void>((res) => {
-      releaseSlow = res;
+    const slowBarrier = new Promise<void>((resolve) => {
+      releaseSlow = resolve;
     });
 
     @UseInterceptors(IdempotencyInterceptor)
@@ -280,8 +283,8 @@ describe('idempotency', () => {
     // 6. Timed-out POST retains idempotency lock instead of releasing while handler is in flight.
     let timeoutCalls = 0;
     let releaseTimeoutOp!: () => void;
-    const timeoutBarrier = new Promise<void>((res) => {
-      releaseTimeoutOp = res;
+    const timeoutBarrier = new Promise<void>((resolve) => {
+      releaseTimeoutOp = resolve;
     });
 
     @UseInterceptors(IdempotencyInterceptor)
@@ -538,7 +541,7 @@ describe('idempotency', () => {
   });
 
   test('PrismaIdempotencyStore PostgreSQL integration (atomic claim, complete, replay, release, timeout cancellation, and strict corruption errors)', async () => {
-    const dbUrl = process.env.TEST_DATABASE_URL;
+    const dbUrl = process.env['TEST_DATABASE_URL'];
     if (!dbUrl) {
       return;
     }
@@ -556,7 +559,7 @@ describe('idempotency', () => {
     try {
       await runMigrations({
         pool: prisma.pool,
-        migrationsDir: resolve(process.cwd(), 'prisma', 'migrations'),
+        migrationsDir: resolvePath(process.cwd(), 'prisma', 'migrations'),
       });
 
       const store = new PrismaIdempotencyStore(prisma);
@@ -597,7 +600,7 @@ describe('idempotency', () => {
         expect(res3.existing.status).toBe(IDEMPOTENCY_STATUS_COMPLETED);
         expect(res3.existing.responseCode).toBe(201);
         expect(res3.existing.responseBody.toString('utf8')).toBe('{"id":"1"}');
-        expect(res3.existing.responseHeaders.ETag).toBe('"1"');
+        expect(res3.existing.responseHeaders['ETag']).toBe('"1"');
       }
 
       await store.release(ref);

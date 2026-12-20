@@ -144,8 +144,8 @@ export class RequestAbortedError extends NoteDomainError {
  * so PostgreSQL cancels in-flight queries when REQUEST_TIMEOUT expires.
  */
 export interface OperationCancellation {
-  readonly signal?: AbortSignal;
-  readonly timeoutMs?: number;
+  readonly signal?: AbortSignal | undefined;
+  readonly timeoutMs?: number | undefined;
 }
 
 /**
@@ -190,7 +190,7 @@ export function toNoteJson(note: Note): NoteJson {
 export interface CreateNoteInput {
   readonly ownerId: OwnerId;
   readonly title: string;
-  readonly body?: string;
+  readonly body?: string | undefined;
 }
 
 /**
@@ -209,13 +209,13 @@ export type NoteVersionPrecondition =
 export interface UpdateNoteInput {
   readonly id: NoteId;
   readonly ownerId: OwnerId;
-  readonly title?: string;
-  readonly body?: string;
+  readonly title?: string | undefined;
+  readonly body?: string | undefined;
   readonly precondition: NoteVersionPrecondition;
 }
 
 export interface ListNotesQuery {
   readonly ownerId: OwnerId;
   readonly fetchLimit: number;
-  readonly after?: Cursor;
+  readonly after?: Cursor | undefined;
 }

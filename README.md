@@ -19,7 +19,7 @@
 
 **C3 NestJS** is a 1:1 architectural and wire-protocol remake of [C3](https://github.com/tinwritescode/C3) written in **NestJS + TypeScript on Bun + Prisma 7**, designed around the same three core principles:
 
-1. **Don't Reinvent the Wheel** — Compose battle-tested libraries (`@nestjs/core`, `@nestjs/swagger`, `nestjs-zod`, `zod`, `rapidoc`, `jose`, `prisma` + `@prisma/adapter-pg`, `pino`, `@biomejs/biome`) behind narrow, testable seams.
+1. **Don't Reinvent the Wheel** — Compose battle-tested libraries (`@nestjs/core`, `@nestjs/swagger`, `nestjs-zod`, `zod`, `rapidoc`, `jose`, `prisma` + `@prisma/adapter-pg`, `pino`, `oxlint`, `oxfmt`) behind narrow, testable seams.
 2. **Strict Separation of Concerns (SoC) & DRY** — Organize features as vertical slices (`apps/api/src/modules/note/`) where domain models and business services (`domain/`) have **zero NestJS, Express, HTTP, JWT, or Prisma imports**, wired once in a thin Composition Root (`apps/api/src/main.ts`).
 3. **Production Reliability & IETF Standards** — Ship the mechanisms real production APIs require: `Idempotency-Key` deduplication (with RFC 9651 quoted strings), `ETag`/`If-Match` optimistic locking, keyset cursor pagination (wire-compatible with Go C3!), 3-tier rate limiting, advisory-locked startup migrations, and an automated CI guard against unsafe schema drops.
 
@@ -48,11 +48,11 @@ flowchart LR
 
 C3 NestJS ships a complete, scaffold-ready **TypeScript control plane + Go data plane** blueprint inside [`apps/go-engine/`](apps/go-engine/) so future projects can offload CPU/memory-heavy or high-throughput workloads to Go while keeping all auth, OpenAPI 3.1, rate limiting, and CRUD velocity in NestJS:
 
-| Pattern | Endpoint | How it Works |
-|---|---|---|
-| **Sync Streaming RPC** | `GET /api/v1/notes/export.csv` | NestJS enforces `BearerAuthGuard` & `PrincipalRateLimitGuard`, then streams RFC 4180 CSV directly from `go-engine` (`pgx` cursor → `encoding/csv`, O(1) RAM) with `X-Internal-Secret`, `X-Request-Id` correlation, and end-to-end `AbortSignal` cancellation (`X-Export-Engine: go`). Automatically falls back to `InProcessNoteExporter` (`X-Export-Engine: ts`) when `GO_ENGINE_URL` is unset. |
-| **Async Postgres Outbox Worker** | `POST /api/v1/notes/imports` (`202`) & `GET /api/v1/notes/imports/:id` | NestJS validates and inserts a job into `note_import_jobs` (protected by `Idempotency-Key`, no Redis required) and nudges `POST /internal/imports/wake` (Serverless-friendly wake-up). Go worker goroutines claim jobs with `FOR UPDATE SKIP LOCKED`, bulk-copy rows atomically via `pgx.CopyFrom`, and recover stale jobs on crash. |
-| **Single Migration Owner** | `apps/api/prisma/migrations/` | Prisma remains the sole owner of DDL (`00006_add_note_import_jobs`); `go-engine` reads/writes the exact schema via `pgx/v5`. |
+| Pattern                          | Endpoint                                                               | How it Works                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Sync Streaming RPC**           | `GET /api/v1/notes/export.csv`                                         | NestJS enforces `BearerAuthGuard` & `PrincipalRateLimitGuard`, then streams RFC 4180 CSV directly from `go-engine` (`pgx` cursor → `encoding/csv`, O(1) RAM) with `X-Internal-Secret`, `X-Request-Id` correlation, and end-to-end `AbortSignal` cancellation (`X-Export-Engine: go`). Automatically falls back to `InProcessNoteExporter` (`X-Export-Engine: ts`) when `GO_ENGINE_URL` is unset. |
+| **Async Postgres Outbox Worker** | `POST /api/v1/notes/imports` (`202`) & `GET /api/v1/notes/imports/:id` | NestJS validates and inserts a job into `note_import_jobs` (protected by `Idempotency-Key`, no Redis required) and nudges `POST /internal/imports/wake` (Serverless-friendly wake-up). Go worker goroutines claim jobs with `FOR UPDATE SKIP LOCKED`, bulk-copy rows atomically via `pgx.CopyFrom`, and recover stale jobs on crash.                                                             |
+| **Single Migration Owner**       | `apps/api/prisma/migrations/`                                          | Prisma remains the sole owner of DDL (`00006_add_note_import_jobs`); `go-engine` reads/writes the exact schema via `pgx/v5`.                                                                                                                                                                                                                                                                     |
 
 ---
 
@@ -60,31 +60,31 @@ C3 NestJS ships a complete, scaffold-ready **TypeScript control plane + Go data 
 
 Every API convention maps directly to an official specification rather than ad-hoc custom formats:
 
-| Capability | Standard / Specification | Implementation in C3 NestJS |
-|---|---|---|
-| **Error Responses** | **RFC 9457** (`application/problem+json`) | Global `ProblemDetailsFilter` + `sendProblemResponse` (masks internal `500` causes, honors `HEAD`) |
-| **API Schema & Docs** | **OpenAPI 3.1.0** | Zod schemas (`nestjs-zod` DTOs) drive validation, OpenAPI 3.1 (`/openapi.json`, `/openapi.yaml`), & **RapiDoc UI** (`1-click TRY` + `persist-auth`) at `/docs` |
-| **Authentication** | **RFC 7519** (JWT) + **RFC 6750** (`Bearer` + `WWW-Authenticate`) + **RS256 JWKS** | Pluggable `AuthVerifier` seam: [**Clerk**](https://clerk.com) (`ClerkVerifier` with 1h cached + singleflight-coalesced + rate-limited JWKS / static PEM & compact base64 SPKI + `azp` & `sid` checks) for production, plus local HS256 (`LocalTokenManager` via `jose`) for zero-setup dev |
-| **Idempotency** | **`draft-ietf-httpapi-idempotency-key-header`** + **RFC 9651** | PostgreSQL-backed `Idempotency-Key` (`PrismaIdempotencyStore` `ON CONFLICT DO NOTHING`, `409` in-flight, `422` payload mismatch, `413` oversized streaming body, `Idempotency-Replayed: true`, replays `ETag`/`Location`/`Link`) |
-| **Optimistic Concurrency** | **RFC 9110** (`ETag` + `If-Match` → `412`) + **RFC 6585** (`428`) | Strong `ETag` on `GET`/`POST`/`PATCH` (`Location` on `201`), atomic partial `COALESCE` + owner-scoped `ANY` / `*` Prisma update (`409` on fallback body `version` mismatch, rejects weak `W/"..."`) |
-| **Pagination** | **Google AIP-158** / Stripe Keyset + **RFC 8288** (`Link`) | Generic `CursorPage<T>` & `OffsetPage<T>` with `O(1)` `(owner_id, created_at, id)` index seek + `Link: <...>; rel="next"` (cursors are byte-for-byte compatible with Go C3!) |
-| **Rate Limiting** | **RFC 6585 §4** (`429`) + **RFC 9110 §10.2.3** (`Retry-After`) | Edge IP ceiling (4× NAT), strict `/api/v1/auth/token` IP limiter (proxy-aware CGNAT `100.64.0.0/10` rightmost XFF via `TRUST_PROXY_HEADERS`), + post-auth verified JWT `PrincipalRateLimitGuard` |
-| **Schema Evolution** | Expand–Contract (**Deprecate-before-Drop**) | `pg_advisory_lock` startup migrator (`_prisma_migrations`-compatible) + `@@ignore` deprecated Prisma models + automated `migration-guard.ts` CI gate |
+| Capability                 | Standard / Specification                                                           | Implementation in C3 NestJS                                                                                                                                                                                                                                                                |
+| -------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Error Responses**        | **RFC 9457** (`application/problem+json`)                                          | Global `ProblemDetailsFilter` + `sendProblemResponse` (masks internal `500` causes, honors `HEAD`)                                                                                                                                                                                         |
+| **API Schema & Docs**      | **OpenAPI 3.1.0**                                                                  | Zod schemas (`nestjs-zod` DTOs) drive validation, OpenAPI 3.1 (`/openapi.json`, `/openapi.yaml`), & **RapiDoc UI** (`1-click TRY` + `persist-auth`) at `/docs`                                                                                                                             |
+| **Authentication**         | **RFC 7519** (JWT) + **RFC 6750** (`Bearer` + `WWW-Authenticate`) + **RS256 JWKS** | Pluggable `AuthVerifier` seam: [**Clerk**](https://clerk.com) (`ClerkVerifier` with 1h cached + singleflight-coalesced + rate-limited JWKS / static PEM & compact base64 SPKI + `azp` & `sid` checks) for production, plus local HS256 (`LocalTokenManager` via `jose`) for zero-setup dev |
+| **Idempotency**            | **`draft-ietf-httpapi-idempotency-key-header`** + **RFC 9651**                     | PostgreSQL-backed `Idempotency-Key` (`PrismaIdempotencyStore` `ON CONFLICT DO NOTHING`, `409` in-flight, `422` payload mismatch, `413` oversized streaming body, `Idempotency-Replayed: true`, replays `ETag`/`Location`/`Link`)                                                           |
+| **Optimistic Concurrency** | **RFC 9110** (`ETag` + `If-Match` → `412`) + **RFC 6585** (`428`)                  | Strong `ETag` on `GET`/`POST`/`PATCH` (`Location` on `201`), atomic partial `COALESCE` + owner-scoped `ANY` / `*` Prisma update (`409` on fallback body `version` mismatch, rejects weak `W/"..."`)                                                                                        |
+| **Pagination**             | **Google AIP-158** / Stripe Keyset + **RFC 8288** (`Link`)                         | Generic `CursorPage<T>` & `OffsetPage<T>` with `O(1)` `(owner_id, created_at, id)` index seek + `Link: <...>; rel="next"` (cursors are byte-for-byte compatible with Go C3!)                                                                                                               |
+| **Rate Limiting**          | **RFC 6585 §4** (`429`) + **RFC 9110 §10.2.3** (`Retry-After`)                     | Edge IP ceiling (4× NAT), strict `/api/v1/auth/token` IP limiter (proxy-aware CGNAT `100.64.0.0/10` rightmost XFF via `TRUST_PROXY_HEADERS`), + post-auth verified JWT `PrincipalRateLimitGuard`                                                                                           |
+| **Schema Evolution**       | Expand–Contract (**Deprecate-before-Drop**)                                        | `pg_advisory_lock` startup migrator (`_prisma_migrations`-compatible) + `@@ignore` deprecated Prisma models + automated `migration-guard.ts` CI gate                                                                                                                                       |
 
 ---
 
 ## Technology Stack
 
-| Layer | Library / Tool | Responsibility |
-|---|---|---|
-| **Runtime & Framework** | [**Bun 1.4+**](https://bun.sh/) + [**NestJS 11**](https://nestjs.com/) (Express 5) | Fast TS runtime, DI modules, guards, interceptors, middleware, graceful shutdown |
-| **OpenAPI & Validation** | [`zod`](https://zod.dev/) + [`nestjs-zod`](https://github.com/BenLorantfy/nestjs-zod) + [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction) + [**RapiDoc**](https://rapidocweb.com) | Single-source-of-truth DTO validation (`422` RFC 9457), OpenAPI 3.1.0 JSON/YAML, RapiDoc 1-click UI (`/docs`) with persistent Bearer auth |
-| **Auth** | [`jose`](https://github.com/panva/jose) | Managed Clerk RS256 session JWTs (JWKS coalescing/rate-limiting + static PEM) & local dev HS256 JWTs behind `AuthVerifier` |
-| **PostgreSQL & ORM** | [**Prisma 7**](https://www.prisma.io/) + [`@prisma/adapter-pg`](https://www.prisma.io/docs/orm/overview/databases/postgresql) + [`pg`](https://node-postgres.com/) | Type-safe Prisma Client, `pg.Pool` tuning, composite keyset & atomic `COALESCE` optimistic queries |
-| **Migrations** | `apps/api/src/platform/database/migrator.ts` (`_prisma_migrations` + `prisma migrate deploy` verified) + `migration-guard.ts` | Startup auto-migrations over `pg.Pool` under Postgres session advisory lock `72707369` (verified compatible with `bunx prisma migrate deploy`) + CI Safe-Drop policy enforcement |
-| **Logging & Config** | [`pino`](https://getpino.io/) + `zod` env parser | Structured JSON/pretty logging; typed env config with Go-style durations (`10s`, `24h`) & production `JWT_SECRET` guard |
-| **Monorepo, Testing & Linting** | [**Nx 24**](https://nx.dev) (local cache, `nx affected`), `bun test`, `go test -race`, [**Biome**](https://biomejs.dev/), `tsc --noEmit` | Fast unit & real PostgreSQL 16 integration tests, zero-`any` linting & formatting |
-| **Docs Frontend** | [**Astro Starlight**](https://starlight.astro.build/) + `starlight-theme-vintage` | 6-phase interactive learning guide, engineering playbooks, Pagefind search, View Transitions |
+| Layer                           | Library / Tool                                                                                                                                                                                    | Responsibility                                                                                                                                                                   |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Runtime & Framework**         | [**Bun 1.4+**](https://bun.sh/) + [**NestJS 11**](https://nestjs.com/) (Express 5)                                                                                                                | Fast TS runtime, DI modules, guards, interceptors, middleware, graceful shutdown                                                                                                 |
+| **OpenAPI & Validation**        | [`zod`](https://zod.dev/) + [`nestjs-zod`](https://github.com/BenLorantfy/nestjs-zod) + [`@nestjs/swagger`](https://docs.nestjs.com/openapi/introduction) + [**RapiDoc**](https://rapidocweb.com) | Single-source-of-truth DTO validation (`422` RFC 9457), OpenAPI 3.1.0 JSON/YAML, RapiDoc 1-click UI (`/docs`) with persistent Bearer auth                                        |
+| **Auth**                        | [`jose`](https://github.com/panva/jose)                                                                                                                                                           | Managed Clerk RS256 session JWTs (JWKS coalescing/rate-limiting + static PEM) & local dev HS256 JWTs behind `AuthVerifier`                                                       |
+| **PostgreSQL & ORM**            | [**Prisma 7**](https://www.prisma.io/) + [`@prisma/adapter-pg`](https://www.prisma.io/docs/orm/overview/databases/postgresql) + [`pg`](https://node-postgres.com/)                                | Type-safe Prisma Client, `pg.Pool` tuning, composite keyset & atomic `COALESCE` optimistic queries                                                                               |
+| **Migrations**                  | `apps/api/src/platform/database/migrator.ts` (`_prisma_migrations` + `prisma migrate deploy` verified) + `migration-guard.ts`                                                                     | Startup auto-migrations over `pg.Pool` under Postgres session advisory lock `72707369` (verified compatible with `bunx prisma migrate deploy`) + CI Safe-Drop policy enforcement |
+| **Logging & Config**            | [`pino`](https://getpino.io/) + `zod` env parser                                                                                                                                                  | Structured JSON/pretty logging; typed env config with Go-style durations (`10s`, `24h`) & production `JWT_SECRET` guard                                                          |
+| **Monorepo, Testing & Linting** | [**Nx 24**](https://nx.dev) (local cache, `nx affected`), `bun test`, `go test -race`, [**Oxc**](https://oxc.rs/) (oxlint, oxfmt), TypeScript 6 strict                                            | Fast unit & real PostgreSQL 16 integration tests, zero-`any` linting & formatting                                                                                                |
+| **Docs Frontend**               | [**Astro Starlight**](https://starlight.astro.build/) + `starlight-theme-vintage`                                                                                                                 | 6-phase interactive learning guide, engineering playbooks, Pagefind search, View Transitions                                                                                     |
 
 ---
 
@@ -92,12 +92,13 @@ Every API convention maps directly to an official specification rather than ad-h
 
 An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Applications live under `apps/` and shared libraries under `libs/`. Every project is tagged by scope (`scope:api`, `scope:web`, `scope:shared`) and type (`type:app`, `type:feature`, `type:data-access`, `type:ui`, `type:util`), and gets its targets inferred: from `package.json` scripts for TypeScript projects and from `go.mod` (via [`@nx-go/nx-go`](https://github.com/nx-go/nx-go)) for Go. Caching is local only (no Nx Cloud).
 
-| Project | Path | Tags | Main targets |
-|---|---|---|---|
-| `api` | `apps/api` | `scope:api`, `type:app` | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `openapi`, `prove:parity`, `docker-build` |
-| `go-engine` | `apps/go-engine` | `scope:api`, `type:app` | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build` |
-| `api-contract` | `libs/api-contract` | `scope:shared`, `type:data-access` | `generate`, `generate:check`, `test`, `typecheck` |
-| `docs` | `apps/docs` | `scope:shared`, `type:app` | `dev`, `build`, `preview`, `docker-build` |
+| Project        | Path                | Tags                               | Main targets                                                                                                                          |
+| -------------- | ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`          | `apps/api`          | `scope:api`, `type:app`            | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `openapi`, `prove:parity`, `docker-build` |
+| `go-engine`    | `apps/go-engine`    | `scope:api`, `type:app`            | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build`                                                            |
+| `api-contract` | `libs/api-contract` | `scope:shared`, `type:data-access` | `generate`, `generate:check`, `test`, `typecheck`                                                                                     |
+| `oxc`          | `tools/oxc`         | `scope:shared`, `type:util`        | `lint`, `typecheck`, `test`                                                                                                           |
+| `docs`         | `apps/docs`         | `scope:shared`, `type:app`         | `dev`, `build`, `preview`, `docker-build`                                                                                             |
 
 ```text
 c3-nest/
@@ -105,8 +106,13 @@ c3-nest/
 ├── package.json / bun.lock / bunfig.toml     # Bun workspaces (apps/*, libs/*), one lockfile, hoisted node_modules
 ├── go.work                                   # Go workspace (used by @nx-go/nx-go to infer the Go project)
 ├── tsconfig.json                             # API compiler options (Bun and Vercel read it from the repo root)
-├── biome.json                                # Formatting + zero-any linting
+├── tsconfig.base.json                        # Strict TypeScript checks every project extends
+├── .oxlintrc.jsonc, .oxfmtrc.jsonc           # Linting and formatting (see tools/oxc/README.md)
+├── lefthook.yml, .commitlintrc.json          # Git hooks and commit message rules
+├── mise.toml                                 # Bun, Node and Go versions
 ├── api/index.ts                              # Vercel serverless entrypoint (re-exports apps/api/src/serverless.ts)
+├── tools/oxc/                                # Local oxlint rules and tests of the lint and format configs
+├── renovate.json                             # Weekly grouped dependency updates
 ├── vercel.json / .vercelignore               # Vercel deployment of the API (project root = repo root)
 ├── docker-compose.yml                        # Local PostgreSQL 16 (+ Adminer, + Go engine profiles)
 ├── .github/workflows/ci.yml                  # CI: nx affected lint/typecheck/test/build + Docker images
@@ -156,7 +162,8 @@ C3 NestJS enforces the exact same **two-phase Expand–Contract (Deprecate-befor
 
 ```bash
 cp .env.example .env       # Nx loads the root .env into every task
-bun install                # One install for every project
+mise install               # Bun, Node and Go at the pinned versions (https://mise.jdx.dev)
+bun install                # One install for every project; also installs the git hooks
 bunx nx run api:prisma:generate
 make up                    # Starts PostgreSQL 16 (or `make db-tools` for Adminer on :8081)
 bunx nx run api:dev        # Runs advisory-locked migrations, serves API + RapiDoc at http://localhost:8080/docs
@@ -171,7 +178,7 @@ bunx nx run docs:dev       # Serves interactive docs at http://localhost:4321
 Useful Nx commands:
 
 ```bash
-bunx nx show projects                  # api, go-engine, docs
+bunx nx show projects                  # api, go-engine, docs, api-contract, oxc
 bunx nx show project api               # Every inferred target of a project
 bunx nx graph                          # Project graph in the browser
 bunx nx run go-engine:serve            # Go engine (make go-run)
@@ -220,11 +227,11 @@ curl -i -X POST "$BASE/api/v1/notes/imports" \
 ## Quality Gates, Tests & 1:1 Parity Proof
 
 ```bash
-# Run all CI checks locally (Biome format, Prisma validate, then lint, typecheck, test, build of every project)
+# Run all CI checks locally (oxfmt format, Prisma validate, then lint, typecheck, test, build of every project)
 make ci
 
 # What CI runs: only projects affected since main
-bunx nx affected -t lint typecheck test build
+bunx nx affected -t lint lint:eslint typecheck test build
 
 # Include real PostgreSQL 16 integration tests (API and Go engine)
 TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disable" bunx nx run-many -t test

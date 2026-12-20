@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
+
 import type { AppLogger } from '../../../platform/logger/logger';
-import { InvalidNoteOwnerError, type OperationCancellation, type OwnerId } from './note.model';
+
 import {
   type NoteImportJob,
   type NoteImportJobId,
@@ -8,11 +9,12 @@ import {
   validateNoteImportItems,
 } from './note-import.model';
 import type { NoteImportRepository, NoteImportWakeNotifier } from './note-import.repository';
+import { InvalidNoteOwnerError, type OperationCancellation, type OwnerId } from './note.model';
 
 export interface NoteImportServiceDeps {
   readonly repo: NoteImportRepository;
-  readonly wakeNotifier?: NoteImportWakeNotifier;
-  readonly log?: AppLogger;
+  readonly wakeNotifier?: NoteImportWakeNotifier | undefined;
+  readonly log?: AppLogger | undefined;
   readonly clock?: () => Date;
   readonly generateId?: () => NoteImportJobId;
 }
@@ -20,7 +22,7 @@ export interface NoteImportServiceDeps {
 export interface EnqueueNoteImportParams extends OperationCancellation {
   readonly ownerId: OwnerId;
   readonly items: readonly { readonly title: string; readonly body?: string }[];
-  readonly requestId?: string;
+  readonly requestId?: string | undefined;
 }
 
 export interface GetNoteImportParams extends OperationCancellation {
@@ -34,8 +36,8 @@ export interface GetNoteImportParams extends OperationCancellation {
  */
 export class NoteImportService {
   private readonly repo: NoteImportRepository;
-  private readonly wakeNotifier?: NoteImportWakeNotifier;
-  private readonly log?: AppLogger;
+  private readonly wakeNotifier: NoteImportWakeNotifier | undefined;
+  private readonly log: AppLogger | undefined;
   private readonly clock: () => Date;
   private readonly generateId: () => NoteImportJobId;
 

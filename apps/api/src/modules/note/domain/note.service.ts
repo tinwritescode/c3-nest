@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+
 import type { AppLogger } from '../../../platform/logger/logger';
 import {
   type Cursor,
@@ -8,6 +9,7 @@ import {
   decodeCursor,
   encodeCursor,
 } from '../../../platform/pagination/pagination';
+
 import {
   type CreateNoteInput,
   countCodePoints,
@@ -30,7 +32,7 @@ import type { NoteRepository } from './note.repository';
 
 export interface NoteServiceOptions {
   readonly repo: NoteRepository;
-  readonly log?: AppLogger;
+  readonly log?: AppLogger | undefined;
   readonly now?: () => Date;
 }
 
@@ -44,7 +46,7 @@ export interface GetNoteQuery extends OperationCancellation {
 export interface ListNotesCommand extends OperationCancellation {
   readonly ownerId: OwnerId;
   readonly limit: number;
-  readonly rawCursor?: string;
+  readonly rawCursor?: string | undefined;
 }
 
 export interface UpdateNoteCommand extends UpdateNoteInput, OperationCancellation {}
@@ -60,7 +62,7 @@ export interface DeleteNoteCommand extends OperationCancellation {
  */
 export class NoteService {
   private readonly repo: NoteRepository;
-  private readonly log?: AppLogger;
+  private readonly log: AppLogger | undefined;
   private readonly now: () => Date;
 
   constructor(options: NoteServiceOptions) {

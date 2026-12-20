@@ -1,25 +1,45 @@
 {
   "name": "c3-nest",
   "version": "1.0.0",
-  "description": "Nx monorepo: C3 NestJS API (Bun + Prisma), Go engine and Starlight docs.",
   "private": true,
+  "description": "Nx monorepo: C3 NestJS API (Bun + Prisma), Go engine and Starlight docs.",
+  "workspaces": [
+    "apps/*",
+    "libs/*"
+  ],
   "type": "module",
-  "workspaces": ["apps/*", "libs/*"],
   "scripts": {
     "prisma:generate": "bun run --cwd apps/api prisma:generate",
-    "fmt": "biome format --write .",
-    "fmt:check": "biome format .",
-    "lint": "nx run-many -t lint",
+    "fmt": "oxfmt .",
+    "fmt:check": "oxfmt --check .",
+    "lint": "nx run-many -t lint lint:eslint",
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",
-    "affected": "nx affected -t lint typecheck test build"
+    "affected": "nx affected -t generate:check lint lint:eslint typecheck test build"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11",
+    "@commitlint/cli": "21.3.0",
+    "@commitlint/config-conventional": "21.3.0",
     "@nx-go/nx-go": "24.0.0",
+    "@nx/oxlint": "24.1.1",
     "@oxlint/plugins": "1.98.0",
+    "@tanstack/eslint-plugin-query": "5.108.9",
+    "@tanstack/eslint-plugin-router": "1.163.0",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.171.0",
+    "@types/react": "^19.3.4",
+    "@typescript-eslint/parser": "8.76.0",
+    "@typescript/native-preview": "7.0.0-dev.20260707.2",
+    "eslint": "10.17.0",
+    "eslint-plugin-oxlint": "1.98.0",
+    "lefthook": "2.3.3",
     "nx": "24.1.1",
-    "oxlint": "1.98.0"
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
+    "oxlint-tsgolint": "7.1.2000",
+    "react": "^19.3.1",
+    "typescript": "6.0.3",
+    "vitest": "^5.1.2"
   }
 }

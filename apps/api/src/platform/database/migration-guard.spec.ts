@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
+
 import { validateMigrations, validateMigrationsDir } from './migration-guard';
 
 describe('database migration safe-drop guard', () => {

@@ -2,7 +2,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { readdir, readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+
 import type { Pool } from 'pg';
+
 import type { AppLogger } from '../logger/logger';
 
 /**
@@ -59,7 +61,7 @@ export async function runMigrations(options: {
   const migrationDirs = entries
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0));
 
   const client = await pool.connect();
   const applied: AppliedMigration[] = [];

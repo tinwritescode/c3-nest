@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+
 import { z } from 'zod';
+
 import { LocalTokenManager } from '../../../platform/auth/local-token-manager';
 import {
   IDEMPOTENCY_HEADER_NAME,
@@ -10,6 +12,7 @@ import {
   parseJsonResponse,
   startTestServer,
 } from '../../../test/http-test-helper';
+
 import { cursorNotePageResponseSchema, noteResponseSchema } from './note.dto';
 
 const openApiNotesSpecSchema = z.object({
@@ -48,7 +51,7 @@ describe('Notes HTTP CRUD, RFC compliance & OpenAPI 3.1 spec', () => {
       expect(spec.openapi).toBe('3.1.0');
       expect(spec.paths).toHaveProperty('/api/v1/notes');
       expect(spec.paths).toHaveProperty('/api/v1/notes/{id}');
-      expect(spec.paths['/api/v1/notes']?.get?.security?.length).toBeGreaterThan(0);
+      expect(spec.paths['/api/v1/notes']?.['get']?.security?.length).toBeGreaterThan(0);
 
       // 1. Unauthenticated request is rejected with 401.
       const unauthRes = await fetch(`${srv.baseUrl}/api/v1/notes`);

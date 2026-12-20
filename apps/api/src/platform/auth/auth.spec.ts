@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
+
 import { SignJWT } from 'jose';
 import { z } from 'zod';
+
 import { createTestConfig, parseJsonResponse, startTestServer } from '../../test/http-test-helper';
+
 import { BEARER_SCHEME_NAME, parseUserId } from './auth.types';
 import { LocalTokenManager } from './local-token-manager';
 
@@ -92,10 +95,10 @@ describe('local JWT auth', () => {
       const spec = await parseJsonResponse(specRes, openApiAuthSpecSchema);
       expect(spec.openapi).toBe('3.1.0');
       const bearer = spec.components.securitySchemes[BEARER_SCHEME_NAME];
-      expect(bearer?.type).toBe('http');
-      expect(bearer?.scheme).toBe('bearer');
-      expect(bearer?.bearerFormat).toBe('JWT');
-      expect(spec.paths['/api/v1/auth/me']?.get?.security?.length).toBeGreaterThan(0);
+      expect(bearer?.['type']).toBe('http');
+      expect(bearer?.['scheme']).toBe('bearer');
+      expect(bearer?.['bearerFormat']).toBe('JWT');
+      expect(spec.paths['/api/v1/auth/me']?.['get']?.security?.length).toBeGreaterThan(0);
 
       // 2. Unauthenticated call to /api/v1/auth/me -> 401 RFC 9457 Problem Details + WWW-Authenticate.
       const unauthRes = await fetch(`${srv.baseUrl}/api/v1/auth/me`);

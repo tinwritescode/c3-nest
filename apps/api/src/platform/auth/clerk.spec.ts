@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
+
 import { type CryptoKey, exportJWK, exportSPKI, generateKeyPair, SignJWT } from 'jose';
 import { z } from 'zod';
+
 import { AUTH_PROVIDER_CLERK } from '../../config/config';
 import { createTestConfig, parseJsonResponse, startTestServer } from '../../test/http-test-helper';
+
 import { DEFAULT_ROLE, parseUserId } from './auth.types';
 import { ClerkVerifier } from './clerk-verifier';
 
@@ -263,7 +266,7 @@ describe('ClerkVerifier JWKS & static PEM security checks', () => {
         ClerkVerifier.create({ jwtKey: primary.publicPem, authorizedParties: [' ', ''] }),
       ).rejects.toThrow();
     } finally {
-      jwksServer.stop(true);
+      await jwksServer.stop(true);
     }
   });
 
@@ -345,7 +348,7 @@ describe('ClerkVerifier JWKS & static PEM security checks', () => {
       }
       expect(jwksHits).toBe(1);
     } finally {
-      jwksServer.stop(true);
+      await jwksServer.stop(true);
     }
   });
 });

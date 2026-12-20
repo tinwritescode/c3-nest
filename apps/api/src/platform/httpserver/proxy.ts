@@ -2,8 +2,8 @@ import type { IncomingHttpHeaders } from 'node:http';
 import { isIP } from 'node:net';
 
 export interface ProxyAwareRequest {
-  readonly socket?: { readonly remoteAddress?: string };
-  readonly ip?: string;
+  readonly socket?: { readonly remoteAddress?: string | undefined };
+  readonly ip?: string | undefined;
   readonly headers: IncomingHttpHeaders;
   readonly secure?: boolean;
 }
@@ -70,6 +70,17 @@ const TRUSTED_V4_RANGES: readonly [number, number][] = [
   [0x64400000, 10], // 100.64.0.0/10 RFC 6598 CGNAT (Railway edge proxies)
 ];
 
+function parseIpv6Part(part: string): number[] | null {
+  if (part === '') return [];
+  const tokens = part.split(':');
+  const out: number[] = [];
+  for (const tok of tokens) {
+    if (!/^[0-9a-fA-F]{1,4}$/.test(tok)) return null;
+    out.push(Number.parseInt(tok, 16));
+  }
+  return out;
+}
+
 function parseIpv6Groups(ip: string): number[] | null {
   const withoutZone = ip.split('%')[0] ?? ip;
   const halves = withoutZone.split('::');
@@ -77,25 +88,14 @@ function parseIpv6Groups(ip: string): number[] | null {
     return null;
   }
 
-  const parsePart = (part: string): number[] | null => {
-    if (part === '') return [];
-    const tokens = part.split(':');
-    const out: number[] = [];
-    for (const tok of tokens) {
-      if (!/^[0-9a-fA-F]{1,4}$/.test(tok)) return null;
-      out.push(Number.parseInt(tok, 16));
-    }
-    return out;
-  };
-
-  const left = parsePart(halves[0] ?? '');
+  const left = parseIpv6Part(halves[0] ?? '');
   if (!left) return null;
 
   if (halves.length === 1) {
     return left.length === 8 ? left : null;
   }
 
-  const right = parsePart(halves[1] ?? '');
+  const right = parseIpv6Part(halves[1] ?? '');
   if (!right) return null;
   const missing = 8 - (left.length + right.length);
   if (missing < 1) return null;

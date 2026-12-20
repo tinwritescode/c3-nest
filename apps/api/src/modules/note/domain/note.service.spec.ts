@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+
 import { createSilentLogger } from '../../../platform/logger/logger';
+
 import {
   EmptyNoteUpdateError,
   InvalidNoteBodyError,

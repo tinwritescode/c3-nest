@@ -1,15 +1,17 @@
 import 'reflect-metadata';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+
 import type { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+
 import { AppModule } from './app.module';
 import { type AppConfig, isProduction, loadConfig } from './config/config';
 import {
   GoEngineNoteExporter,
   GoEngineWakeNotifier,
 } from './modules/note/infrastructure/go-engine-note-exporter';
-import { PrismaNoteRepository } from './modules/note/infrastructure/prisma-note.repository';
 import { PrismaNoteImportRepository } from './modules/note/infrastructure/prisma-note-import.repository';
+import { PrismaNoteRepository } from './modules/note/infrastructure/prisma-note.repository';
 import { resolveMigrationsDir, runMigrations } from './platform/database/migrator';
 import { PrismaService } from './platform/database/prisma.service';
 import { bootstrapHttpApp, type HttpSetupHandle } from './platform/httpserver/http-setup';

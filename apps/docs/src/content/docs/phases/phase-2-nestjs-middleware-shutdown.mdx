@@ -1,5 +1,5 @@
 ---
-title: "Phase 2: NestJS, Middleware Pipeline & Graceful Shutdown"
+title: 'Phase 2: NestJS, Middleware Pipeline & Graceful Shutdown'
 description: Days 3–4 — Wire cross-cutting HTTP concerns once in src/platform/httpserver and shut down cleanly on SIGINT/SIGTERM.
 ---
 
@@ -29,5 +29,6 @@ Both `src/main.ts` and `src/test/http-test-helper.ts` call the exact same `boots
 </Steps>
 
 <Aside type="caution" title="Always Pass bodyParser: false to NestFactory.create">
-  Disabling NestJS's default Express body parser ensures `http-setup.ts` owns both `BODY_LIMIT` enforcement and `req.rawBody` byte capture for exact SHA-256 idempotency hashing.
+  Disabling NestJS's default Express body parser ensures `http-setup.ts` owns both `BODY_LIMIT`
+  enforcement and `req.rawBody` byte capture for exact SHA-256 idempotency hashing.
 </Aside>

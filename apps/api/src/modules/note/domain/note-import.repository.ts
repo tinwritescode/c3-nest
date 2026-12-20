@@ -1,10 +1,10 @@
-import { type OperationCancellation, type OwnerId, RequestAbortedError } from './note.model';
 import {
   type NoteImportItem,
   type NoteImportJob,
   type NoteImportJobId,
   NoteImportNotFoundError,
 } from './note-import.model';
+import { type OperationCancellation, type OwnerId, RequestAbortedError } from './note.model';
 
 export interface EnqueueNoteImportRecordParams extends OperationCancellation {
   readonly job: NoteImportJob;

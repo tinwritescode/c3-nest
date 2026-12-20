@@ -1,21 +1,25 @@
 import { randomUUID } from 'node:crypto';
 import { Server as HttpServer } from 'node:http';
 import type { Socket } from 'node:net';
+
 import { HttpStatus, type INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 import type express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
 import YAML from 'yaml';
+
 import { type AppConfig, isProduction, parseByteLimit } from '../../config/config';
 import { BEARER_SCHEME_NAME } from '../auth/auth.types';
 import type { AppLogger } from '../logger/logger';
+
 import { API_SURFACE_TAG_DESCRIPTIONS } from './api-surface';
 import {
   C3ValidationPipe,
   createUnsupportedMediaTypeSentinel,
   EMPTY_BODY_SENTINEL,
   isPayloadTooLargeError,
+  isServerErrorStatus,
   JSON_PARSE_ERROR_SENTINEL,
   ProblemDetailsFilter,
   sendProblemResponse,
@@ -74,10 +78,14 @@ function isExpressApp(value: unknown): value is express.Express {
  * so callers never rely on bare `as HttpServer` type assertions.
  */
 export function assertHttpServer(server: unknown): HttpServer {
-  if (server instanceof HttpServer) {
-    return server;
+  if (!isHttpServer(server)) {
+    throw new Error('expected Node HTTP server instance from NestJS application');
   }
-  throw new Error('expected Node HTTP server instance from NestJS application');
+  return server;
+}
+
+function isHttpServer(value: unknown): value is HttpServer {
+  return value instanceof HttpServer;
 }
 
 export interface ServerTimeoutsConfig {
@@ -134,8 +142,8 @@ export function attachServerTimeouts(params: {
   httpServer.setTimeout(0);
 
   interface SocketTimeoutState {
-    headerTimer?: ReturnType<typeof setTimeout>;
-    idleTimer?: ReturnType<typeof setTimeout>;
+    headerTimer?: ReturnType<typeof setTimeout> | undefined;
+    idleTimer?: ReturnType<typeof setTimeout> | undefined;
     activeRequests: number;
   }
 
@@ -307,7 +315,7 @@ export async function bootstrapHttpApp(options: {
         latency_ms: Math.round(latencyMs * 1000) / 1000,
         request_id: String(res.getHeader('X-Request-Id') ?? ''),
       };
-      if (res.statusCode >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      if (isServerErrorStatus(res.statusCode)) {
         log.error(fields, 'http request');
       } else {
         log.info(fields, 'http request');
@@ -529,7 +537,8 @@ export async function bootstrapHttpApp(options: {
         req.body = EMPTY_BODY_SENTINEL;
       } else {
         try {
-          req.body = JSON.parse(rawBody.toString('utf8'));
+          const parsed: unknown = JSON.parse(rawBody.toString('utf8'));
+          req.body = parsed;
         } catch {
           // Defer 400 until C3ValidationPipe so routing (404) & BearerAuthGuard (401) run first.
           req.body = JSON_PARSE_ERROR_SENTINEL;

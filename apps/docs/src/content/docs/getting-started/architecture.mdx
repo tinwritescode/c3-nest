@@ -61,5 +61,8 @@ PrismaNoteRepository (Prisma 7 + @prisma/adapter-pg)   │   MemoryNoteRepositor
 ```
 
 <Aside type="note" title="Why Domain Files Never Import Prisma or NestJS">
-  Keeping `src/modules/note/domain/` free of `@nestjs/*` and `PrismaClient` imports guarantees that every business rule (title rune length, partial PATCH semantics, BOLA owner scoping, cursor pagination, optimistic version conflict) executes in sub-millisecond `bun test` unit tests without booting NestJS or Postgres.
+  Keeping `src/modules/note/domain/` free of `@nestjs/*` and `PrismaClient` imports guarantees that
+  every business rule (title rune length, partial PATCH semantics, BOLA owner scoping, cursor
+  pagination, optimistic version conflict) executes in sub-millisecond `bun test` unit tests without
+  booting NestJS or Postgres.
 </Aside>
