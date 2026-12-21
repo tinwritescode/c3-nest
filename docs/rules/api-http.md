@@ -77,3 +77,63 @@ list() {
   throw new ProblemDetailsException({ status: HttpStatus.BAD_REQUEST, detail: 'invalid cursor' });
 }
 ```
+
+## owner-scoped-note-events
+
+Authenticate the Note Events SSE endpoint with `@RequireBearerAuth()` and subscribe only to `parseOwnerId(principal.user_id)`. Never broadcast one Owner's Note Events to another Owner's connection or accept an owner id from query params.
+
+**Reason:** A shared or query-scoped event stream leaks private Note titles and bodies across Owners over a single open connection.
+
+**Enforcer:** `test:apps/api/src/modules/note/presentation/note-events.spec.ts#streams Note Events only to the authenticated Owner`
+
+**Bad**
+
+```ts
+@Get('events')
+@TsExtension()
+streamEvents(@Query('ownerId') ownerId: string, @Res() res: Response) {
+  this.eventBus.subscribe(ownerId, { onEvent: (event) => res.write(formatSseFrame(event)) });
+}
+```
+
+**Good**
+
+```ts
+@Get('events')
+@TsExtension()
+streamEvents(@CurrentPrincipal() principal: Principal, @Req() req: Request, @Res() res: Response) {
+  const ownerId = parseOwnerId(principal.user_id);
+  this.eventBus.subscribe(ownerId, { onEvent: (event) => res.write(formatSseFrame(event)) });
+}
+```
+
+## no-event-replay-store
+
+Do not store or replay missed Note Events on the API (`Last-Event-ID` is ignored). Emit live events only to currently connected streams; reconnecting clients catch up by invalidating cached queries.
+
+**Reason:** Keeping a durable per-Owner replay log adds storage, retention and ordering complexity that the app does not need when query invalidation already fetches authoritative state.
+
+**Enforcer:** `test:apps/api/src/modules/note/presentation/note-events.spec.ts#does not replay missed Note Events when reconnecting with Last-Event-ID`
+
+**Bad**
+
+```ts
+@Get('events')
+@TsExtension()
+streamEvents(@Headers('last-event-id') lastEventId: string | undefined, @Res() res: Response) {
+  for (const missed of this.eventStore.since(lastEventId)) {
+    res.write(formatSseFrame(missed));
+  }
+}
+```
+
+**Good**
+
+```ts
+@Get('events')
+@TsExtension()
+streamEvents(@CurrentPrincipal() principal: Principal, @Req() req: Request, @Res() res: Response) {
+  const ownerId = parseOwnerId(principal.user_id);
+  this.eventBus.subscribe(ownerId, { onEvent: (event) => res.write(formatSseFrame(event)) });
+}
+```

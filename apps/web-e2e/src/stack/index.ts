@@ -5,6 +5,7 @@ import { databaseServerUrl, type StackInfo } from '../env/env';
 import { startApi } from './api';
 import { createDatabase } from './database';
 import { startGoEngine } from './go-engine';
+import { startStorage } from './storage';
 import { startWeb } from './web';
 
 export interface Stack {
@@ -34,6 +35,8 @@ export async function startStack(): Promise<Stack> {
     const goEngineSecret = randomBytes(32).toString('hex');
     const database = await createDatabase(databaseServerUrl());
     cleanups.push(database.drop);
+    const storage = await startStorage();
+    cleanups.push(storage.stop);
     const goEngine = await startGoEngine({
       databaseUrl: database.url,
       internalSecret: goEngineSecret,
@@ -45,16 +48,29 @@ export async function startStack(): Promise<Stack> {
       env: {
         GO_ENGINE_URL: goEngine.address,
         GO_ENGINE_INTERNAL_SECRET: goEngineSecret,
+        S3_ENDPOINT: storage.endpoint,
+        S3_REGION: storage.region,
+        S3_BUCKET: storage.bucket,
+        S3_ACCESS_KEY: storage.accessKey,
+        S3_SECRET_KEY: storage.secretKey,
+        S3_FORCE_PATH_STYLE: 'true',
       },
     });
     cleanups.push(api.stop);
-    const web = await startWeb({ apiUrl: api.address, jwtSecret });
+    const web = await startWeb({
+      apiUrl: api.address,
+      jwtSecret,
+      env: {
+        PUBLIC_STORAGE_URL: storage.endpoint,
+      },
+    });
     cleanups.push(web.stop);
     const info = {
       apiUrl: api.address,
       webUrl: web.address,
       databaseUrl: database.url,
       jwtSecret,
+      storageUrl: storage.endpoint,
     };
     return { info, stop };
   } catch (error) {

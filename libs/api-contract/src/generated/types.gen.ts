@@ -48,6 +48,87 @@ export type PrincipalResponseDto = {
     role: string;
 };
 
+export type NoteEventDto = {
+    /**
+     * Note Event emitted when a Note is created
+     */
+    type: 'note.created';
+    note: {
+        /**
+         * Unique note UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Short title of the note
+         */
+        title: string;
+        /**
+         * Optional markdown or plain-text body
+         */
+        body: string;
+        /**
+         * Monotonic optimistic concurrency version
+         */
+        version: number;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+} | {
+    /**
+     * Note Event emitted when a Note is updated to a new Note Version
+     */
+    type: 'note.updated';
+    note: {
+        /**
+         * Unique note UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Short title of the note
+         */
+        title: string;
+        /**
+         * Optional markdown or plain-text body
+         */
+        body: string;
+        /**
+         * Monotonic optimistic concurrency version
+         */
+        version: number;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+} | {
+    /**
+     * Note Event emitted when a Note is deleted
+     */
+    type: 'note.deleted';
+    /**
+     * UUID of the deleted Note
+     */
+    note_id: string;
+};
+
 export type CursorNotePageResponseDto = {
     /**
      * Items in the current page
@@ -210,6 +291,192 @@ export type UpdateNoteDto = {
      * Optional fallback version when If-Match header is not sent (returns 409 Conflict on mismatch)
      */
     version?: number;
+};
+
+export type AttachmentListResponseDto = {
+    /**
+     * Ready Attachments belonging to the Note, oldest first
+     */
+    items: Array<{
+        /**
+         * Unique attachment UUID
+         */
+        id: string;
+        /**
+         * UUID of the Note this Attachment belongs to
+         */
+        note_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Original filename of the attachment
+         */
+        filename: string;
+        /**
+         * Verified MIME type of the attachment
+         */
+        content_type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'application/pdf' | 'text/plain';
+        /**
+         * Verified size in bytes
+         */
+        size_bytes: number;
+        /**
+         * Attachment lifecycle state (pending until confirmed, then ready)
+         */
+        status: 'pending' | 'ready';
+        /**
+         * UTC timestamp when the upload was presigned
+         */
+        created_at: string;
+        /**
+         * UTC timestamp when the stored object was verified and marked ready
+         */
+        confirmed_at: string | null;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    }>;
+};
+
+export type PresignAttachmentDto = {
+    /**
+     * Original filename of the attachment
+     */
+    filename: string;
+    /**
+     * Allowed MIME type for the attachment
+     */
+    content_type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'application/pdf' | 'text/plain';
+    /**
+     * Declared file size in bytes (1 to 10485760)
+     */
+    size_bytes: number;
+};
+
+export type PresignAttachmentResponseDto = {
+    attachment: {
+        /**
+         * Unique attachment UUID
+         */
+        id: string;
+        /**
+         * UUID of the Note this Attachment belongs to
+         */
+        note_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Original filename of the attachment
+         */
+        filename: string;
+        /**
+         * Verified MIME type of the attachment
+         */
+        content_type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'application/pdf' | 'text/plain';
+        /**
+         * Verified size in bytes
+         */
+        size_bytes: number;
+        /**
+         * Attachment lifecycle state (pending until confirmed, then ready)
+         */
+        status: 'pending' | 'ready';
+        /**
+         * UTC timestamp when the upload was presigned
+         */
+        created_at: string;
+        /**
+         * UTC timestamp when the stored object was verified and marked ready
+         */
+        confirmed_at: string | null;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+    upload: {
+        /**
+         * Short-lived presigned PUT URL for uploading file bytes directly to storage
+         */
+        url: string;
+        /**
+         * HTTP method to use when uploading bytes directly to storage
+         */
+        method: 'PUT';
+        /**
+         * HTTP headers the browser must send with the PUT request
+         */
+        headers: {
+            [key: string]: string;
+        };
+        /**
+         * UTC timestamp when the presigned upload URL expires
+         */
+        expires_at: string;
+    };
+};
+
+export type AttachmentResponseDto = {
+    /**
+     * Unique attachment UUID
+     */
+    id: string;
+    /**
+     * UUID of the Note this Attachment belongs to
+     */
+    note_id: string;
+    /**
+     * Authenticated owner subject identifier
+     */
+    owner_id: string;
+    /**
+     * Original filename of the attachment
+     */
+    filename: string;
+    /**
+     * Verified MIME type of the attachment
+     */
+    content_type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'application/pdf' | 'text/plain';
+    /**
+     * Verified size in bytes
+     */
+    size_bytes: number;
+    /**
+     * Attachment lifecycle state (pending until confirmed, then ready)
+     */
+    status: 'pending' | 'ready';
+    /**
+     * UTC timestamp when the upload was presigned
+     */
+    created_at: string;
+    /**
+     * UTC timestamp when the stored object was verified and marked ready
+     */
+    confirmed_at: string | null;
+    /**
+     * UTC last update timestamp
+     */
+    updated_at: string;
+};
+
+export type AttachmentDownloadUrlResponseDto = {
+    /**
+     * Short-lived presigned GET URL valid for 5 minutes
+     */
+    url: string;
+    /**
+     * UTC timestamp when the presigned download URL expires
+     */
+    expires_at: string;
+    /**
+     * Lifetime of the presigned download URL in seconds
+     */
+    expires_in_seconds: number;
 };
 
 export type BadRequestProblem = {
@@ -849,6 +1116,43 @@ export type CreateNoteResponses = {
 
 export type CreateNoteResponse = CreateNoteResponses[keyof CreateNoteResponses];
 
+export type StreamNoteEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notes/events';
+};
+
+export type StreamNoteEventsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type StreamNoteEventsError = StreamNoteEventsErrors[keyof StreamNoteEventsErrors];
+
+export type StreamNoteEventsResponses = {
+    /**
+     * Server-Sent Events stream of Note Events scoped to the authenticated Owner
+     */
+    200: NoteEventDto;
+};
+
+export type StreamNoteEventsResponse = StreamNoteEventsResponses[keyof StreamNoteEventsResponses];
+
 export type ExportNotesCsvData = {
     body?: never;
     path?: never;
@@ -1174,3 +1478,237 @@ export type UpdateNoteResponses = {
 };
 
 export type UpdateNoteResponse = UpdateNoteResponses[keyof UpdateNoteResponses];
+
+export type ListNoteAttachmentsData = {
+    body?: never;
+    path: {
+        /**
+         * Note UUID
+         */
+        noteId: string;
+    };
+    query?: never;
+    url: '/api/v1/notes/{noteId}/attachments';
+};
+
+export type ListNoteAttachmentsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ListNoteAttachmentsError = ListNoteAttachmentsErrors[keyof ListNoteAttachmentsErrors];
+
+export type ListNoteAttachmentsResponses = {
+    200: AttachmentListResponseDto;
+};
+
+export type ListNoteAttachmentsResponse = ListNoteAttachmentsResponses[keyof ListNoteAttachmentsResponses];
+
+export type PresignNoteAttachmentData = {
+    body: PresignAttachmentDto;
+    headers?: {
+        /**
+         * Optional idempotency key so retried presign requests return the same Pending Attachment
+         */
+        'Idempotency-Key'?: string;
+    };
+    path: {
+        /**
+         * Note UUID
+         */
+        noteId: string;
+    };
+    query?: never;
+    url: '/api/v1/notes/{noteId}/attachments/presign';
+};
+
+export type PresignNoteAttachmentErrors = {
+    /**
+     * Bad Request
+     */
+    400: BadRequestProblem;
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Payload Too Large
+     */
+    413: PayloadTooLargeProblem;
+    /**
+     * Unsupported Media Type
+     */
+    415: UnsupportedMediaTypeProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Bad Gateway
+     */
+    502: BadGatewayProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type PresignNoteAttachmentError = PresignNoteAttachmentErrors[keyof PresignNoteAttachmentErrors];
+
+export type PresignNoteAttachmentResponses = {
+    201: PresignAttachmentResponseDto;
+};
+
+export type PresignNoteAttachmentResponse = PresignNoteAttachmentResponses[keyof PresignNoteAttachmentResponses];
+
+export type ConfirmNoteAttachmentData = {
+    body?: never;
+    path: {
+        /**
+         * Note UUID
+         */
+        noteId: string;
+        /**
+         * Attachment UUID
+         */
+        attachmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/notes/{noteId}/attachments/{attachmentId}/confirm';
+};
+
+export type ConfirmNoteAttachmentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Conflict
+     */
+    409: ConflictProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Bad Gateway
+     */
+    502: BadGatewayProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type ConfirmNoteAttachmentError = ConfirmNoteAttachmentErrors[keyof ConfirmNoteAttachmentErrors];
+
+export type ConfirmNoteAttachmentResponses = {
+    200: AttachmentResponseDto;
+};
+
+export type ConfirmNoteAttachmentResponse = ConfirmNoteAttachmentResponses[keyof ConfirmNoteAttachmentResponses];
+
+export type GetNoteAttachmentDownloadUrlData = {
+    body?: never;
+    path: {
+        /**
+         * Note UUID
+         */
+        noteId: string;
+        /**
+         * Attachment UUID
+         */
+        attachmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/notes/{noteId}/attachments/{attachmentId}/download-url';
+};
+
+export type GetNoteAttachmentDownloadUrlErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Bad Gateway
+     */
+    502: BadGatewayProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type GetNoteAttachmentDownloadUrlError = GetNoteAttachmentDownloadUrlErrors[keyof GetNoteAttachmentDownloadUrlErrors];
+
+export type GetNoteAttachmentDownloadUrlResponses = {
+    200: AttachmentDownloadUrlResponseDto;
+};
+
+export type GetNoteAttachmentDownloadUrlResponse = GetNoteAttachmentDownloadUrlResponses[keyof GetNoteAttachmentDownloadUrlResponses];

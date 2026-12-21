@@ -209,3 +209,39 @@ export const noteImportJobResponseSchema = z.object({
 });
 
 export class NoteImportJobResponseDto extends createZodDto(noteImportJobResponseSchema) {}
+
+export const noteCreatedEventSchema = z.object({
+  type: z.literal('note.created').meta({
+    description: 'Note Event emitted when a Note is created',
+    example: 'note.created',
+  }),
+  note: noteResponseSchema,
+});
+
+export const noteUpdatedEventSchema = z.object({
+  type: z.literal('note.updated').meta({
+    description: 'Note Event emitted when a Note is updated to a new Note Version',
+    example: 'note.updated',
+  }),
+  note: noteResponseSchema,
+});
+
+export const noteDeletedEventSchema = z.object({
+  type: z.literal('note.deleted').meta({
+    description: 'Note Event emitted when a Note is deleted',
+    example: 'note.deleted',
+  }),
+  note_id: z.uuid().meta({
+    description: 'UUID of the deleted Note',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  }),
+});
+
+export const noteEventSchema = z.discriminatedUnion('type', [
+  noteCreatedEventSchema,
+  noteUpdatedEventSchema,
+  noteDeletedEventSchema,
+]);
+
+export const NoteEventDto = createZodDto(noteEventSchema);
+Object.defineProperty(NoteEventDto, 'name', { value: 'NoteEventDto' });

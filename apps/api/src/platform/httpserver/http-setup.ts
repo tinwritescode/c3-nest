@@ -412,8 +412,12 @@ export async function bootstrapHttpApp(options: {
         res.destroy(new Error('write timeout exceeded'));
       }, cfg.writeTimeoutMs);
       writeTimer.unref?.();
-      res.once('finish', () => clearTimeout(writeTimer));
-      res.once('close', () => clearTimeout(writeTimer));
+      const cancelWriteTimer = (): void => {
+        clearTimeout(writeTimer);
+      };
+      ctx.disableWriteTimeout = cancelWriteTimer;
+      res.once('finish', cancelWriteTimer);
+      res.once('close', cancelWriteTimer);
       next();
     });
   }

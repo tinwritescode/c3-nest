@@ -42,9 +42,10 @@ An Owner can keep creating, editing and deleting Notes while offline. Mutations 
       - offline-sync-conflict-host.tsx lazy-loaded Edit Conflict host when away from a Note page
       - offline-mutations.spec.tsx component tests for creates, merges, conflicts, 404s and Vietnamese
 - apps/web/src
-  - router.tsx syncs `onlineManager` with `navigator.onLine` and registers mutation defaults before hydration
+  - router.tsx syncs `onlineManager` with `navigator.onLine`
+  - offline/browser-sync.ts registers offline Note mutation defaults before IndexedDB hydration
   - routes/notes/
-    - route.tsx mounts `OfflineSyncConflictHost` across `/notes`
+    - index.tsx mounts `OfflineSyncConflictHost` on `/notes/`
     - $noteId.tsx allows `temp-<uuid>` routes and updates the URL in place via `replace: true`
 
 </FileTree>

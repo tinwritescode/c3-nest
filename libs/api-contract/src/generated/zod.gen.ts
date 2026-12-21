@@ -23,6 +23,37 @@ export const zPrincipalResponseDto = z.object({
     role: z.string()
 });
 
+export const zNoteEventDto = z.union([
+    z.object({
+        type: z.literal('note.created'),
+        note: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            title: z.string(),
+            body: z.string(),
+            version: z.int().gte(-9007199254740991).lte(9007199254740991),
+            created_at: z.string(),
+            updated_at: z.string()
+        })
+    }),
+    z.object({
+        type: z.literal('note.updated'),
+        note: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            title: z.string(),
+            body: z.string(),
+            version: z.int().gte(-9007199254740991).lte(9007199254740991),
+            created_at: z.string(),
+            updated_at: z.string()
+        })
+    }),
+    z.object({
+        type: z.literal('note.deleted'),
+        note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    })
+]);
+
 export const zCursorNotePageResponseDto = z.object({
     items: z.array(z.object({
         id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
@@ -82,6 +113,95 @@ export const zUpdateNoteDto = z.object({
     title: z.string().min(1).check(maxCodePoints(120)).optional(),
     body: z.string().check(maxCodePoints(5000)).optional(),
     version: z.int().gte(1).lte(2147483647).optional()
+});
+
+export const zAttachmentListResponseDto = z.object({
+    items: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        filename: z.string(),
+        content_type: z.enum([
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+            'application/pdf',
+            'text/plain'
+        ]),
+        size_bytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+        status: z.enum(['pending', 'ready']),
+        created_at: z.string(),
+        confirmed_at: z.string().nullable(),
+        updated_at: z.string()
+    }))
+});
+
+export const zPresignAttachmentDto = z.object({
+    filename: z.string().min(1).check(maxCodePoints(255)),
+    content_type: z.enum([
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+        'application/pdf',
+        'text/plain'
+    ]),
+    size_bytes: z.int().gte(1).lte(10485760)
+});
+
+export const zPresignAttachmentResponseDto = z.object({
+    attachment: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        filename: z.string(),
+        content_type: z.enum([
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+            'application/pdf',
+            'text/plain'
+        ]),
+        size_bytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+        status: z.enum(['pending', 'ready']),
+        created_at: z.string(),
+        confirmed_at: z.string().nullable(),
+        updated_at: z.string()
+    }),
+    upload: z.object({
+        url: z.url(),
+        method: z.literal('PUT'),
+        headers: z.record(z.string(), z.string()),
+        expires_at: z.string()
+    })
+});
+
+export const zAttachmentResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    filename: z.string(),
+    content_type: z.enum([
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+        'application/pdf',
+        'text/plain'
+    ]),
+    size_bytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+    status: z.enum(['pending', 'ready']),
+    created_at: z.string(),
+    confirmed_at: z.string().nullable(),
+    updated_at: z.string()
+});
+
+export const zAttachmentDownloadUrlResponseDto = z.object({
+    url: z.url(),
+    expires_at: z.string(),
+    expires_in_seconds: z.int().gte(-9007199254740991).lte(9007199254740991)
 });
 
 export const zBadRequestProblem = z.object({
@@ -251,6 +371,11 @@ export const zCreateNoteHeaders = z.object({
 export const zCreateNoteResponse = zNoteResponseDto;
 
 /**
+ * Server-Sent Events stream of Note Events scoped to the authenticated Owner
+ */
+export const zStreamNoteEventsResponse = zNoteEventDto;
+
+/**
  * RFC 4180 CSV stream of notes
  */
 export const zExportNotesCsvResponse = z.string();
@@ -295,3 +420,35 @@ export const zUpdateNotePath = z.object({
 });
 
 export const zUpdateNoteResponse = zNoteResponseDto;
+
+export const zListNoteAttachmentsPath = z.object({
+    noteId: z.uuid()
+});
+
+export const zListNoteAttachmentsResponse = zAttachmentListResponseDto;
+
+export const zPresignNoteAttachmentBody = zPresignAttachmentDto;
+
+export const zPresignNoteAttachmentHeaders = z.object({
+    'Idempotency-Key': z.string().optional()
+});
+
+export const zPresignNoteAttachmentPath = z.object({
+    noteId: z.uuid()
+});
+
+export const zPresignNoteAttachmentResponse = zPresignAttachmentResponseDto;
+
+export const zConfirmNoteAttachmentPath = z.object({
+    noteId: z.uuid(),
+    attachmentId: z.uuid()
+});
+
+export const zConfirmNoteAttachmentResponse = zAttachmentResponseDto;
+
+export const zGetNoteAttachmentDownloadUrlPath = z.object({
+    noteId: z.uuid(),
+    attachmentId: z.uuid()
+});
+
+export const zGetNoteAttachmentDownloadUrlResponse = zAttachmentDownloadUrlResponseDto;

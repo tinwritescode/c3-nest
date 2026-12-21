@@ -1,10 +1,11 @@
 import { apiFailure } from '@c3/web-data-access/errors';
-import { loadNoteDetail } from '@c3/web-data-access/offline-query';
+import { loadNoteAttachments, loadNoteDetail } from '@c3/web-data-access/offline-query';
 import {
   getSyncedNoteId,
   isTemporaryNoteId,
   isValidNoteRouteId,
 } from '@c3/web-data-access/offline-sync';
+import { NoteAttachments } from '@c3/web-feature-attachments';
 import { NoteDetail, NoteDetailPending } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
@@ -17,7 +18,8 @@ export const Route = createFileRoute('/notes/$noteId')({
     if (!isValidNoteRouteId(noteId)) {
       throw notFound();
     }
-    if (isTemporaryNoteId(noteId)) {
+    const isUnsynced = isTemporaryNoteId(noteId);
+    if (isUnsynced) {
       const syncedId = getSyncedNoteId(queryClient, noteId);
       if (syncedId !== undefined) {
         throw redirect({
@@ -28,7 +30,11 @@ export const Route = createFileRoute('/notes/$noteId')({
       }
     }
     try {
-      return await loadNoteDetail(queryClient, api, noteId);
+      const note = await loadNoteDetail(queryClient, api, noteId);
+      if (!isUnsynced) {
+        await loadNoteAttachments(queryClient, api, noteId);
+      }
+      return note;
     } catch (error) {
       const failure = apiFailure(error);
       if (failure?.kind === 'not-found' || failure?.kind === 'invalid') {
@@ -81,6 +87,9 @@ function NotePage() {
           });
         }}
       />
+      {!isTemporaryNoteId(noteId) ? (
+        <NoteAttachments key={`attachments-${noteId}`} noteId={noteId} />
+      ) : null}
     </main>
   );
 }

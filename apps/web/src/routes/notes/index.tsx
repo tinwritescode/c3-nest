@@ -1,11 +1,13 @@
 import { FeatureFlag } from '@c3/web-data-access/feature-flags';
 import { loadNotesList } from '@c3/web-data-access/offline-query';
+import { NewNoteAttachmentPicker } from '@c3/web-feature-attachments';
 import { NoteExport } from '@c3/web-feature-export';
 import {
   CreateNoteForm,
   DEFAULT_NOTES_SEARCH,
   NoteList,
   notesSearchSchema,
+  OfflineSyncConflictHost,
   toNotesSearchParams,
 } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
@@ -47,7 +49,17 @@ function NotesPage() {
         </FeatureFlag>
       </div>
       <NoteExport />
-      <CreateNoteForm />
+      <CreateNoteForm
+        renderAttachments={({ saveNoteFirst, isSavingNote }) => (
+          <NewNoteAttachmentPicker
+            saveNoteFirst={saveNoteFirst}
+            isSavingNote={isSavingNote}
+            onAttached={(noteId) => {
+              void navigate({ to: '/notes/$noteId', params: { noteId } });
+            }}
+          />
+        )}
+      />
       <NoteList
         search={search}
         onSearchChange={(next) => {
@@ -62,6 +74,11 @@ function NotesPage() {
             {children}
           </Link>
         )}
+      />
+      <OfflineSyncConflictHost
+        onOpenNote={async (noteId) => {
+          await navigate({ to: '/notes/$noteId', params: { noteId } });
+        }}
       />
     </main>
   );

@@ -13,6 +13,8 @@ const origin = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\
 export const publicEnvSchema = z.object({
   /** The API's origin. Server and browser use the same one, because it is part of the query keys. */
   PUBLIC_API_URL: origin,
+  /** Origin of S3-compatible object storage for Attachments. Empty: browser cannot upload or load objects. */
+  PUBLIC_STORAGE_URL: z.union([z.literal(''), origin]).default(''),
   /** Not a secret: it can only send events. Empty: nothing is sent, and the SDK is not loaded. */
   PUBLIC_SENTRY_DSN: z.union([z.literal(''), z.url({ protocol: /^https?$/ })]).default(''),
   /** The name Sentry shows this deployment under. */

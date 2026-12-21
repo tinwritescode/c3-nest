@@ -144,6 +144,26 @@ export type CreateNoteResponseHeaders = {
     };
 };
 
+export type StreamNoteEventsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
 export type ExportNotesCsvResponseHeaders = {
     200: {
         'X-Export-Engine': "go" | "ts";
@@ -325,6 +345,136 @@ export type DeleteNoteResponseHeaders = {
         'X-RateLimit-Limit': string;
     };
     500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type ListNoteAttachmentsResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type PresignNoteAttachmentResponseHeaders = {
+    201: {
+        'X-Request-Id': string;
+        'Idempotency-Replayed'?: "true";
+    };
+    400: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    413: {
+        'X-Request-Id': string;
+    };
+    415: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    502: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type ConfirmNoteAttachmentResponseHeaders = {
+    200: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    409: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    502: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};
+
+export type GetNoteAttachmentDownloadUrlResponseHeaders = {
+    200: {
+        'Cache-Control': string;
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    502: {
         'X-Request-Id': string;
     };
     503: {

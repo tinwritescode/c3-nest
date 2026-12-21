@@ -1,6 +1,10 @@
 import { type DynamicModule, Global, Module, type Provider } from '@nestjs/common';
 
 import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
+import { AttachmentModule } from './modules/attachment/attachment.module';
+import type { AttachmentRepository } from './modules/attachment/domain/attachment.repository';
+import type { ObjectStoragePort } from './modules/attachment/domain/object-storage.port';
+import type { NoteEventBus } from './modules/note/domain/note-event.bus';
 import type { NoteCsvExporter } from './modules/note/domain/note-export.port';
 import type {
   NoteImportRepository,
@@ -34,6 +38,9 @@ export interface AppModuleOptions {
   readonly noteExporter?: NoteCsvExporter | undefined;
   readonly noteImportRepository?: NoteImportRepository | undefined;
   readonly noteImportWakeNotifier?: NoteImportWakeNotifier | undefined;
+  readonly noteEventBus?: NoteEventBus | undefined;
+  readonly attachmentRepository?: AttachmentRepository | undefined;
+  readonly objectStorage?: ObjectStoragePort | undefined;
   readonly idempotencyStore: IdempotencyStore;
   readonly prismaService?: PrismaService | undefined;
   readonly verifier?: AuthVerifier | undefined;
@@ -88,6 +95,12 @@ export class AppModule {
           exporter: options.noteExporter,
           importRepository: options.noteImportRepository,
           importWakeNotifier: options.noteImportWakeNotifier,
+          eventBus: options.noteEventBus,
+        }),
+        AttachmentModule.register({
+          noteRepository: options.noteRepository,
+          attachmentRepository: options.attachmentRepository,
+          objectStorage: options.objectStorage,
         }),
       ],
       controllers: [HealthController],

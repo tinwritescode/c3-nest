@@ -69,6 +69,14 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     goEngineInternalSecret: DEFAULT_GO_ENGINE_INTERNAL_SECRET,
     goEngineTimeoutMs: 5_000,
 
+    s3Endpoint: '',
+    s3PublicEndpoint: '',
+    s3Region: 'us-east-1',
+    s3Bucket: '',
+    s3AccessKey: '',
+    s3SecretKey: '',
+    s3ForcePathStyle: false,
+
     featureFlags: {},
     ...overrides,
   };
@@ -132,6 +140,9 @@ export async function startTestServer(
       noteExporter: options.noteExporter,
       noteImportRepository: options.noteImportRepository,
       noteImportWakeNotifier: options.noteImportWakeNotifier,
+      noteEventBus: options.noteEventBus,
+      attachmentRepository: options.attachmentRepository,
+      objectStorage: options.objectStorage,
       idempotencyStore: options.idempotencyStore ?? new MemoryIdempotencyStore(),
       verifier: options.verifier,
       tokenManager: options.tokenManager,

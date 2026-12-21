@@ -1,3 +1,4 @@
+import type { NoteResponseDto } from '@c3/api-contract';
 import { zCreateNoteBody } from '@c3/api-contract/zod';
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure, mapFieldErrors } from '@c3/web-data-access/errors';
@@ -10,7 +11,7 @@ import { Label } from '@c3/web-ui/label';
 import { Textarea } from '@c3/web-ui/textarea';
 import { revalidateLogic, useForm } from '@tanstack/react-form';
 import { onlineManager, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import {
@@ -42,9 +43,17 @@ type SubmissionError =
   | { readonly kind: 'invalid'; readonly messages: readonly string[] }
   | { readonly kind: 'failure'; readonly failure: ApiFailure | undefined };
 
+export interface CreateNoteAttachmentControls {
+  /** Validates and saves the Note first, returning the saved Note or undefined on validation/API error. */
+  readonly saveNoteFirst: () => Promise<NoteResponseDto | undefined>;
+  readonly isSavingNote: boolean;
+}
+
 export interface CreateNoteFormProps {
   /** Overrides the localStorage key used to persist the Draft (defaults to the new-Note Draft). */
   readonly draftKey?: string;
+  /** Optional slot composed by the route to attach files by saving the Note first. */
+  readonly renderAttachments?: (controls: CreateNoteAttachmentControls) => ReactNode;
 }
 
 /**
@@ -52,7 +61,10 @@ export interface CreateNoteFormProps {
  * sends an `Idempotency-Key` so retries never duplicate, inserts optimistically with rollback,
  * maps 422 problem details to fields, and keeps the Draft across navigations.
  */
-export function CreateNoteForm({ draftKey = NEW_NOTE_DRAFT_KEY }: CreateNoteFormProps) {
+export function CreateNoteForm({
+  draftKey = NEW_NOTE_DRAFT_KEY,
+  renderAttachments,
+}: CreateNoteFormProps) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const createNote = useCreateNote();
@@ -70,8 +82,11 @@ export function CreateNoteForm({ draftKey = NEW_NOTE_DRAFT_KEY }: CreateNoteForm
   const trackedValuesRef = useRef<CreateNoteValues>(EMPTY_VALUES);
   const inFlightRef = useRef(false);
 
+  const defaultSubmitMeta: { readonly onCreated?: (note: NoteResponseDto) => void } = {};
+
   const form = useForm({
     defaultValues: EMPTY_VALUES,
+    onSubmitMeta: defaultSubmitMeta,
     validationLogic: revalidateLogic(),
     validators: { onDynamic: zCreateNoteBody },
     listeners: {
@@ -89,7 +104,7 @@ export function CreateNoteForm({ draftKey = NEW_NOTE_DRAFT_KEY }: CreateNoteForm
         setSubmissionError(undefined);
       },
     },
-    onSubmit: async ({ value }) => {
+    onSubmit: async ({ value, meta }) => {
       if (inFlightRef.current || isSaving) {
         return;
       }
@@ -135,7 +150,8 @@ export function CreateNoteForm({ draftKey = NEW_NOTE_DRAFT_KEY }: CreateNoteForm
       }
 
       try {
-        await createNote.mutateAsync({ ...variables, queuedOffline: false });
+        const created = await createNote.mutateAsync({ ...variables, queuedOffline: false });
+        meta.onCreated?.(created);
         clearNoteDraft(draftKey);
         trackedValuesRef.current = EMPTY_VALUES;
         idempotencyKeyRef.current = undefined;
@@ -184,6 +200,16 @@ export function CreateNoteForm({ draftKey = NEW_NOTE_DRAFT_KEY }: CreateNoteForm
     idempotencyKeyRef.current = undefined;
     setSubmissionError(undefined);
     form.reset(EMPTY_VALUES);
+  };
+
+  const saveNoteFirst = async (): Promise<NoteResponseDto | undefined> => {
+    let created: NoteResponseDto | undefined;
+    await form.handleSubmit({
+      onCreated: (note) => {
+        created = note;
+      },
+    });
+    return created;
   };
 
   return (
@@ -311,6 +337,10 @@ export function CreateNoteForm({ draftKey = NEW_NOTE_DRAFT_KEY }: CreateNoteForm
             );
           }}
         </form.Field>
+
+        {renderAttachments !== undefined
+          ? renderAttachments({ saveNoteFirst, isSavingNote: isSaving })
+          : null}
 
         <form.Subscribe selector={(state) => state.values}>
           {(values) => {

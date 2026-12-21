@@ -1,4 +1,4 @@
-import { OfflineSyncConflictHost } from '@c3/web-feature-notes';
+import { NoteEventsProvider } from '@c3/web-data-access/note-events';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 
 import { requireSignedIn } from '../../auth/route-guard';
@@ -9,16 +9,9 @@ export const Route = createFileRoute('/notes')({
 });
 
 function NotesLayout() {
-  const navigate = Route.useNavigate();
-
   return (
-    <>
+    <NoteEventsProvider>
       <Outlet />
-      <OfflineSyncConflictHost
-        onOpenNote={async (noteId) => {
-          await navigate({ to: '/notes/$noteId', params: { noteId } });
-        }}
-      />
-    </>
+    </NoteEventsProvider>
   );
 }
