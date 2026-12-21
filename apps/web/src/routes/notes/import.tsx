@@ -1,7 +1,7 @@
 import { NoteImport } from '@c3/web-feature-import';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { z } from 'zod';
 
 import { pageHead } from '../../seo/page-head';
@@ -12,6 +12,11 @@ const importSearchSchema = z.object({
 
 export const Route = createFileRoute('/notes/import')({
   validateSearch: importSearchSchema,
+  beforeLoad: ({ context }) => {
+    if (!context.flags.isEnabled('note-import')) {
+      throw notFound();
+    }
+  },
   head: () =>
     pageHead({
       title: m.import_page_title(),

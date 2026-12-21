@@ -180,6 +180,9 @@ export type EnqueueNoteImportResponseHeaders = {
     401: {
         'X-Request-Id': string;
     };
+    404: {
+        'X-Request-Id': string;
+    };
     409: {
         'X-Request-Id': string;
     };

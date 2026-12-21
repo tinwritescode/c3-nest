@@ -12,6 +12,12 @@ import { AuthModule } from './platform/auth/auth.module';
 import type { AuthVerifier, DemoCredentials } from './platform/auth/auth.types';
 import type { LocalTokenManager } from './platform/auth/local-token-manager';
 import type { PrismaService } from './platform/database/prisma.service';
+import {
+  createOpenFeatureFlags,
+  FEATURE_FLAGS_TOKEN,
+  type FeatureFlagProviderAdapter,
+  type FeatureFlags,
+} from './platform/feature-flags/feature-flags.service';
 import { HealthController } from './platform/httpserver/health.controller';
 import { IdempotencyInterceptor } from './platform/idempotency/idempotency.interceptor';
 import {
@@ -34,15 +40,27 @@ export interface AppModuleOptions {
   readonly tokenManager?: LocalTokenManager | undefined;
   readonly demoCredentials?: DemoCredentials | undefined;
   readonly mountLocalTokenRoute?: boolean | undefined;
+  readonly featureFlags?: FeatureFlags | undefined;
+  readonly featureFlagProvider?: FeatureFlagProviderAdapter | undefined;
 }
 
 @Global()
 @Module({})
 export class AppModule {
   static forRoot(options: AppModuleOptions): DynamicModule {
+    const featureFlags =
+      options.featureFlags ??
+      createOpenFeatureFlags({
+        overrides: options.cfg.featureFlags,
+        ...(options.featureFlagProvider === undefined
+          ? {}
+          : { provider: options.featureFlagProvider }),
+      });
+
     const sharedProviders: Provider[] = [
       { provide: APP_CONFIG_TOKEN, useValue: options.cfg },
       { provide: APP_LOGGER_TOKEN, useValue: options.log },
+      { provide: FEATURE_FLAGS_TOKEN, useValue: featureFlags },
       { provide: IDEMPOTENCY_STORE_TOKEN, useValue: options.idempotencyStore },
       { provide: IDEMPOTENCY_TTL_MS_TOKEN, useValue: options.cfg.idempotencyTtlMs },
       IdempotencyInterceptor,
@@ -77,6 +95,7 @@ export class AppModule {
       exports: [
         APP_CONFIG_TOKEN,
         APP_LOGGER_TOKEN,
+        FEATURE_FLAGS_TOKEN,
         IDEMPOTENCY_STORE_TOKEN,
         IDEMPOTENCY_TTL_MS_TOKEN,
         IdempotencyInterceptor,

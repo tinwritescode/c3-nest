@@ -46,3 +46,25 @@ test('renders the Import Notes page in Vietnamese at /vi/notes/import', async ()
   await expect.element(screen.getByRole('heading', { name: 'Nhập ghi chú' })).toBeVisible();
   await expect.element(screen.getByRole('link', { name: 'Quay lại ghi chú' })).toBeVisible();
 });
+
+test('hides the Import Notes link and renders NotFound when note-import flag is disabled', async ({
+  api,
+}) => {
+  api.use(handleListNotes({ body: aNotePage([]) }));
+
+  const notesScreen = await renderApp('/notes', { flags: { 'note-import': false } });
+  await expect.element(notesScreen.getByRole('heading', { name: 'Notes' })).toBeVisible();
+  await expect
+    .element(notesScreen.getByRole('link', { name: 'Import Notes' }))
+    .not.toBeInTheDocument();
+  await notesScreen.unmount();
+
+  const importScreen = await renderApp('/notes/import', { flags: { 'note-import': false } });
+  await expect.element(importScreen.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+  await importScreen.unmount();
+
+  const viImportScreen = await renderApp('/vi/notes/import', { flags: { 'note-import': false } });
+  await expect
+    .element(viImportScreen.getByRole('heading', { name: 'Không tìm thấy trang' }))
+    .toBeVisible();
+});
