@@ -3,8 +3,9 @@ import { http, HttpResponse } from 'msw';
 import { setupWorker } from 'msw/browser';
 import { test as baseTest } from 'vitest';
 
-/** Where the API lives in component tests. Nothing listens there; MSW answers. */
-export const API_URL = 'http://api.test';
+import { API_URL, cleanupTestQueryClients } from './test-clients';
+
+export { API_URL };
 
 /**
  * Vitest's `test` with `api`, the network boundary: `api.use(handleListNotes({ body }))` says what
@@ -57,7 +58,8 @@ export const test = baseTest
         return HttpResponse.error();
       }),
     );
-    onCleanup(() => {
+    onCleanup(async () => {
+      await cleanupTestQueryClients();
       if (unhandled.size > 0) {
         throw new Error(`no MSW handler for ${[...unhandled].join(', ')}`);
       }

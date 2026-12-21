@@ -437,4 +437,5 @@ test('shows Unsynced Note and Pending sync labels in Vietnamese using glossary t
   await detailScreen.getByRole('button', { name: 'Lưu thay đổi' }).click();
 
   await expect.element(detailScreen.getByText('Đang chờ đồng bộ')).toBeVisible();
+  await detailScreen.unmount();
 });
