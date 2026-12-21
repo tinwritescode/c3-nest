@@ -16,7 +16,7 @@
     "typecheck": "nx run-many -t typecheck",
     "test": "nx run-many -t test",
     "build": "nx run-many -t build",
-    "affected": "nx affected -t generate:check lint lint:eslint typecheck test build"
+    "affected": "nx affected -t generate:check lint lint:eslint typecheck test build budget:check"
   },
   "devDependencies": {
     "@commitlint/cli": "21.3.0",

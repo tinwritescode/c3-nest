@@ -8,6 +8,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "start": "node .output/server/index.mjs",
+    "budget:check": "node scripts/check-budgets.ts",
     "generate:routes": "node scripts/generate-routes.ts",
     "typecheck": "tsc --noEmit",
     "typecheck:tsgo": "tsgo --noEmit",
@@ -41,6 +42,9 @@
     "vitest": "^5.1.2",
     "vitest-browser-react": "^2.3.0"
   },
+  "browserslist": [
+    "baseline widely available"
+  ],
   "nx": {
     "name": "web",
     "tags": [
@@ -62,7 +66,13 @@
       },
       "build": {
         "outputs": [
-          "{projectRoot}/.output"
+          "{projectRoot}/.output",
+          "{projectRoot}/dist"
+        ]
+      },
+      "budget:check": {
+        "dependsOn": [
+          "build"
         ]
       },
       "lint": {

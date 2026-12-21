@@ -254,7 +254,7 @@ make ci
 bunx nx run rules:check
 
 # What CI runs: only projects affected since main
-bunx nx affected -t lint lint:eslint typecheck test build
+bunx nx affected -t lint lint:eslint typecheck test build budget:check
 
 # Include real PostgreSQL 16 integration tests (API and Go engine)
 TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disable" bunx nx run-many -t test
