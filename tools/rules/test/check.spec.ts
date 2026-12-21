@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -44,30 +44,31 @@ jobs: { nightly: { steps: [{ name: Sweep, run: sweep }] } }
 `,
 };
 
-const roots: string[] = [];
-afterEach(async () => {
-  await Promise.all(roots.splice(0).map((root) => rm(root, { recursive: true })));
-});
+// Each run starts processes, which is slow on a CI runner, so all cases of an outcome share one.
+const GATE_TIMEOUT_MS = 60_000;
 
 /** Runs the gate, as CI does, on the fixture repo plus these rule files. */
 async function runGate(
   ruleFiles: Readonly<Record<string, string>>,
 ): Promise<{ exitCode: number; output: string }> {
   const root = await mkdtemp(join(tmpdir(), 'c3-rules-'));
-  roots.push(root);
-  const files = Object.entries(FIXTURE_REPO).concat(
-    Object.entries(ruleFiles).map(([name, text]) => [`docs/rules/${name}`, text]),
-  );
-  for (const [path, text] of files) {
-    await mkdir(dirname(join(root, path)), { recursive: true });
-    await writeFile(join(root, path), text);
+  try {
+    const files = Object.entries(FIXTURE_REPO).concat(
+      Object.entries(ruleFiles).map(([name, text]) => [`docs/rules/${name}`, text]),
+    );
+    for (const [path, text] of files) {
+      await mkdir(dirname(join(root, path)), { recursive: true });
+      await writeFile(join(root, path), text);
+    }
+    const proc = Bun.spawn(['bun', CLI, root], { stdout: 'pipe', stderr: 'pipe' });
+    const [stdout, stderr] = await Promise.all([
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    return { exitCode: await proc.exited, output: stdout + stderr };
+  } finally {
+    await rm(root, { recursive: true });
   }
-  const proc = Bun.spawn(['bun', CLI, root], { stdout: 'pipe', stderr: 'pipe' });
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { exitCode: await proc.exited, output: stdout + stderr };
 }
 
 const FENCE = '```';
@@ -90,7 +91,14 @@ function topic(...rules: string[]): string {
   return `---\ntitle: Notes\n---\n\nIntro.\n\n${rules.join('\n')}`;
 }
 
-test.each([
+/** Gives every case its own topic file: `<prefix>-0.md`, `<prefix>-1.md`, and so on. */
+function topicFiles(prefix: string, texts: readonly string[]): Record<string, string> {
+  return Object.fromEntries(texts.map((text, index) => [`${prefix}-${index}.md`, text]));
+}
+
+const complete = rule('do-right', '`ci:checks`');
+
+const REAL_ENFORCERS = [
   ['an oxlint rule turned on by name', '`oxlint:eslint/eqeqeq`'],
   ['an oxlint rule turned on by its category', '`oxlint:eslint/no-dupe-keys`'],
   ['an oxlint rule turned on for some files', '`oxlint:eslint/no-console`'],
@@ -103,13 +111,9 @@ test.each([
   ['a CI step', '`ci:checks#Drift`'],
   ['several enforcers', '`ci:checks#Drift`, `eslint:query/on`'],
   ['manual', '`manual`'],
-])('accepts %s', async (_name, enforcer) => {
-  expect(await runGate({ 'notes.md': topic(rule('do-right', enforcer)) })).toMatchObject({
-    exitCode: 0,
-  });
-});
+] as const;
 
-test.each([
+const FAKE_ENFORCERS = [
   ['an unknown oxlint rule', 'oxlint:c3/not-written-yet'],
   ['an oxlint rule that is off', 'oxlint:eslint/no-debugger'],
   ['an unknown ESLint rule', 'eslint:query/missing'],
@@ -129,54 +133,108 @@ test.each([
   ['a CI step that cannot fail the build', 'ci:checks#Advice'],
   ['a CI job that pull requests do not run', 'ci:nightly'],
   ['an unknown kind', 'review:someone'],
-])('rejects %s', async (_name, enforcer) => {
-  const { exitCode, output } = await runGate({
-    'notes.md': topic(rule('do-right', `\`${enforcer}\``)),
-  });
-  expect(exitCode).toBe(1);
-  expect(output).toContain('docs/rules/notes.md#do-right');
-  expect(output).toContain(enforcer);
-});
+] as const;
 
-const complete = rule('do-right', '`ci:checks`');
-
-test.each([
+const MALFORMED_RULES = [
   ['no reason', complete.replace(/\*\*Reason.*/, ''), 'Reason'],
   ['no enforcer', complete.replace(/\*\*Enforcer.*/, ''), 'Enforcer'],
   ['prose for an enforcer', rule('do-right', 'the reviewer'), 'Enforcer'],
   ['manual beside an enforcer', rule('do-right', '`manual`, `ci:checks`'), 'manual'],
   ['no bad example', complete.replace('**Bad**', ''), 'Bad'],
-  [
-    'a good example without code',
-    complete.replace(/ts\nright[^]*/, '').replace(/```$/, ''),
-    'Good',
-  ],
+  ['a good example without code', complete.slice(0, complete.lastIndexOf('```ts')), 'Good'],
   ['an id that is not kebab-case', rule('Do Right', '`ci:checks`'), 'kebab-case'],
   ['a repeated id', complete + complete, 'twice'],
-])('rejects a rule with %s', async (_name, text, complaint) => {
-  const { exitCode, output } = await runGate({ 'notes.md': topic(text) });
-  expect(exitCode).toBe(1);
-  expect(output).toContain(complaint);
-});
+] as const;
 
-test('checks every topic file without an index, and skips README.md', async () => {
-  const { exitCode, output } = await runGate({
-    'README.md': '# Rules\n\n## How to add one\n',
-    'api-a.md': topic(rule('one', '`ci:checks`')),
-    'web-b.md': topic(rule('two', '`ci:deploy`')),
+describe('on rules that all name real enforcers', () => {
+  let result: Awaited<ReturnType<typeof runGate>>;
+  beforeAll(async () => {
+    result = await runGate({
+      'README.md': '# Rules\n\n## How to add one\n',
+      ...topicFiles(
+        'real',
+        REAL_ENFORCERS.map(([, enforcer]) => topic(rule('do-right', enforcer))),
+      ),
+    });
+  }, GATE_TIMEOUT_MS);
+
+  test('passes, finding every topic file without an index', () => {
+    expect(result).toMatchObject({ exitCode: 0 });
+    expect(result.output).toContain(`${REAL_ENFORCERS.length} rules checked`);
   });
-  expect(exitCode).toBe(1);
-  expect(output).toContain('docs/rules/web-b.md#two');
-  expect(output).not.toContain('api-a.md');
-  expect(output).not.toContain('README.md#');
+
+  test('lists the rules only a reviewer enforces', () => {
+    const index = REAL_ENFORCERS.findIndex(([name]) => name === 'manual');
+    expect(result.output).toContain(`manual: real-${index}/do-right\n`);
+  });
 });
 
-test.each([
-  ['a topic file with no rules', { 'empty.md': topic() }, 'docs/rules/empty.md'],
-  ['a topic file in a subfolder', { 'web/a.md': topic(complete) }, 'docs/rules/web/a.md'],
-  ['no topic files at all', { 'README.md': '# Rules' }, 'docs/rules'],
-])('rejects %s', async (_name, files, path) => {
-  const { exitCode, output } = await runGate(files);
-  expect(exitCode).toBe(1);
-  expect(output).toContain(path);
+describe('on a mix of good and broken rules', () => {
+  let exitCode: number;
+  let lines: string[];
+  beforeAll(async () => {
+    const result = await runGate({
+      ...topicFiles(
+        'real',
+        REAL_ENFORCERS.map(([, enforcer]) => topic(rule('do-right', enforcer))),
+      ),
+      ...topicFiles(
+        'fake',
+        FAKE_ENFORCERS.map(([, enforcer]) => topic(rule('do-right', `\`${enforcer}\``))),
+      ),
+      ...topicFiles(
+        'malformed',
+        MALFORMED_RULES.map(([, text]) => topic(text)),
+      ),
+      'empty.md': topic(),
+      'web/nested.md': topic(complete),
+    });
+    ({ exitCode } = result);
+    lines = result.output.split('\n');
+  }, GATE_TIMEOUT_MS);
+
+  const problemsIn = (file: string): string[] =>
+    lines.filter((line) => line.startsWith(`docs/rules/${file}`));
+
+  test('fails', () => {
+    expect(exitCode).toBe(1);
+  });
+
+  test.each(REAL_ENFORCERS.map(([name], index) => [name, index] as const))(
+    'accepts %s',
+    (_name, index) => {
+      expect(problemsIn(`real-${index}.md`)).toEqual([]);
+    },
+  );
+
+  test.each(FAKE_ENFORCERS.map(([name, enforcer], index) => [name, enforcer, index] as const))(
+    'rejects %s',
+    (_name, enforcer, index) => {
+      expect(problemsIn(`fake-${index}.md#do-right: \`${enforcer}\`: `)).toHaveLength(1);
+    },
+  );
+
+  test.each(MALFORMED_RULES.map(([name, , label], index) => [name, label, index] as const))(
+    'rejects a rule with %s',
+    (_name, label, index) => {
+      expect(problemsIn(`malformed-${index}.md`).join('\n')).toContain(label);
+    },
+  );
+
+  test.each([
+    ['a topic file with no rules', 'empty.md'],
+    ['a topic file in a subfolder', 'web/nested.md'],
+  ])('rejects %s', (_name, file) => {
+    expect(problemsIn(file)).toHaveLength(1);
+  });
 });
+
+test(
+  'fails when there are no topic files at all',
+  async () => {
+    const { exitCode, output } = await runGate({ 'README.md': '# Rules' });
+    expect(exitCode).toBe(1);
+    expect(output).toContain('docs/rules: no topic files');
+  },
+  GATE_TIMEOUT_MS,
+);
