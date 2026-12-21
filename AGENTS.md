@@ -17,7 +17,7 @@ Run `bun run fmt`, then `bunx nx run rules:check`, then `bunx nx affected -t gen
 - Tests against PostgreSQL are skipped unless `TEST_DATABASE_URL` is set. Point it at a throwaway PostgreSQL 16 database.
 - `affected` does not run the E2E tests. After changing the web app or an endpoint it uses, run `bunx nx run web-e2e:e2e` with `TEST_DATABASE_URL` set. It creates and drops its own database.
 - Component and E2E tests need Chromium: `bunx playwright install chromium`, once per machine.
-- After changing a Dockerfile or a root config that a project extends, also run `bunx nx run <project>:docker-build`. The images copy those files by name.
+- After changing a Dockerfile, `docker-compose.yml` or a root config that a project extends, also run `bunx nx run <project>:docker-build` and `bunx nx run web-e2e:e2e:compose`. The images copy those files by name.
 
 ## Traps
 
