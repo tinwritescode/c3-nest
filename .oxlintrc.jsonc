@@ -88,6 +88,7 @@
     // Local rules
     "c3/no-hand-written-contract": "error",
     "c3/require-disable-reason": "error",
+    "c3/slice-layers": "error",
 
     // JS plugins. @tanstack/query/no-void-query-fn and @tanstack/router/prefer-structural-sharing
     // need type information, so they run in eslint.config.mjs.
