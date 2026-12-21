@@ -38,9 +38,11 @@ class SseTestClient {
   private readonly decoder = new TextDecoder();
   private buffer = '';
   private readonly queue: ParsedSseEvent[] = [];
-  private pendingRead:
-    | Promise<{ readonly done: boolean; readonly value?: Uint8Array | undefined }>
-    | undefined;
+  private readonly eventWaiters: Array<(event: ParsedSseEvent) => void> = [];
+  private readonly endWaiters: Array<() => void> = [];
+  private readonly quietObservers = new Set<(event: ParsedSseEvent) => void>();
+  private readonly pumpDone: Promise<void>;
+  private ended = false;
 
   constructor(
     readonly response: Response,
@@ -50,84 +52,123 @@ class SseTestClient {
       throw new Error('SSE response has no body stream');
     }
     this.reader = response.body.getReader();
+    this.pumpDone = this.pump();
   }
 
-  private readChunk(): Promise<{
-    readonly done: boolean;
-    readonly value?: Uint8Array | undefined;
-  }> {
-    this.pendingRead ??= this.reader.read().finally(() => {
-      this.pendingRead = undefined;
-    });
-    return this.pendingRead;
+  private async pump(): Promise<void> {
+    try {
+      while (true) {
+        const result = await this.reader.read();
+        if (result.done) {
+          break;
+        }
+        this.buffer += this.decoder.decode(result.value, { stream: true }).replaceAll('\r\n', '\n');
+        this.drainBuffer();
+      }
+    } catch {
+      // Aborted or closed stream exits the pump cleanly.
+    } finally {
+      this.ended = true;
+      for (const resolveEnd of this.endWaiters.splice(0)) {
+        resolveEnd();
+      }
+    }
+  }
+
+  private enqueueEvent(event: ParsedSseEvent): void {
+    for (const observer of this.quietObservers) {
+      observer(event);
+    }
+    const waiter = this.eventWaiters.shift();
+    if (waiter) {
+      waiter(event);
+      return;
+    }
+    this.queue.push(event);
   }
 
   async nextEvent(timeoutMs = 3_000): Promise<ParsedSseEvent> {
-    if (this.queue.length > 0) {
-      const queued = this.queue.shift();
-      if (queued) {
-        return queued;
-      }
+    const queued = this.queue.shift();
+    if (queued) {
+      return queued;
+    }
+    if (this.ended) {
+      throw new Error('SSE stream ended before expected event arrived');
     }
 
-    const deadline = Date.now() + timeoutMs;
-    while (Date.now() < deadline) {
-      const remaining = Math.max(1, deadline - Date.now());
-      const readPromise = this.readChunk();
-      const timeoutPromise = new Promise<'timeout'>((resolve) => {
-        const timer = setTimeout(() => resolve('timeout'), remaining);
-        timer.unref?.();
-      });
-      const result = await Promise.race([readPromise, timeoutPromise]);
-      if (result === 'timeout') {
-        break;
-      }
-      if (result.done) {
-        throw new Error('SSE stream ended before expected event arrived');
-      }
-      this.buffer += this.decoder.decode(result.value, { stream: true }).replaceAll('\r\n', '\n');
-      this.drainBuffer();
-      if (this.queue.length > 0) {
-        const next = this.queue.shift();
-        if (next) {
-          return next;
+    return new Promise<ParsedSseEvent>((resolve, reject) => {
+      const onEvent = (event: ParsedSseEvent): void => {
+        cleanup();
+        resolve(event);
+      };
+      const onEnd = (): void => {
+        cleanup();
+        reject(new Error('SSE stream ended before expected event arrived'));
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        reject(new Error(`Timed out waiting for SSE event after ${timeoutMs}ms`));
+      }, timeoutMs);
+      timer.unref?.();
+
+      const cleanup = (): void => {
+        clearTimeout(timer);
+        const eventIdx = this.eventWaiters.indexOf(onEvent);
+        if (eventIdx !== -1) {
+          this.eventWaiters.splice(eventIdx, 1);
         }
-      }
-    }
+        const endIdx = this.endWaiters.indexOf(onEnd);
+        if (endIdx !== -1) {
+          this.endWaiters.splice(endIdx, 1);
+        }
+      };
 
-    throw new Error(`Timed out waiting for SSE event after ${timeoutMs}ms`);
+      this.eventWaiters.push(onEvent);
+      this.endWaiters.push(onEnd);
+    });
   }
 
   async expectNoEvent(durationMs = 200): Promise<void> {
     if (this.queue.length > 0) {
       throw new Error(`Unexpected queued SSE event: ${JSON.stringify(this.queue[0])}`);
     }
-    const deadline = Date.now() + durationMs;
-    while (Date.now() < deadline) {
-      const remaining = Math.max(1, deadline - Date.now());
-      const readPromise = this.readChunk();
-      const timerPromise = new Promise<'quiet'>((resolve) => {
-        const timer = setTimeout(() => resolve('quiet'), remaining);
-        timer.unref?.();
-      });
-      const outcome = await Promise.race([readPromise, timerPromise]);
-      if (outcome === 'quiet') {
-        return;
-      }
-      if (outcome.done) {
-        return;
-      }
-      this.buffer += this.decoder.decode(outcome.value, { stream: true }).replaceAll('\r\n', '\n');
-      this.drainBuffer();
-      if (this.queue.length > 0) {
-        throw new Error(`Unexpected SSE event delivered: ${JSON.stringify(this.queue[0])}`);
-      }
+    if (this.ended) {
+      return;
     }
+
+    return new Promise<void>((resolve, reject) => {
+      const onUnexpected = (event: ParsedSseEvent): void => {
+        cleanup();
+        reject(new Error(`Unexpected SSE event delivered: ${JSON.stringify(event)}`));
+      };
+      const onEnd = (): void => {
+        cleanup();
+        resolve();
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        resolve();
+      }, durationMs);
+      timer.unref?.();
+
+      const cleanup = (): void => {
+        clearTimeout(timer);
+        this.quietObservers.delete(onUnexpected);
+        const endIdx = this.endWaiters.indexOf(onEnd);
+        if (endIdx !== -1) {
+          this.endWaiters.splice(endIdx, 1);
+        }
+      };
+
+      this.quietObservers.add(onUnexpected);
+      this.endWaiters.push(onEnd);
+    });
   }
 
   async close(): Promise<void> {
     this.abortController.abort();
     await this.reader.cancel().catch(() => {});
+    await this.pumpDone;
   }
 
   private drainBuffer(): void {
@@ -152,7 +193,7 @@ class SseTestClient {
         }
       }
       if (dataLines.length > 0) {
-        this.queue.push({ event: eventName, data: dataLines.join('\n') });
+        this.enqueueEvent({ event: eventName, data: dataLines.join('\n') });
       }
     }
   }
