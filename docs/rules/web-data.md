@@ -118,3 +118,106 @@ const [jobId, setJobId] = useState<string | null>(() => localStorage.getItem('jo
 const storedJobId = useStoredImportJobId();
 const activeJobId = initialJobId ?? storedJobId;
 ```
+
+## stream-exports-without-buffering
+
+Stream bulk exports with `parseAs: 'stream'` and write each chunk as it arrives to a disk-backed Origin Private File System sink (`FileSystemWritableFileStream`), falling back to a `Blob` only when OPFS is unavailable. Never buffer the full CSV in memory with `parseAs: 'text'` or `parseAs: 'blob'`.
+
+**Reason:** Buffering a large Note Export in JavaScript memory spikes tab RAM and withholds progress until the entire file has finished downloading.
+
+**Enforcer:** `test:libs/web-feature-export/src/note-export/stream-note-export.browser.spec.ts#streams chunks to the sink incrementally without buffering the whole CSV`, `test:libs/web-feature-export/src/note-export/note-export.spec.tsx#streams chunks with live progress and triggers a CSV download`
+
+**Bad**
+
+```ts
+const { data } = await exportNotesCsv({ client, parseAs: 'text', throwOnError: true });
+triggerFileDownload(new Blob([data], { type: 'text/csv' }), 'notes.csv');
+```
+
+**Good**
+
+```ts
+const { response } = await exportNotesCsv({
+  client,
+  parseAs: 'stream',
+  signal,
+  throwOnError: true,
+});
+const sink = await openExportFileSink();
+```
+
+## abort-cancelled-streams
+
+Pass an `AbortSignal` into every streaming request and wire its `abort` event to cancel the active `ReadableStreamDefaultReader`, abort and delete any partial file on disk, and skip triggering a download.
+
+**Reason:** Ignoring cancellation leaves the API and Go engine streaming rows after the Owner clicked Cancel and risks leaking partial temporary files in OPFS or saving a truncated CSV.
+
+**Enforcer:** `test:libs/web-feature-export/src/note-export/note-export.spec.tsx#cancelling an in-flight export aborts the request and downloads nothing`
+
+**Bad**
+
+```ts
+const { response } = await exportNotesCsv({ client, parseAs: 'stream', throwOnError: true });
+// No AbortSignal passed; cancelling the UI leaves the HTTP stream running.
+```
+
+**Good**
+
+```ts
+const controller = new AbortController();
+const result = await streamNoteExport({ client, signal: controller.signal });
+// Clicking Cancel calls controller.abort(), which aborts fetch and deletes the partial OPFS file.
+```
+
+## retry-transient-only
+
+Retry only transient failures (`408`, `429`, `5xx` and network errors) up to 3 times with exponential backoff in the browser. Never retry other `4xx` responses, and never retry during server rendering.
+
+**Reason:** Retrying client errors such as `400`, `401`, `404` or `422` wastes quota and delays feedback; retrying during server rendering stalls the initial HTML response instead of letting the browser recover.
+
+**Enforcer:** `test:libs/web-data-access/src/query-client/create-query-client.spec.tsx#never retries 4xx responses other than 408 and 429`, `test:libs/web-data-access/src/query-client/retry-policy.spec.ts#backs off exponentially for server and network failures and honors Retry-After on 429`, `test:libs/web-data-access/src/query-client/retry-policy.spec.ts#does not retry on the server`
+
+**Bad**
+
+```ts
+export function createQueryClient() {
+  return new QueryClient({
+    defaultOptions: { queries: { retry: 3, retryDelay: 1000 } },
+  });
+}
+```
+
+**Good**
+
+```ts
+export function createQueryClient() {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: shouldRetry, retryDelay } },
+  });
+  trackRateLimits(queryClient);
+  return queryClient;
+}
+```
+
+## respect-retry-after
+
+On `429 Too Many Requests`, parse the wait duration from `Retry-After` (seconds or HTTP-date), show the Owner a live countdown, and retry only after that wait elapses.
+
+**Reason:** Retrying before `Retry-After` expires triggers more `429` responses and extends throttling, while waiting silently looks like a frozen page.
+
+**Enforcer:** `test:apps/web/src/errors/rate-limit-banner.spec.tsx#shows a live countdown from Retry-After on 429 and retries automatically`, `test:apps/web/src/errors/route-error.spec.tsx#a 429 shows a countdown from Retry-After and retries automatically`
+
+**Bad**
+
+```ts
+if (response.status === 429) {
+  setTimeout(refetch, 500);
+}
+```
+
+**Good**
+
+```tsx
+const rateLimit = useRateLimit();
+const seconds = useCountdownSeconds(rateLimit?.retryAt ?? null);
+```

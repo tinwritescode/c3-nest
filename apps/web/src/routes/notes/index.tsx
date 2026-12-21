@@ -1,4 +1,5 @@
 import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
+import { NoteExport } from '@c3/web-feature-export';
 import {
   CreateNoteForm,
   DEFAULT_NOTES_SEARCH,
@@ -45,6 +46,7 @@ function NotesPage() {
           <Link to="/notes/import">{m.notes_page_import_link()}</Link>
         </Button>
       </div>
+      <NoteExport />
       <CreateNoteForm />
       <NoteList
         search={search}

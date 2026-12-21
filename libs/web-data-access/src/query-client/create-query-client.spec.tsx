@@ -10,9 +10,16 @@ import { aNote, aNotePage, renderWithApi, test } from '../testing';
 
 const detail = 'what the API said';
 const PROBLEMS = {
+  400: { title: 'Bad Request', status: 400, detail },
   401: { title: 'Unauthorized', status: 401, detail },
   404: { title: 'Not Found', status: 404, detail },
+  409: { title: 'Conflict', status: 409, detail },
+  412: { title: 'Precondition Failed', status: 412, detail },
+  413: { title: 'Content Too Large', status: 413, detail },
+  422: { title: 'Unprocessable Entity', status: 422, detail },
+  428: { title: 'Precondition Required', status: 428, detail },
   429: { title: 'Too Many Requests', status: 429, detail },
+  500: { title: 'Internal Server Error', status: 500, detail },
   503: { title: 'Service Unavailable', status: 503, detail },
 } as const;
 
@@ -25,6 +32,7 @@ function Titles() {
 }
 
 const unavailable = () => problemResponse(PROBLEMS[503]);
+const offline = () => HttpResponse.error();
 const groceries = () => HttpResponse.json(aNotePage([aNote({ title: 'Groceries' })]));
 
 const returnToTab = () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
@@ -40,8 +48,9 @@ afterEach(() => {
 });
 
 test.for([
+  ['a 500', () => problemResponse(PROBLEMS[500])],
   ['a 503', unavailable],
-  ['no answer', () => HttpResponse.error()],
+  ['no answer', offline],
   ['a 408', () => HttpResponse.text('Request Timeout', { status: 408 })],
 ] as const)('recovers when %s happens three times', async ([, answer], { api }) => {
   api.use(answersFirst(answer, answer, answer));
@@ -49,16 +58,35 @@ test.for([
   await expect.element(screen.getByText('Groceries')).toBeVisible();
 });
 
-test('gives up after the third retry', async ({ api }) => {
-  api.use(answersFirst(unavailable, unavailable, unavailable, unavailable));
+test.for([
+  ['a 503', unavailable, 'server'],
+  ['offline network errors', offline, 'network'],
+] as const)('gives up after the third retry on %s', async ([, answer, kind], { api }) => {
+  api.use(answersFirst(answer, answer, answer, answer));
   const screen = await renderWithApi(<Titles />);
-  await expect.element(screen.getByText('failed: server')).toBeVisible();
+  await expect.element(screen.getByText(`failed: ${kind}`)).toBeVisible();
 });
 
-test('does not ask again after a 404', async ({ api }) => {
-  api.use(answersFirst(() => problemResponse(PROBLEMS[404])));
-  const screen = await renderWithApi(<Titles />);
-  await expect.element(screen.getByText('failed: not-found')).toBeVisible();
+test('never retries 4xx responses other than 408 and 429', async ({ api }) => {
+  const nonRetryable: ReadonlyArray<readonly [() => Response, string]> = [
+    [() => problemResponse(PROBLEMS[400]), 'rejected'],
+    [() => problemResponse(PROBLEMS[401]), 'unauthorized'],
+    [() => HttpResponse.text('Forbidden', { status: 403 }), 'forbidden'],
+    [() => problemResponse(PROBLEMS[404]), 'not-found'],
+    [() => problemResponse(PROBLEMS[409]), 'conflict'],
+    [() => problemResponse(PROBLEMS[412]), 'conflict'],
+    [() => problemResponse(PROBLEMS[413]), 'rejected'],
+    [() => HttpResponse.text('Unsupported Media Type', { status: 415 }), 'rejected'],
+    [() => problemResponse(PROBLEMS[422]), 'invalid'],
+    [() => problemResponse(PROBLEMS[428]), 'precondition-required'],
+  ];
+
+  for (const [answer, expectedKind] of nonRetryable) {
+    api.use(answersFirst(answer));
+    const screen = await renderWithApi(<Titles />);
+    await expect.element(screen.getByText(`failed: ${expectedKind}`)).toBeVisible();
+    await screen.unmount();
+  }
 });
 
 test('notifies onUnauthorized on a 401 without retrying', async ({ api }) => {
