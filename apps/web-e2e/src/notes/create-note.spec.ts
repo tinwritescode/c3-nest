@@ -13,7 +13,7 @@ test('an Owner creates a Note and sees it at once, including 120 Unicode emoji',
 
   await expect(page.getByRole('listitem')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: emojiTitle })).toBeVisible();
-  await expect(page.getByText('Created from the web app')).toBeVisible();
+  await expect(page.getByRole('listitem').getByText('Created from the web app')).toBeVisible();
   await expect(page.getByLabel('Title')).toHaveValue('');
 
   // Persisted in PostgreSQL across a full reload.
