@@ -9,3 +9,5 @@ TanStack Start on Vite and Nitro. Read every `docs/rules/web-*.md`, plus `docs/r
 - A thrown value reaches the browser as a plain `Error` unless `src/start.ts` has a serialization adapter for its class.
 - Add a shadcn component in the UI library: `cd libs/web-ui && bunx shadcn@latest add <name> --yes`.
 - The error component mounts again while the router loads, so it loses its state. Read what you need from the router.
+- A blocked request, script or style is the Content Security Policy's doing: add the feature's origin in `src/security/csp-sources.ts`. The console names the directive.
+- Zod compiles no parsers in the browser: `vite.config.ts` turns that off, because the policy blocks `new Function`.

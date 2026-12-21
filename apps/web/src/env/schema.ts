@@ -1,9 +1,16 @@
 import { z } from 'zod';
 
+import { clerkFrontendApi } from '../auth/clerk/publishable-key';
+
 /** What the browser may see. The server sends it with every page, so never put a secret here. */
 export const publicEnvSchema = z.object({
   /** The API's origin. Server and browser use the same one, because it is part of the query keys. */
   PUBLIC_API_URL: z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, '')),
+  /** Empty without Clerk. For now it only opens the Content Security Policy for Clerk. */
+  PUBLIC_CLERK_PUBLISHABLE_KEY: z
+    .string()
+    .refine((key) => key === '' || clerkFrontendApi(key) !== undefined, 'not a publishable key')
+    .default(''),
 });
 
 /** What only the server may see. */
