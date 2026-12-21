@@ -33,6 +33,15 @@ describe('.env.example', () => {
 });
 
 describe('config', () => {
+  test('observability is off by default and refuses a broken setup', () => {
+    expect(loadConfig({}).sentryDsn).toBe('');
+    expect(loadConfig({ SENTRY_DSN: 'https://key@o1.ingest.sentry.io/2' }).sentryDsn).toBe(
+      'https://key@o1.ingest.sentry.io/2',
+    );
+    expect(() => loadConfig({ SENTRY_DSN: 'not-a-url' })).toThrow();
+    expect(() => loadConfig({ SENTRY_TRACES_SAMPLE_RATE: '10' })).toThrow();
+  });
+
   test('loads local provider configuration from env', () => {
     const cfg = loadConfig({
       APP_ENV: 'production',

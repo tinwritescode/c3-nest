@@ -17,6 +17,7 @@ import { PrismaService } from './platform/database/prisma.service';
 import { bootstrapHttpApp, type HttpSetupHandle } from './platform/httpserver/http-setup';
 import { PrismaIdempotencyStore } from './platform/idempotency/prisma-idempotency.store';
 import { type AppLogger, createLogger } from './platform/logger/logger';
+import { type Observability, startObservability } from './platform/observability/observability';
 
 export type HttpRequestHandler = (req: IncomingMessage, res: ServerResponse) => void;
 
@@ -27,6 +28,7 @@ export interface C3AppContext {
   readonly httpHandle: HttpSetupHandle;
   readonly prismaService: PrismaService;
   readonly goEngineConfigured: boolean;
+  readonly observability: Observability;
   readonly requestHandler: HttpRequestHandler;
 }
 
@@ -42,6 +44,12 @@ function isRequestHandler(value: unknown): value is HttpRequestHandler {
 export async function createC3App(): Promise<C3AppContext> {
   const cfg = loadConfig();
   const log = createLogger({ isProd: isProduction(cfg) });
+  // First, so the database connection is already inside it.
+  const observability = await startObservability({
+    dsn: cfg.sentryDsn,
+    environment: cfg.appEnv,
+    tracesSampleRate: cfg.sentryTracesSampleRate,
+  });
 
   const prismaService = new PrismaService(cfg, log.child({ module: 'database' }));
   await prismaService.connect();
@@ -89,7 +97,12 @@ export async function createC3App(): Promise<C3AppContext> {
       },
     );
 
-    const httpHandle = await bootstrapHttpApp({ app, cfg, log });
+    const httpHandle = await bootstrapHttpApp({
+      app,
+      cfg,
+      log,
+      reportError: observability.reportError,
+    });
     await app.init();
 
     const instance: unknown = app.getHttpAdapter().getInstance();
@@ -104,6 +117,7 @@ export async function createC3App(): Promise<C3AppContext> {
       httpHandle,
       prismaService,
       goEngineConfigured,
+      observability,
       requestHandler: instance,
     };
   } catch (err) {
