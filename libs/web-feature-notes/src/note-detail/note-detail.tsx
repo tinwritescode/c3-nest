@@ -1,5 +1,9 @@
 import type { NoteResponseDto } from '@c3/api-contract';
-import { getNoteOptions, getNoteQueryKey } from '@c3/api-contract/react-query';
+import {
+  getNoteOptions,
+  getNoteQueryKey,
+  listNoteAttachmentsQueryKey,
+} from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
 import { getLocale, m } from '@c3/web-i18n';
@@ -62,6 +66,9 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
     await onDeleted?.();
     if (onDeleted !== undefined) {
       queryClient.removeQueries({ queryKey: getNoteQueryKey({ client, path: { id: noteId } }) });
+      queryClient.removeQueries({
+        queryKey: listNoteAttachmentsQueryKey({ client, path: { noteId } }),
+      });
     }
   };
 

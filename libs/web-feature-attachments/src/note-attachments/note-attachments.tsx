@@ -5,6 +5,7 @@ import {
   getNoteAttachmentDownloadUrl,
 } from '@c3/api-contract';
 import {
+  deleteNoteAttachmentMutation,
   listNoteAttachmentsOptions,
   listNoteAttachmentsQueryKey,
 } from '@c3/api-contract/react-query';
@@ -14,12 +15,15 @@ import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
 import { Label } from '@c3/web-ui/label';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { type ChangeEvent, useId, useRef, useState } from 'react';
+import { useMutation, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { type ChangeEvent, lazy, Suspense, useId, useRef, useState } from 'react';
 
 import { ATTACHMENT_FILE_ACCEPT, MAX_ATTACHMENTS_PER_NOTE } from './attachment-constants';
 import type { AttachmentValidationFailure } from './attachment-validation';
 import type { UploadPhase } from './upload-attachment';
+
+// Keep confirmation dialog code out of the initial /notes/$noteId read bundle until needed.
+const RemoveAttachmentDialog = lazy(() => import('./remove-attachment-dialog'));
 
 export interface NoteAttachmentsProps {
   readonly noteId: string;
@@ -54,11 +58,16 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
 
   const { data } = useSuspenseQuery(listNoteAttachmentsOptions({ client, path: { noteId } }));
   const attachments = data.items;
+  const deleteAttachment = useMutation(deleteNoteAttachmentMutation({ client }));
 
   const [activeUpload, setActiveUpload] = useState<ActiveUpload | undefined>(undefined);
   const [error, setError] = useState<AttachmentError | undefined>(undefined);
   const [loadingLinkId, setLoadingLinkId] = useState<string | undefined>(undefined);
   const [activeLinks, setActiveLinks] = useState<Readonly<Record<string, ActiveDownloadLink>>>({});
+  const [removingTarget, setRemovingTarget] = useState<AttachmentResponseDto | undefined>(
+    undefined,
+  );
+  const [removeFailure, setRemoveFailure] = useState<ApiFailure | undefined>(undefined);
 
   const atLimit = attachments.length >= MAX_ATTACHMENTS_PER_NOTE;
   const isUploading = activeUpload !== undefined;
@@ -149,6 +158,45 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
     });
   };
 
+  const handleConfirmRemove = async () => {
+    if (removingTarget === undefined || deleteAttachment.isPending) {
+      return;
+    }
+    const targetId = removingTarget.id;
+    setRemoveFailure(undefined);
+    try {
+      await deleteAttachment.mutateAsync({
+        path: { noteId, attachmentId: targetId },
+      });
+    } catch (caught: unknown) {
+      const failure = apiFailure(caught);
+      // Treat 404 (already removed on another device) as successfully removed.
+      if (failure?.kind !== 'not-found') {
+        setRemoveFailure(failure);
+        return;
+      }
+    }
+
+    handleClosePreview(targetId);
+    queryClient.setQueryData<AttachmentListResponseDto>(
+      listNoteAttachmentsQueryKey({ client, path: { noteId } }),
+      (old) =>
+        old
+          ? {
+              ...old,
+              items: old.items.filter((item) => item.id !== targetId),
+            }
+          : { items: [] },
+    );
+    setRemovingTarget(undefined);
+    await queryClient.invalidateQueries({
+      queryKey: listNoteAttachmentsQueryKey({ client, path: { noteId } }),
+    });
+  };
+
+  const removeErrorInfo =
+    removeFailure === undefined ? undefined : apiFailureMessage(removeFailure);
+
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4 border-t pt-6">
       <div className="flex items-baseline justify-between gap-2">
@@ -221,21 +269,38 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
                       {formatFileSize(attachment.size_bytes)} · {attachment.content_type}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={isLoading}
-                    onClick={() => {
-                      void handleRequestDownloadLink(attachment);
-                    }}
-                  >
-                    {isLoading
-                      ? m.note_attachments_loading_link()
-                      : link !== undefined
-                        ? m.note_attachments_refresh_link()
-                        : m.note_attachments_view()}
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={isLoading || deleteAttachment.isPending}
+                      onClick={() => {
+                        void handleRequestDownloadLink(attachment);
+                      }}
+                    >
+                      {isLoading
+                        ? m.note_attachments_loading_link()
+                        : link !== undefined
+                          ? m.note_attachments_refresh_link()
+                          : m.note_attachments_view()}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="destructive"
+                      size="sm"
+                      aria-label={m.note_attachments_remove_label({
+                        filename: attachment.filename,
+                      })}
+                      disabled={deleteAttachment.isPending}
+                      onClick={() => {
+                        setRemoveFailure(undefined);
+                        setRemovingTarget(attachment);
+                      }}
+                    >
+                      {m.note_attachments_remove()}
+                    </Button>
+                  </div>
                 </div>
 
                 {link !== undefined ? (
@@ -277,6 +342,25 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
           })}
         </ul>
       )}
+
+      {removingTarget !== undefined ? (
+        <Suspense fallback={null}>
+          <RemoveAttachmentDialog
+            open={removingTarget !== undefined}
+            filename={removingTarget.filename}
+            isRemoving={deleteAttachment.isPending}
+            errorMessage={removeErrorInfo?.description}
+            requestId={removeErrorInfo?.showRequestId ? removeFailure?.requestId : undefined}
+            onConfirm={() => {
+              void handleConfirmRemove();
+            }}
+            onCancel={() => {
+              setRemoveFailure(undefined);
+              setRemovingTarget(undefined);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </section>
   );
 }
