@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -82,14 +83,22 @@ func main() {
 		IdleTimeout:       cfg.IdleTimeout,
 	}
 
+	ln, err := net.Listen("tcp", cfg.ListenAddr())
+	if err != nil {
+		log.Error("go-engine failed to listen", "addr", cfg.ListenAddr(), "err", err)
+		stop()
+		workerWG.Wait()
+		os.Exit(1)
+	}
+
 	errCh := make(chan error, 1)
 	go func() {
 		log.Info("go-engine listening",
-			"addr", httpSrv.Addr,
+			"addr", ln.Addr().String(),
 			"worker_enabled", cfg.WorkerEnabled,
 			"worker_concurrency", cfg.WorkerConcurrency,
 		)
-		if serveErr := httpSrv.ListenAndServe(); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
+		if serveErr := httpSrv.Serve(ln); serveErr != nil && !errors.Is(serveErr, http.ErrServerClosed) {
 			errCh <- serveErr
 		}
 		close(errCh)
