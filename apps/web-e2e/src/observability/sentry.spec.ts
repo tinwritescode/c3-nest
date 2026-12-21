@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import { expect, seedNotes, test } from '../harness';
 import { startApi } from '../stack/api';
 import { freePort } from '../stack/free-port';
@@ -6,14 +8,23 @@ import { startWeb } from '../stack/web';
 
 const everything = '1';
 
+const spanContainerSchema = z.object({
+  items: z.array(z.object({ name: z.string(), trace_id: z.string() })),
+});
+
 /** The trace ids of the spans with this name, in the spans the browser and the API sent. */
 function traceIdsOf(received: string, spanName: string): string[] {
   return received
     .split('\n')
-    .filter((line) => line.startsWith('{"version":2,"items":['))
-    .flatMap((line) => line.split('{"name":').slice(1))
-    .filter((span) => span.startsWith(`"${spanName}`))
-    .flatMap((span) => /"trace_id":"([0-9a-f]{32})"/.exec(span)?.[1] ?? []);
+    .flatMap((line) => {
+      if (!line.startsWith('{')) {
+        return [];
+      }
+      const parsed = spanContainerSchema.safeParse(JSON.parse(line));
+      return parsed.success ? parsed.data.items : [];
+    })
+    .filter((span) => span.name.startsWith(spanName))
+    .map((span) => span.trace_id);
 }
 
 test('Sentry gets the failure with its request id, then one trace from the browser to the database', async ({
@@ -58,9 +69,7 @@ test('Sentry gets the failure with its request id, then one trace from the brows
       await expect
         .poll(() => traceIdsOf(sentry.received(), 'GET /api/v1/notes'))
         .toContain(traceId);
-      await expect
-        .poll(() => traceIdsOf(sentry.received(), String.raw`SELECT \"public\".\"notes\"`))
-        .toContain(traceId);
+      await expect.poll(() => traceIdsOf(sentry.received(), 'SELECT notes')).toContain(traceId);
     } finally {
       // Stopping flushes, so what follows sees everything.
       await api.stop();

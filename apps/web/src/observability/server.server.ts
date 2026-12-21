@@ -38,10 +38,14 @@ async function startedSdk(): Promise<Sentry | undefined> {
   return Sentry;
 }
 
-/** Reports an error from server rendering. Does nothing without a DSN. */
+/** Reports an error from server rendering. Does nothing without a DSN and never rejects. */
 export async function reportOnServer(error: unknown): Promise<void> {
-  const sentry = await startedSdk();
-  sentry?.captureException(error, captureContext(error));
+  try {
+    const sentry = await startedSdk();
+    sentry?.captureException(error, captureContext(error));
+  } catch {
+    // Reporting must never break the page it reports about.
+  }
 }
 
 /** Waits until everything reported so far is sent, or until the timeout. */

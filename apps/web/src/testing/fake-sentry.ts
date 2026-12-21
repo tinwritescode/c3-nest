@@ -19,13 +19,19 @@ export function createFakeSentry() {
 
   /** An envelope is a header line, then a header and a payload line for each item. */
   const payloads = (type: string): unknown[] =>
-    envelopes.flatMap((envelope) => {
+    envelopes.flatMap((envelope): unknown[] => {
       const lines = envelope.split('\n').slice(1);
-      return lines.flatMap((line, index) =>
-        index % 2 === 0 && line !== '' && itemHeaderSchema.parse(JSON.parse(line)).type === type
-          ? [JSON.parse(lines[index + 1] ?? 'null')]
-          : [],
-      );
+      return lines.flatMap((line, index): unknown[] => {
+        if (
+          index % 2 === 0 &&
+          line !== '' &&
+          itemHeaderSchema.parse(JSON.parse(line)).type === type
+        ) {
+          const payload: unknown = JSON.parse(lines[index + 1] ?? 'null');
+          return [payload];
+        }
+        return [];
+      });
     });
 
   const transport: NonNullable<BrowserSdkOptions['transport']> = (options) =>

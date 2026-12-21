@@ -7,18 +7,18 @@ import { useMutation } from '@tanstack/react-query';
 import { HttpResponse } from 'msw';
 import { afterEach, expect, vi } from 'vitest';
 
-import type { PublicEnv } from '../env/schema';
+import { type PublicEnv, publicEnvSchema } from '../env/schema';
 import { createFakeSentry } from '../testing/fake-sentry';
 import { renderApp } from '../testing/render-app';
 
 import { observeBrowser, reportInBrowser } from './browser';
 
-const env: PublicEnv = {
+const env: PublicEnv = publicEnvSchema.parse({
   PUBLIC_API_URL: API_URL,
   PUBLIC_SENTRY_DSN: 'http://public@sentry.invalid/1',
   PUBLIC_SENTRY_ENVIRONMENT: 'test',
   PUBLIC_SENTRY_TRACES_SAMPLE_RATE: 1,
-};
+});
 const unavailable = { title: 'Service Unavailable', status: 503, detail: 'secret-detail' } as const;
 const preconditionRequired = {
   title: 'Precondition Required',

@@ -9,8 +9,7 @@ import { reportOnServer } from './server.server';
  */
 export const reportError = createIsomorphicFn()
   .server((error: unknown): void => {
-    // Reporting must never break the page it reports about.
-    void reportOnServer(error).catch(() => {});
+    void reportOnServer(error);
   })
   .client((error: unknown): void => {
     reportInBrowser(error);

@@ -12,6 +12,17 @@ export function reportInBrowser(error: unknown): void {
   report(error);
 }
 
+function onError({ error }: ErrorEvent): void {
+  // Without an `error` it comes from another origin's script, about which nothing is known.
+  if (error !== null && error !== undefined) {
+    reportInBrowser(error);
+  }
+}
+
+function onRejection({ reason }: PromiseRejectionEvent): void {
+  reportInBrowser(reason);
+}
+
 /**
  * Call it once per tab. The SDK loads after the page is ready, or with the first error, so it costs
  * the first load nothing; until then errors wait in memory.
@@ -45,15 +56,6 @@ export function observeBrowser(options: BrowserSdkOptions): void {
     waiting.push(error);
     loadQuietly();
   };
-  function onError({ error }: ErrorEvent): void {
-    // Without an `error` it comes from another origin's script, about which nothing is known.
-    if (error !== null && error !== undefined) {
-      reportInBrowser(error);
-    }
-  }
-  function onRejection({ reason }: PromiseRejectionEvent): void {
-    reportInBrowser(reason);
-  }
   window.addEventListener('error', onError);
   window.addEventListener('unhandledrejection', onRejection);
 

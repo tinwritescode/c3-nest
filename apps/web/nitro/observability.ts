@@ -9,7 +9,7 @@ export default definePlugin((nitro) => {
   nitro.hooks.hook('error', (error) => {
     // An HTTPError is an answer to the client, such as a 404 for a missing asset, until it is a 5xx.
     if (!(HTTPError.isError(error) && error.status < 500 && !error.unhandled)) {
-      void reportOnServer(error).catch(() => {});
+      void reportOnServer(error);
     }
   });
   nitro.hooks.hook('close', () => flushServer(FLUSH_TIMEOUT_MS));
