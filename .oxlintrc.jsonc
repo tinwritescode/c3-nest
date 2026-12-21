@@ -39,7 +39,11 @@
     "typescript/no-unsafe-return": "error",
     "typescript/no-misused-promises": "error",
     "typescript/return-await": "error",
-    "typescript/only-throw-error": "error",
+    // TanStack Router's redirect() is thrown; it is a Response, not an Error.
+    "typescript/only-throw-error": [
+      "error",
+      { "allow": [{ "from": "package", "package": "@tanstack/router-core", "name": "Redirect" }] },
+    ],
     "typescript/prefer-promise-reject-errors": "error",
     "typescript/use-unknown-in-catch-callback-variable": "error",
     "typescript/switch-exhaustiveness-check": "error",
@@ -77,6 +81,12 @@
     "react/no-danger": "error",
     "react/jsx-no-target-blank": "error",
 
+    // Vitest. The web tests' `test` comes from @c3/web-data-access/testing, which extends Vitest's.
+    "vitest/no-standalone-expect": [
+      "error",
+      { "additionalTestBlockFunctions": ["test", "test.for", "test.each"] },
+    ],
+
     // Nest: handlers return object literals typed by their DTO class, which never needs its constructor.
     "typescript/no-unsafe-class-instance-assignment": "off",
     // `const _exhaustive: never` closes every exhaustive switch.
@@ -86,8 +96,10 @@
     "eslint/no-await-in-loop": "off",
 
     // Local rules
+    "c3/no-env-outside-module": "error",
     "c3/no-hand-written-contract": "error",
     "c3/require-disable-reason": "error",
+    "c3/route-files-compose": "error",
     "c3/slice-layers": "error",
 
     // JS plugins. @tanstack/query/no-void-query-fn and @tanstack/router/prefer-structural-sharing
@@ -96,6 +108,8 @@
     "@nx/enforce-module-boundaries": [
       "error",
       {
+        // package.json `imports`, always inside the package. shadcn's CLI writes them.
+        "allow": ["#components/*", "#lib/*", "#hooks/*"],
         "depConstraints": [
           { "sourceTag": "scope:web", "onlyDependOnLibsWithTags": ["scope:web", "scope:shared"] },
           { "sourceTag": "scope:api", "onlyDependOnLibsWithTags": ["scope:api", "scope:shared"] },

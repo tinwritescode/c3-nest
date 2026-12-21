@@ -99,6 +99,8 @@ export default defineConfig({
             },
           ],
         },
+        // Lists every page in the folder; a page sets its place with `sidebar.order`.
+        { label: 'Web App', items: [{ autogenerate: { directory: 'web' } }] },
         // Lists every file in docs/rules, so a new topic appears by itself. Starlight matches the
         // directory against file paths, not page URLs.
         { label: 'Rules', items: [{ autogenerate: { directory: RULES_DIR } }] },

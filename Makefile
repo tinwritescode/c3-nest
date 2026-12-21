@@ -1,4 +1,4 @@
-.PHONY: up down db-tools hybrid-up docs docs-build prisma-gen prisma-check test typecheck fmt fmt-check lint ci affected run build parity go-run go-test go-vet go-build graph contract
+.PHONY: e2e web up down db-tools hybrid-up docs docs-build prisma-gen prisma-check test typecheck fmt fmt-check lint ci affected run build parity go-run go-test go-vet go-build graph contract
 
 NX = bunx nx
 
@@ -50,6 +50,13 @@ contract:
 
 parity:
 	$(NX) run api:prove:parity
+
+web:
+	$(NX) run web:dev
+
+# The built web app against the real API and an empty database. Needs TEST_DATABASE_URL.
+e2e:
+	$(NX) run web-e2e:e2e
 
 run:
 	$(NX) run api:start

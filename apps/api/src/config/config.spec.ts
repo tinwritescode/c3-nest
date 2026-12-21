@@ -1,4 +1,7 @@
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { parseEnv } from 'node:util';
 
 import {
   AUTH_PROVIDER_CLERK,
@@ -7,8 +10,27 @@ import {
   DEFAULT_JWT_SECRET,
   isProduction,
   loadConfig,
+  rawEnvSchema,
   resolveListenAddr,
 } from './config';
+
+describe('.env.example', () => {
+  const example = parseEnv(
+    readFileSync(resolve(import.meta.dir, '../../../../.env.example'), 'utf8'),
+  );
+
+  test('passes the schema', () => {
+    expect(() => loadConfig(example)).not.toThrow();
+  });
+
+  test('names no variable the API does not read', () => {
+    const unknown = Object.keys(example).filter(
+      // docker-compose.yml reads these.
+      (name) => !(name in rawEnvSchema.shape) && !name.startsWith('POSTGRES_'),
+    );
+    expect(unknown).toEqual([]);
+  });
+});
 
 describe('config', () => {
   test('loads local provider configuration from env', () => {

@@ -28,6 +28,7 @@ async function generate(outputDir: string): Promise<void> {
       '@hey-api/typescript',
       '@hey-api/sdk',
       { name: '@tanstack/react-query', infiniteQueryOptions: false },
+      'msw',
       {
         name: 'zod',
         $resolvers: {
@@ -50,10 +51,10 @@ async function generate(outputDir: string): Promise<void> {
     ],
   });
 
-  // hey-api's bundled runtime does not compile under `exactOptionalPropertyTypes`, and projects that
+  // hey-api's bundled runtime and its MSW handlers do not compile under `exactOptionalPropertyTypes`, and projects that
   // import this library typecheck its source. Types stay exported; only its bodies go unchecked.
   for (const file of await listFiles(outputDir)) {
-    if (file.startsWith('client/') || file.startsWith('core/')) {
+    if (file.startsWith('client/') || file.startsWith('core/') || file === 'msw.gen.ts') {
       const path = join(outputDir, file);
       await Bun.write(path, `// @ts-nocheck\n${await Bun.file(path).text()}`);
     }

@@ -83,6 +83,7 @@ Every API convention maps directly to an official specification rather than ad-h
 | **PostgreSQL & ORM**            | [**Prisma 7**](https://www.prisma.io/) + [`@prisma/adapter-pg`](https://www.prisma.io/docs/orm/overview/databases/postgresql) + [`pg`](https://node-postgres.com/)                                | Type-safe Prisma Client, `pg.Pool` tuning, composite keyset & atomic `COALESCE` optimistic queries                                                                               |
 | **Migrations**                  | `apps/api/src/platform/database/migrator.ts` (`_prisma_migrations` + `prisma migrate deploy` verified) + `migration-guard.ts`                                                                     | Startup auto-migrations over `pg.Pool` under Postgres session advisory lock `72707369` (verified compatible with `bunx prisma migrate deploy`) + CI Safe-Drop policy enforcement |
 | **Logging & Config**            | [`pino`](https://getpino.io/) + `zod` env parser                                                                                                                                                  | Structured JSON/pretty logging; typed env config with Go-style durations (`10s`, `24h`) & production `JWT_SECRET` guard                                                          |
+| **Web app**                     | [**TanStack Start**](https://tanstack.com/start) + Query, React 19 with React Compiler, Tailwind 4, shadcn/ui                                                                                     | Server-rendered Notes, typed end to end by the generated API contract                                                                                                            |
 | **Monorepo, Testing & Linting** | [**Nx 24**](https://nx.dev) (local cache, `nx affected`), `bun test`, `go test -race`, [**Oxc**](https://oxc.rs/) (oxlint, oxfmt), TypeScript 6 strict                                            | Fast unit & real PostgreSQL 16 integration tests, zero-`any` linting & formatting                                                                                                |
 | **Docs Frontend**               | [**Astro Starlight**](https://starlight.astro.build/) + `starlight-theme-vintage`                                                                                                                 | 6-phase interactive learning guide, engineering playbooks, Pagefind search, View Transitions                                                                                     |
 
@@ -92,14 +93,20 @@ Every API convention maps directly to an official specification rather than ad-h
 
 An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Applications live under `apps/` and shared libraries under `libs/`. Every project is tagged by scope (`scope:api`, `scope:web`, `scope:shared`) and type (`type:app`, `type:feature`, `type:data-access`, `type:ui`, `type:util`), and gets its targets inferred: from `package.json` scripts for TypeScript projects and from `go.mod` (via [`@nx-go/nx-go`](https://github.com/nx-go/nx-go)) for Go. Caching is local only (no Nx Cloud).
 
-| Project        | Path                | Tags                               | Main targets                                                                                                                          |
-| -------------- | ------------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `api`          | `apps/api`          | `scope:api`, `type:app`            | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `openapi`, `prove:parity`, `docker-build` |
-| `go-engine`    | `apps/go-engine`    | `scope:api`, `type:app`            | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build`                                                            |
-| `api-contract` | `libs/api-contract` | `scope:shared`, `type:data-access` | `generate`, `generate:check`, `test`, `typecheck`                                                                                     |
-| `oxc`          | `tools/oxc`         | `scope:shared`, `type:util`        | `lint`, `typecheck`, `test`                                                                                                           |
-| `rules`        | `tools/rules`       | `scope:shared`, `type:util`        | `check`, `lint`, `typecheck`, `test`                                                                                                  |
-| `docs`         | `apps/docs`         | `scope:shared`, `type:app`         | `dev`, `build`, `preview`, `docker-build`                                                                                             |
+| Project             | Path                     | Tags                               | Main targets                                                                                                                          |
+| ------------------- | ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `api`               | `apps/api`               | `scope:api`, `type:app`            | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `openapi`, `prove:parity`, `docker-build` |
+| `web`               | `apps/web`               | `scope:web`, `type:app`            | `dev`, `build`, `start`, `test`, `typecheck`, `lint`, `lint:eslint`, `generate:routes`                                                |
+| `web-e2e`           | `apps/web-e2e`           | `scope:web`, `type:app`            | `e2e`, `typecheck`, `lint`, `lint:eslint`                                                                                             |
+| `web-feature-notes` | `libs/web-feature-notes` | `scope:web`, `type:feature`        | `test`, `typecheck`, `lint`, `lint:eslint`                                                                                            |
+| `web-data-access`   | `libs/web-data-access`   | `scope:web`, `type:data-access`    | `test`, `typecheck`, `lint`, `lint:eslint`                                                                                            |
+| `web-ui`            | `libs/web-ui`            | `scope:web`, `type:ui`             | `typecheck`, `lint`, `lint:eslint`                                                                                                    |
+| `web-util`          | `libs/web-util`          | `scope:web`, `type:util`           | `test`, `typecheck`, `lint`, `lint:eslint`                                                                                            |
+| `go-engine`         | `apps/go-engine`         | `scope:api`, `type:app`            | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build`                                                            |
+| `api-contract`      | `libs/api-contract`      | `scope:shared`, `type:data-access` | `generate`, `generate:check`, `test`, `typecheck`                                                                                     |
+| `oxc`               | `tools/oxc`              | `scope:shared`, `type:util`        | `lint`, `typecheck`, `test`                                                                                                           |
+| `rules`             | `tools/rules`            | `scope:shared`, `type:util`        | `check`, `lint`, `typecheck`, `test`                                                                                                  |
+| `docs`              | `apps/docs`              | `scope:shared`, `type:app`         | `dev`, `build`, `preview`, `docker-build`                                                                                             |
 
 ```text
 c3-nest/
@@ -120,6 +127,7 @@ c3-nest/
 ├── docker-compose.yml                        # Local PostgreSQL 16 (+ Adminer, + Go engine profiles)
 ├── .github/workflows/ci.yml                  # CI: nx affected lint/typecheck/test/build + Docker images
 ├── libs/api-contract/                        # Web client generated from the API's OpenAPI document (types, SDK, Zod, TanStack Query)
+├── libs/web-*/                               # Web app libraries: features, UI, data access, shared setup
 └── apps/
     ├── api/                                  # NestJS API (Bun + Prisma 7)
     │   ├── Dockerfile                        # Build from the repo root: docker build -f apps/api/Dockerfile .
@@ -132,6 +140,8 @@ c3-nest/
     │       ├── config/                       # Zod-validated typed env config + Railway PORT + prod guards
     │       ├── platform/                     # auth, database, httpserver, idempotency, logger, pagination
     │       └── modules/note/                 # Vertical slice: domain/ (no framework imports), infrastructure/, presentation/
+    ├── web/                                  # TanStack Start web app: routes, environment, sign-in, error pages
+    ├── web-e2e/                              # Playwright tests of the web app against the real API
     ├── go-engine/                            # Optional Go companion engine (~15MB distroless binary)
     │   ├── Dockerfile                        # Build context is apps/go-engine
     │   ├── project.json                      # Nx tags and target options (race tests, go vet, static build)
@@ -170,6 +180,13 @@ bun install                # One install for every project; also installs the gi
 bunx nx run api:prisma:generate
 make up                    # Starts PostgreSQL 16 (or `make db-tools` for Adminer on :8081)
 bunx nx run api:dev        # Runs advisory-locked migrations, serves API + RapiDoc at http://localhost:8080/docs
+```
+
+Run the web app against that API, signed in as a development Owner:
+
+```bash
+cp apps/web/.env.example apps/web/.env
+bunx nx run web:dev
 ```
 
 Launch the interactive **Astro Starlight** learning docs locally:
@@ -241,6 +258,9 @@ bunx nx affected -t lint lint:eslint typecheck test build
 
 # Include real PostgreSQL 16 integration tests (API and Go engine)
 TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disable" bunx nx run-many -t test
+
+# Web app end to end: the built app, the real API and an empty database on free ports
+TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disable" bunx nx run web-e2e:e2e
 
 # Build the Docker images
 bunx nx run-many -t docker-build

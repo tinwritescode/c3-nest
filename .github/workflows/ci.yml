@@ -79,10 +79,62 @@ jobs:
       - name: Check the generated API contract is up to date
         run: bunx nx affected -t generate:check
 
+      - name: Install Chromium for the component tests
+        run: bunx playwright install --with-deps --only-shell chromium
+
       - name: Lint, typecheck, test and build affected projects
         env:
           TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/c3_test?sslmode=disable
         run: bunx nx affected -t lint lint:eslint typecheck test build
+
+  e2e:
+    name: Web app E2E (Playwright, real API, Postgres 16)
+    runs-on: ubuntu-latest
+    # The run itself stops after 10 minutes; see apps/web-e2e/playwright.config.ts.
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Bun, Node, Go and dependencies
+        uses: ./.github/actions/setup
+
+      - name: Derive affected base and head
+        uses: nrwl/nx-set-shas@v4
+
+      - name: Install Chromium
+        run: bunx playwright install --with-deps --only-shell chromium
+
+      - name: Run the E2E tests
+        env:
+          TEST_DATABASE_URL: postgres://postgres:postgres@localhost:${{ job.services.postgres.ports['5432'] }}/postgres
+        run: bunx nx affected -t e2e
+
+      - name: Upload the report, traces and server logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e
+          path: |
+            apps/web-e2e/playwright-report
+            apps/web-e2e/test-results
+            apps/web-e2e/stack-logs
+          if-no-files-found: ignore
 
   tsgo:
     name: Typecheck with tsgo (TypeScript 7, non-blocking)
