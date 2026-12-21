@@ -198,6 +198,7 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
                   {formattedDate ? (
                     <time
                       dateTime={note.created_at}
+                      suppressHydrationWarning
                       className="text-muted-foreground shrink-0 text-xs"
                     >
                       {formattedDate}

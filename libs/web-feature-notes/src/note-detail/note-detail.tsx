@@ -225,10 +225,14 @@ export function NoteDetail({
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span>{m.note_detail_version({ version: note.version })}</span>
             {updatedText ? (
-              <time dateTime={note.updated_at}>{m.note_detail_updated({ date: updatedText })}</time>
+              <time dateTime={note.updated_at} suppressHydrationWarning>
+                {m.note_detail_updated({ date: updatedText })}
+              </time>
             ) : null}
             {createdText && note.created_at !== note.updated_at ? (
-              <time dateTime={note.created_at}>{m.note_detail_created({ date: createdText })}</time>
+              <time dateTime={note.created_at} suppressHydrationWarning>
+                {m.note_detail_created({ date: createdText })}
+              </time>
             ) : null}
           </div>
         </div>
