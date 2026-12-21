@@ -1,4 +1,5 @@
 import { listNotesOptions } from '@c3/api-contract/react-query';
+import { NoteExport } from '@c3/web-feature-export';
 import { NoteList } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
@@ -21,6 +22,7 @@ function NotesPage() {
           <Link to="/notes/import">{m.notes_page_import_link()}</Link>
         </Button>
       </div>
+      <NoteExport />
       <NoteList />
     </main>
   );
