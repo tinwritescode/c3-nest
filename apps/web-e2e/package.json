@@ -29,11 +29,33 @@
     ],
     "implicitDependencies": [
       "web",
-      "api"
+      "api",
+      "go-engine"
     ],
     "targets": {
       "e2e": {
         "cache": false,
+        "dependsOn": [
+          "web:build",
+          "web:build:vercel",
+          "api:prisma:generate",
+          "go-engine:build"
+        ]
+      },
+      "e2e:compose": {
+        "command": "playwright test",
+        "options": {
+          "cwd": "{projectRoot}",
+          "env": {
+            "E2E_STACK": "compose"
+          }
+        },
+        "cache": false,
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/docker-compose.yml"
+        ],
         "dependsOn": [
           "web:build",
           "api:prisma:generate"

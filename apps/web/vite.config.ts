@@ -41,6 +41,8 @@ export default defineConfig({
     nitro({
       plugins: ['./nitro/validate-env.ts', './nitro/observability.ts'],
       routeRules: { '/**': { headers: SECURITY_HEADERS } },
+      // Next to the API and its database; see the root vercel.json.
+      vercel: { functions: { regions: ['sin1'] } },
     }),
     // After Start, whose compiler must see the source first.
     reactPlugins(),

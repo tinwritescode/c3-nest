@@ -14,19 +14,20 @@ import {
   resolveListenAddr,
 } from './config';
 
+const readFromRoot = (file: string) =>
+  readFileSync(resolve(import.meta.dir, '../../../..', file), 'utf8');
+
 describe('.env.example', () => {
-  const example = parseEnv(
-    readFileSync(resolve(import.meta.dir, '../../../../.env.example'), 'utf8'),
-  );
+  const example = parseEnv(readFromRoot('.env.example'));
 
   test('passes the schema', () => {
     expect(() => loadConfig(example)).not.toThrow();
   });
 
-  test('names no variable the API does not read', () => {
+  test('names no variable that neither the API nor docker-compose.yml reads', () => {
+    const compose = readFromRoot('docker-compose.yml');
     const unknown = Object.keys(example).filter(
-      // docker-compose.yml reads these.
-      (name) => !(name in rawEnvSchema.shape) && !name.startsWith('POSTGRES_'),
+      (name) => !(name in rawEnvSchema.shape) && !compose.includes(`\${${name}:-`),
     );
     expect(unknown).toEqual([]);
   });

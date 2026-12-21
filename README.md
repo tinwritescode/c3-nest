@@ -96,8 +96,8 @@ An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Applications live under `
 | Project             | Path                     | Tags                               | Main targets                                                                                                                          |
 | ------------------- | ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | `api`               | `apps/api`               | `scope:api`, `type:app`            | `dev`, `start`, `build`, `test`, `typecheck`, `lint`, `prisma:generate`, `prisma:validate`, `openapi`, `prove:parity`, `docker-build` |
-| `web`               | `apps/web`               | `scope:web`, `type:app`            | `dev`, `build`, `start`, `test`, `typecheck`, `lint`, `lint:eslint`, `generate:routes`                                                |
-| `web-e2e`           | `apps/web-e2e`           | `scope:web`, `type:app`            | `e2e`, `typecheck`, `lint`, `lint:eslint`                                                                                             |
+| `web`               | `apps/web`               | `scope:web`, `type:app`            | `dev`, `build`, `build:vercel`, `start`, `test`, `typecheck`, `lint`, `lint:eslint`, `generate:routes`, `docker-build`                |
+| `web-e2e`           | `apps/web-e2e`           | `scope:web`, `type:app`            | `e2e`, `e2e:compose`, `typecheck`, `lint`, `lint:eslint`                                                                              |
 | `web-feature-notes` | `libs/web-feature-notes` | `scope:web`, `type:feature`        | `test`, `typecheck`, `lint`, `lint:eslint`                                                                                            |
 | `web-data-access`   | `libs/web-data-access`   | `scope:web`, `type:data-access`    | `test`, `typecheck`, `lint`, `lint:eslint`                                                                                            |
 | `web-ui`            | `libs/web-ui`            | `scope:web`, `type:ui`             | `typecheck`, `lint`, `lint:eslint`                                                                                                    |
@@ -124,7 +124,7 @@ c3-nest/
 ├── tools/oxc/                                # Local oxlint rules and tests of the lint and format configs
 ├── renovate.json                             # Weekly grouped dependency updates
 ├── vercel.json / .vercelignore               # Vercel deployment of the API (project root = repo root)
-├── docker-compose.yml                        # Local PostgreSQL 16 (+ Adminer, + Go engine profiles)
+├── docker-compose.yml                        # Local PostgreSQL 16 and MinIO; the whole stack with `make stack`
 ├── .github/workflows/ci.yml                  # CI: nx affected lint/typecheck/test/build + Docker images
 ├── libs/api-contract/                        # Web client generated from the API's OpenAPI document (types, SDK, Zod, TanStack Query)
 ├── libs/web-*/                               # Web app libraries: features, UI, data access, shared setup
@@ -141,6 +141,8 @@ c3-nest/
     │       ├── platform/                     # auth, database, httpserver, idempotency, logger, pagination
     │       └── modules/note/                 # Vertical slice: domain/ (no framework imports), infrastructure/, presentation/
     ├── web/                                  # TanStack Start web app: routes, environment, sign-in, error pages
+    │   ├── Dockerfile                        # Build from the repo root: docker build -f apps/web/Dockerfile .
+    │   └── vercel.json                       # Vercel deployment of the web app (project root = apps/web)
     ├── web-e2e/                              # Playwright tests of the web app against the real API
     ├── go-engine/                            # Optional Go companion engine (~15MB distroless binary)
     │   ├── Dockerfile                        # Build context is apps/go-engine
@@ -178,7 +180,7 @@ cp .env.example .env       # Nx loads the root .env into every task
 mise install               # Bun, Node and Go at the pinned versions (https://mise.jdx.dev)
 bun install                # One install for every project; also installs the git hooks
 bunx nx run api:prisma:generate
-make up                    # Starts PostgreSQL 16 (or `make db-tools` for Adminer on :8081)
+make up                    # Starts PostgreSQL 16 and MinIO (or `make db-tools` for Adminer on :8081)
 bunx nx run api:dev        # Runs advisory-locked migrations, serves API + RapiDoc at http://localhost:8080/docs
 ```
 
@@ -187,6 +189,13 @@ Run the web app against that API, signed in as a development Owner:
 ```bash
 cp apps/web/.env.example apps/web/.env
 bunx nx run web:dev
+```
+
+Or run everything in Docker, without Bun, Node or Go on your machine:
+
+```bash
+make stack                 # API, web app, Go engine, PostgreSQL and MinIO; web app at http://localhost:3000
+make down                  # Stops it and keeps the data
 ```
 
 Launch the interactive **Astro Starlight** learning docs locally:
@@ -261,6 +270,9 @@ TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disabl
 
 # Web app end to end: the built app, the real API and an empty database on free ports
 TEST_DATABASE_URL="postgres://postgres:postgres@localhost:5432/c3?sslmode=disable" bunx nx run web-e2e:e2e
+
+# The same tests against the images of docker-compose.yml. Needs only Docker
+bunx nx run web-e2e:e2e:compose
 
 # Build the Docker images
 bunx nx run-many -t docker-build
