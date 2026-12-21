@@ -38,5 +38,7 @@
   "note_detail_draft_aside_title_label": "Tiêu đề bản nháp",
   "note_detail_draft_aside_body_label": "Nội dung bản nháp",
   "note_detail_draft_aside_empty_body": "Bản nháp chưa có nội dung.",
-  "note_detail_draft_aside_dismiss": "Đóng bản nháp"
+  "note_detail_draft_aside_dismiss": "Đóng bản nháp",
+  "note_detail_deleted_remotely_title": "Ghi chú này đã bị xóa",
+  "note_detail_deleted_remotely_description": "Ghi chú này đã bị xóa trên một thiết bị khác."
 }

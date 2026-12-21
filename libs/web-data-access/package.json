@@ -4,6 +4,7 @@
   "private": true,
   "description": "The web app's API client, error type and QueryClient.",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     "./*": "./src/*/index.ts"
   },
