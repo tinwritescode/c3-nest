@@ -1,4 +1,4 @@
-import { handleExportNotesCsv, handleListNotes } from '@c3/api-contract/msw';
+import { handleExportNotesCsv, handleGetNote, handleListNotes } from '@c3/api-contract/msw';
 import { aNote, aNotePage, test } from '@c3/web-data-access/testing';
 import { expect } from 'vitest';
 
@@ -18,6 +18,7 @@ test('composes the Note Export feature on the Notes page', async ({ api }) => {
           },
         ),
     ),
+    handleGetNote({ body: note }),
   );
 
   const screen = await renderApp('/notes');
