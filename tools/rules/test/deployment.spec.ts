@@ -59,7 +59,7 @@ test('compose publishes ports on this machine only, each set by a variable', () 
 test('every service compose builds declares itself local', () => {
   const ours = services.filter(([, { build }]) => build !== undefined);
   expect(ours.map(([service]) => service)).toContain('web');
-  const others = ours.filter(([, { environment }]) => environment.APP_ENV !== 'development');
+  const others = ours.filter(([, { environment }]) => environment['APP_ENV'] !== 'development');
   expect(others.map(([service]) => service)).toEqual([]);
 });
 

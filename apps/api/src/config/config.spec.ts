@@ -14,9 +14,10 @@ import {
   resolveListenAddr,
 } from './config';
 
+const readFromRoot = (file: string) =>
+  readFileSync(resolve(import.meta.dir, '../../../..', file), 'utf8');
+
 describe('.env.example', () => {
-  const readFromRoot = (file: string) =>
-    readFileSync(resolve(import.meta.dir, '../../../..', file), 'utf8');
   const example = parseEnv(readFromRoot('.env.example'));
 
   test('passes the schema', () => {

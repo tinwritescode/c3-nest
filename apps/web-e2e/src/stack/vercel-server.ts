@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { createServer, type IncomingMessage } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { join, resolve } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { pathToFileURL } from 'node:url';
@@ -48,18 +48,18 @@ async function toRequest(incoming: IncomingMessage): Promise<Request> {
   });
 }
 
-const server = createServer((incoming, outgoing) => {
-  toRequest(incoming)
-    .then(answer)
-    .then(async (response) => {
-      const body = await response.arrayBuffer();
-      outgoing.writeHead(response.status, [...response.headers].flat()).end(Buffer.from(body));
-    })
-    .catch((error: unknown) => {
-      process.stderr.write(`${String(error)}\n`);
-      outgoing.writeHead(500).end();
-    });
-});
+async function handle(incoming: IncomingMessage, outgoing: ServerResponse): Promise<void> {
+  try {
+    const response = await answer(await toRequest(incoming));
+    const body = await response.arrayBuffer();
+    outgoing.writeHead(response.status, [...response.headers].flat()).end(Buffer.from(body));
+  } catch (error) {
+    process.stderr.write(`${String(error)}\n`);
+    outgoing.writeHead(500).end();
+  }
+}
+
+const server = createServer((incoming, outgoing) => void handle(incoming, outgoing));
 server.listen(0, '127.0.0.1', () => {
   const address = server.address();
   if (address !== null && typeof address === 'object') {
