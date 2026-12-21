@@ -1,16 +1,31 @@
-import { QueryClient } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+
+import { apiFailure } from '../errors';
 
 import { retryDelay, shouldRetry } from './retry-policy';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
 
+export interface QueryClientOptions {
+  /** Called when any query or mutation fails with 401 Unauthorized. */
+  readonly onUnauthorized?: () => void;
+}
+
 /**
  * The one place that sets query defaults. A query that overrides one says why, next to the override.
  * Make one per browser tab, and one per request on the server.
  */
-export function createQueryClient(): QueryClient {
+export function createQueryClient({ onUnauthorized }: QueryClientOptions = {}): QueryClient {
+  const handleError = (error: unknown) => {
+    if (apiFailure(error)?.kind === 'unauthorized') {
+      onUnauthorized?.();
+    }
+  };
+
   return new QueryClient({
+    queryCache: new QueryCache({ onError: handleError }),
+    mutationCache: new MutationCache({ onError: handleError }),
     defaultOptions: {
       queries: {
         staleTime: 30 * SECOND_MS,

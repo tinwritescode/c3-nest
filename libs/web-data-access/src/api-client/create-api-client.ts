@@ -10,8 +10,8 @@ export type ApiClient = ReturnType<typeof createClient>;
 interface ApiClientOptions {
   /** Unset only in the browser until the server's configuration arrives; see `setConfig`. */
   readonly baseUrl?: string;
-  /** Called for each request, so an expired token can be replaced. */
-  readonly accessToken: () => Promise<string>;
+  /** Called for each request, so an expired token can be replaced. `undefined` sends no token. */
+  readonly accessToken: () => Promise<string | undefined>;
 }
 
 /**
