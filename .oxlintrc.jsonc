@@ -39,10 +39,15 @@
     "typescript/no-unsafe-return": "error",
     "typescript/no-misused-promises": "error",
     "typescript/return-await": "error",
-    // TanStack Router's redirect() is thrown; it is a Response, not an Error.
+    // TanStack Router's redirect() and notFound() are thrown; neither is an Error instance.
     "typescript/only-throw-error": [
       "error",
-      { "allow": [{ "from": "package", "package": "@tanstack/router-core", "name": "Redirect" }] },
+      {
+        "allow": [
+          { "from": "package", "package": "@tanstack/router-core", "name": "Redirect" },
+          { "from": "package", "package": "@tanstack/router-core", "name": "NotFoundError" },
+        ],
+      },
     ],
     "typescript/prefer-promise-reject-errors": "error",
     "typescript/use-unknown-in-catch-callback-variable": "error",

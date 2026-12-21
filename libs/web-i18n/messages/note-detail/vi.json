@@ -1,0 +1,7 @@
+{
+  "note_detail_version": "Phiên bản {version}",
+  "note_detail_updated": "Cập nhật {date}",
+  "note_detail_created": "Tạo lúc {date}",
+  "note_detail_empty_body": "Ghi chú này chưa có nội dung.",
+  "note_detail_loading": "Đang tải ghi chú…"
+}
