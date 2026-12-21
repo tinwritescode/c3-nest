@@ -9,6 +9,7 @@
     "build": "vite build",
     "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "node .output/server/index.mjs",
+    "budget:check": "node scripts/check-budgets.ts",
     "generate:routes": "node scripts/generate-routes.ts",
     "typecheck": "tsc --noEmit",
     "typecheck:tsgo": "tsgo --noEmit",
@@ -19,6 +20,7 @@
     "@c3/api-contract": "workspace:*",
     "@c3/web-data-access": "workspace:*",
     "@c3/web-feature-notes": "workspace:*",
+    "@c3/web-i18n": "workspace:*",
     "@c3/web-ui": "workspace:*",
     "@c3/web-util": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
@@ -41,6 +43,9 @@
     "vitest": "^5.1.2",
     "vitest-browser-react": "^2.3.0"
   },
+  "browserslist": [
+    "baseline widely available"
+  ],
   "nx": {
     "name": "web",
     "tags": [
@@ -62,7 +67,13 @@
       },
       "build": {
         "outputs": [
-          "{projectRoot}/.output"
+          "{projectRoot}/.output",
+          "{projectRoot}/dist"
+        ]
+      },
+      "budget:check": {
+        "dependsOn": [
+          "build"
         ]
       },
       "build:vercel": {
@@ -87,27 +98,32 @@
       },
       "lint": {
         "dependsOn": [
-          "generate:routes"
+          "generate:routes",
+          "^generate:messages"
         ]
       },
       "lint:eslint": {
         "dependsOn": [
-          "generate:routes"
+          "generate:routes",
+          "^generate:messages"
         ]
       },
       "typecheck": {
         "dependsOn": [
-          "generate:routes"
+          "generate:routes",
+          "^generate:messages"
         ]
       },
       "typecheck:tsgo": {
         "dependsOn": [
-          "generate:routes"
+          "generate:routes",
+          "^generate:messages"
         ]
       },
       "test": {
         "dependsOn": [
-          "generate:routes"
+          "generate:routes",
+          "^generate:messages"
         ]
       }
     }

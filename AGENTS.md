@@ -12,7 +12,7 @@ Before you add or change a rule, read `docs/rules/README.md`.
 
 ## Before you finish
 
-Run `bun run fmt`, then `bunx nx run rules:check`, then `bunx nx affected -t generate:check lint lint:eslint typecheck test build`. CI runs the same checks.
+Run `bun run fmt`, then `bunx nx run rules:check`, then `bunx nx affected -t generate:check lint lint:eslint typecheck test build budget:check`. CI runs the same checks.
 
 - Tests against PostgreSQL are skipped unless `TEST_DATABASE_URL` is set. Point it at a throwaway PostgreSQL 16 database.
 - `affected` does not run the E2E tests. After changing the web app or an endpoint it uses, run `bunx nx run web-e2e:e2e` with `TEST_DATABASE_URL` set. It creates and drops its own database.

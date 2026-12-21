@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import babel from '@rolldown/plugin-babel';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
+import browserslist from 'browserslist';
 import type { Plugin, PluginOption } from 'vite';
 import { defineConfig, type ViteUserConfig } from 'vitest/config';
 
@@ -13,6 +14,41 @@ import { defineConfig, type ViteUserConfig } from 'vitest/config';
 export function reactPlugins(): PluginOption[] {
   // Babel, because the compiler's Rust port is still experimental.
   return [react(), babel({ presets: [reactCompilerPreset()] })];
+}
+
+/** browserslist's names for the browsers Vite can build for. */
+const VITE_BROWSERS: Readonly<Record<string, string>> = {
+  chrome: 'chrome',
+  edge: 'edge',
+  firefox: 'firefox',
+  safari: 'safari',
+  ios_saf: 'ios',
+  opera: 'opera',
+};
+
+/** browserslist knows only their newest version. Their engine is Chrome's and Firefox's. */
+const SAME_AS_DESKTOP: ReadonlySet<string> = new Set(['and_chr', 'and_ff']);
+
+/** The `build.target` for the browsers in the `browserslist` of the project's package.json. */
+export function browserTargets(projectDir: string): string[] {
+  const queries = browserslist.loadConfig({ path: projectDir });
+  if (queries === undefined) {
+    throw new Error(`No browserslist in ${projectDir}/package.json`);
+  }
+  const oldest = new Map<string, number>();
+  for (const entry of browserslist(queries)) {
+    // "chrome 125", or "ios_saf 17.5-17.7" for a range.
+    const [name = '', version = ''] = entry.split(' ');
+    if (!SAME_AS_DESKTOP.has(name)) {
+      const browser = VITE_BROWSERS[name];
+      if (browser === undefined) {
+        throw new Error(`Vite cannot build for ${entry}. Change browserslist in package.json.`);
+      }
+      const current = Number.parseFloat(version);
+      oldest.set(browser, Math.min(current, oldest.get(browser) ?? current));
+    }
+  }
+  return [...oldest].map(([browser, version]) => `${browser}${version}`).toSorted();
 }
 
 const WORKER_URL = '/mockServiceWorker.js';

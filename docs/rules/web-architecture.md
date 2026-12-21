@@ -28,11 +28,12 @@ function NotesPage() {
 
 ```tsx
 import { NoteList } from '@c3/web-feature-notes';
+import { m } from '@c3/web-i18n';
 
 function NotesPage() {
   return (
     <main>
-      <h1>Notes</h1>
+      <h1>{m.notes_page_heading()}</h1>
       <NoteList />
     </main>
   );

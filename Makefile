@@ -89,8 +89,8 @@ graph:
 
 # Only the projects touched since origin/main (what CI runs).
 affected:
-	$(NX) affected -t generate:check lint lint:eslint typecheck test build
+	$(NX) affected -t generate:check lint lint:eslint typecheck test build budget:check
 
 ci: fmt-check prisma-check
 	$(NX) run rules:check
-	$(NX) run-many -t generate:check lint lint:eslint typecheck test build
+	$(NX) run-many -t generate:check lint lint:eslint typecheck test build budget:check

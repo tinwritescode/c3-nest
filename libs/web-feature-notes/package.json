@@ -16,6 +16,7 @@
   "dependencies": {
     "@c3/api-contract": "workspace:*",
     "@c3/web-data-access": "workspace:*",
+    "@c3/web-i18n": "workspace:*",
     "@c3/web-ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
     "react": "^19.3.1"

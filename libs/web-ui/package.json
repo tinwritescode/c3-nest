@@ -20,6 +20,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@c3/web-i18n": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "radix-ui": "^1.9.1",

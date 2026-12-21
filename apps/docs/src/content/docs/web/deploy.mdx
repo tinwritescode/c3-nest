@@ -95,15 +95,16 @@ bunx nx run web-e2e:e2e --grep "output for Vercel"
 
 The server checks these when it starts, and a missing one stops it with a message that names it. `apps/web/.env.example` has a value for each.
 
-| Variable           | Needed | Meaning                                                                            |
-| ------------------ | ------ | ---------------------------------------------------------------------------------- |
-| `PUBLIC_API_URL`   | yes    | The API's address for the browser. It is sent to the browser with each page        |
-| `API_INTERNAL_URL` | no     | The API's address for the server, when that is another one. Leave it out on Vercel |
-| `AUTH_MODE`        | yes    | `dev-token`: the app signs its own tokens. For development                         |
-| `JWT_SECRET`       | yes    | The API's `JWT_SECRET`, at least 32 characters                                     |
-| `JWT_ISSUER`       | no     | The API's `JWT_ISSUER`; `c3-api` when left out                                     |
-| `DEV_OWNER_ID`     | no     | Who a visitor without a token is; `dev-owner` when left out                        |
-| `PORT`             | no     | Where the Node server listens; 3000 when left out. Vercel does not use it          |
+| Variable                       | Needed | Meaning                                                                                                |
+| ------------------------------ | ------ | ------------------------------------------------------------------------------------------------------ |
+| `PUBLIC_API_URL`               | yes    | The API's address for the browser. It is sent to the browser with each page                            |
+| `PUBLIC_CLERK_PUBLISHABLE_KEY` | no     | Clerk's publishable key. For now it only opens the [Content Security Policy](/web/security/) for Clerk |
+| `API_INTERNAL_URL`             | no     | The API's address for the server, when that is another one. Leave it out on Vercel                     |
+| `AUTH_MODE`                    | yes    | `dev-token`: the app signs its own tokens. For development                                             |
+| `JWT_SECRET`                   | yes    | The API's `JWT_SECRET`, at least 32 characters                                                         |
+| `JWT_ISSUER`                   | no     | The API's `JWT_ISSUER`; `c3-api` when left out                                                         |
+| `DEV_OWNER_ID`                 | no     | Who a visitor without a token is; `dev-owner` when left out                                            |
+| `PORT`                         | no     | Where the Node server listens; 3000 when left out. Vercel does not use it                              |
 
 ## Test the images
 

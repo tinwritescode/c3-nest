@@ -9,3 +9,4 @@ Playwright against the built web app, the real API and an empty database. Read `
 - `src/vercel/` runs the output of `web:build:vercel`.
 - Every server listens on port 0 and every database has a random name: several worktrees run at once.
 - After a failure, read `stack-logs/` for the servers and `test-results/` for the trace.
+- "the Content Security Policy blocked something" at the end of a test: the lines below it name the directive and what it blocked. See `docs/rules/web-security.md`.

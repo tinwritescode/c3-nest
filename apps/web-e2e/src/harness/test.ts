@@ -1,12 +1,14 @@
 import {
   type BrowserContext,
   type BrowserContextOptions,
+  expect,
   type Page,
   test as base,
 } from '@playwright/test';
 
 import { runningStack, type StackInfo } from '../env/env';
 
+import { type CspViolations, watchCspViolations } from './csp-violations';
 import { createOwner, type Owner, signIn } from './owner';
 
 interface Fixtures {
@@ -21,6 +23,11 @@ interface Fixtures {
    * Pass `owner: null` for a visitor who has no token yet.
    */
   readonly openDevice: (options?: DeviceOptions) => Promise<Page>;
+  /**
+   * What the Content Security Policy blocked so far, on every page of the test. The test fails if
+   * anything is left at its end, so only a test about the policy takes this fixture and empties it.
+   */
+  readonly cspViolations: CspViolations;
 }
 
 interface DeviceOptions extends BrowserContextOptions {
@@ -44,20 +51,31 @@ export const test = base.extend<Fixtures>({
   otherOwner: async ({ stack }, provide) => {
     await provide(await createOwner(stack));
   },
-  context: async ({ context, owner, stack }, provide) => {
+  // oxlint-disable-next-line eslint/no-empty-pattern -- Playwright reads which fixtures this one needs
+  cspViolations: async ({}, provide) => {
+    const violations: CspViolations = [];
+    await provide(violations);
+    expect(violations, 'the Content Security Policy blocked something').toEqual([]);
+  },
+  context: async ({ context, cspViolations, owner, stack }, provide) => {
+    const settle = await watchCspViolations(context, cspViolations);
     await signIn(context, owner, stack.webUrl);
     await provide(context);
+    await settle();
   },
-  openDevice: async ({ browser, owner: testOwner, stack }, provide) => {
+  openDevice: async ({ browser, cspViolations, owner: testOwner, stack }, provide) => {
     const contexts: BrowserContext[] = [];
+    const settles: Array<() => Promise<void>> = [];
     await provide(async ({ owner = testOwner, baseURL = stack.webUrl, ...options } = {}) => {
       const context = await browser.newContext({ baseURL, ...options });
       contexts.push(context);
+      settles.push(await watchCspViolations(context, cspViolations));
       if (owner !== null) {
         await signIn(context, owner, baseURL);
       }
       return context.newPage();
     });
+    await Promise.all(settles.map((settle) => settle()));
     await Promise.all(contexts.map((context) => context.close()));
   },
 });

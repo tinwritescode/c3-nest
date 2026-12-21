@@ -1,6 +1,7 @@
 import { createApiClient } from '@c3/web-data-access/api-client';
 import { createQueryClient } from '@c3/web-data-access/query-client';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
+import { getGlobalStartContext } from '@tanstack/react-start';
 
 import { serverApiConfig } from './api/server-config';
 import { createAppRouter } from './app-router';
@@ -16,6 +17,9 @@ export function getRouter() {
 
   if (import.meta.env.SSR) {
     api.setConfig(serverApiConfig());
+    const { nonce } = getGlobalStartContext() ?? {};
+    // In the browser the router reads the nonce from the page.
+    router.update({ ...router.options, ssr: nonce === undefined ? {} : { nonce } });
   }
   router.update({
     ...router.options,

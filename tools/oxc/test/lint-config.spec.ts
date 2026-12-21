@@ -61,7 +61,12 @@ describe('repo oxlint config', () => {
     ['local rules', 'hand-written-contract.ts', 'c3(no-hand-written-contract)'],
     ['local rules', 'domain-imports-nest.ts', 'c3(slice-layers)'],
     ['local rules', 'env-elsewhere.ts', 'c3(no-env-outside-module)'],
+    ['local rules', 'hardcoded-string.tsx', 'c3(no-hardcoded-strings)'],
+    ['local rules', 'hardcoded-string.tsx', 'c3(no-unlocalized-link)'],
+    ['local rules', 'text-at-module-scope.ts', 'c3(locale-at-render)'],
     ['local rules', 'route-with-state.tsx', 'c3(route-files-compose)'],
+    ['web E2E rules', 'unwatched-browser.ts', 'eslint(no-restricted-imports)'],
+    ['web E2E rules', 'unwatched-browser.ts', 'eslint(no-restricted-properties)'],
     ['Nx module boundaries', 'module-boundaries.ts', '@nx(enforce-module-boundaries)'],
   ])('%s report %s as %s', (_name, fixture, rule) => {
     const reported = diagnostics.filter(({ filename }) => basename(filename) === fixture);
