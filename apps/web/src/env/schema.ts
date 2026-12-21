@@ -1,3 +1,4 @@
+import { parseFeatureFlagsEnv } from '@c3/web-data-access/feature-flags';
 import { z } from 'zod';
 
 import { clerkFrontendApi } from '../auth/clerk/publishable-key';
@@ -17,6 +18,20 @@ export const publicEnvSchema = z.object({
     .string()
     .refine((key) => key === '' || clerkFrontendApi(key) !== undefined, 'not a publishable key')
     .default(''),
+  /** Comma-separated `flag=true|false` overrides for the environment-backed OpenFeature provider. */
+  PUBLIC_FEATURE_FLAGS: z
+    .string()
+    .default('')
+    .superRefine((raw, ctx) => {
+      try {
+        parseFeatureFlagsEnv(raw);
+      } catch (error) {
+        ctx.addIssue({
+          code: 'custom',
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }),
 });
 
 /** What only the server may see. */

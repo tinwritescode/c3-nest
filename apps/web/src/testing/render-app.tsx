@@ -64,7 +64,7 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
   setTestLocale({ fromPath: path });
   const auth = createTestAuthSession(options);
   let router: ReturnType<typeof createAppRouter> | undefined;
-  const { api, queryClient } = createTestClients({
+  const { api, queryClient, flags } = createTestClients({
     ...options,
     onUnauthorized: () => {
       options.onUnauthorized?.();
@@ -74,7 +74,7 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
     },
   });
   const history = createMemoryHistory({ initialEntries: [path] });
-  router = createAppRouter({ api, queryClient, auth, history });
+  router = createAppRouter({ api, queryClient, auth, flags, history });
   return render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
