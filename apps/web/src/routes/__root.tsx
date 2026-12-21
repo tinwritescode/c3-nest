@@ -3,6 +3,7 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanst
 import type { ReactNode } from 'react';
 
 import type { RouterContext } from '../app-router';
+import { RateLimitBanner } from '../errors/rate-limit-banner';
 import { LanguageSwitcher } from '../i18n/language-switcher';
 
 import appCss from '../styles/app.css?url';
@@ -29,6 +30,7 @@ function Layout() {
       <header className="flex justify-end px-6 py-3">
         <LanguageSwitcher />
       </header>
+      <RateLimitBanner />
       <Outlet />
     </>
   );

@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 
+import { trackRateLimits } from './rate-limit';
 import { retryDelay, shouldRetry } from './retry-policy';
 
 const SECOND_MS = 1000;
@@ -10,7 +11,7 @@ const MINUTE_MS = 60 * SECOND_MS;
  * Make one per browser tab, and one per request on the server.
  */
 export function createQueryClient(): QueryClient {
-  return new QueryClient({
+  const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
         staleTime: 30 * SECOND_MS,
@@ -21,4 +22,6 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
+  trackRateLimits(queryClient);
+  return queryClient;
 }

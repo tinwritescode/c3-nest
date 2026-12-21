@@ -5,6 +5,28 @@
   "route_error_server_description": "The server could not answer. Try again in a moment.",
   "route_error_network_title": "We could not reach the server",
   "route_error_network_description": "Check your connection, or try again in a moment.",
+  "route_error_rate_limited_title": "Too many requests",
+  "route_error_rate_limited_description": [
+    {
+      "declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+      "selectors": ["secondsPlural"],
+      "match": {
+        "secondsPlural=one": "You hit the request limit. Trying again in {seconds} second…",
+        "secondsPlural=other": "You hit the request limit. Trying again in {seconds} seconds…"
+      }
+    }
+  ],
+  "route_error_rate_limited_retrying": "You hit the request limit. Trying again now…",
+  "route_error_retry_in": [
+    {
+      "declarations": ["input seconds", "local secondsPlural = seconds: plural"],
+      "selectors": ["secondsPlural"],
+      "match": {
+        "secondsPlural=one": "Try again in {seconds} second",
+        "secondsPlural=other": "Try again in {seconds} seconds"
+      }
+    }
+  ],
   "route_error_retry": "Try again",
   "route_error_retrying": "Trying again…"
 }
