@@ -1,4 +1,5 @@
 import type {
+  AttachmentResponseDto,
   CursorNotePageResponseDto,
   NoteImportJobResponseDto,
   NoteResponseDto,
@@ -40,6 +41,23 @@ export function aNoteImportJob(
     started_at: null,
     completed_at: null,
     updated_at: '2026-01-01T09:00:00.000Z',
+    ...fields,
+  };
+}
+
+/** An Attachment as the API returns it; pass the fields the test is about. */
+export function anAttachment(fields: Partial<AttachmentResponseDto> = {}): AttachmentResponseDto {
+  return {
+    id: crypto.randomUUID(),
+    note_id: crypto.randomUUID(),
+    owner_id: 'owner-1',
+    filename: 'diagram.png',
+    content_type: 'image/png',
+    size_bytes: 1024,
+    status: 'ready',
+    created_at: '2026-01-01T09:00:00.000Z',
+    confirmed_at: '2026-01-01T09:00:01.000Z',
+    updated_at: '2026-01-01T09:00:01.000Z',
     ...fields,
   };
 }

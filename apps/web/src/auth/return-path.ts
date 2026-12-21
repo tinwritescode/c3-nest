@@ -3,6 +3,11 @@ import { localeRewrite } from '@c3/web-i18n';
 export const DEFAULT_RETURN_PATH = '/notes';
 const APP_ORIGIN = 'http://app.local';
 
+/** True when `pathname` (already stripped of any locale prefix by the router) is the sign-in route. */
+export function isSignInPathname(pathname: string): boolean {
+  return pathname === '/sign-in' || pathname.startsWith('/sign-in/');
+}
+
 /**
  * Keeps a post-sign-in return path on this app, without a locale prefix and never looping back to
  * `/sign-in`. Rejects external origins, protocol-relative URLs, backslashes and control characters.
@@ -32,7 +37,7 @@ export function safeReturnPath(
   }
 
   const normalized = localeRewrite.input({ url: parsed });
-  if (normalized.pathname === '/sign-in' || normalized.pathname.startsWith('/sign-in/')) {
+  if (isSignInPathname(normalized.pathname)) {
     return fallback;
   }
   return `${normalized.pathname}${normalized.search}${normalized.hash}`;

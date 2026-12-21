@@ -1,7 +1,9 @@
-import type { NoteResponseDto } from '@c3/api-contract';
+import type { AttachmentListResponseDto, NoteResponseDto } from '@c3/api-contract';
 import {
   getNoteOptions,
   getNoteQueryKey,
+  listNoteAttachmentsOptions,
+  listNoteAttachmentsQueryKey,
   listNotesInfiniteOptions,
   listNotesInfiniteQueryKey,
 } from '@c3/api-contract/react-query';
@@ -53,6 +55,34 @@ export async function loadNoteDetail(
     throw new ApiError({ kind: 'network', requestId: '' });
   }
 
+  return queryClient.query({
+    ...options,
+    staleTime: 'static',
+  });
+}
+
+/**
+ * Loads ready Attachments for `/notes/$noteId`. When offline and uncached, falls back to an empty
+ * list so an offline Note seeded from the list cache still opens cleanly without hanging.
+ */
+export async function loadNoteAttachments(
+  queryClient: QueryClient,
+  api: ApiClient,
+  noteId: string,
+): Promise<AttachmentListResponseDto> {
+  const options = listNoteAttachmentsOptions({ client: api, path: { noteId } });
+  const existing = queryClient.getQueryData(options.queryKey);
+  if (existing !== undefined) {
+    return queryClient.query({
+      ...options,
+      staleTime: 'static',
+    });
+  }
+  if (!onlineManager.isOnline()) {
+    const empty: AttachmentListResponseDto = { items: [] };
+    queryClient.setQueryData(listNoteAttachmentsQueryKey({ client: api, path: { noteId } }), empty);
+    return empty;
+  }
   return queryClient.query({
     ...options,
     staleTime: 'static',

@@ -7,6 +7,12 @@ import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { type AppConfig, isProduction, loadConfig } from './config/config';
 import {
+  type ObjectStoragePort,
+  UnconfiguredObjectStorage,
+} from './modules/attachment/domain/object-storage.port';
+import { PrismaAttachmentRepository } from './modules/attachment/infrastructure/prisma-attachment.repository';
+import { S3ObjectStorage } from './modules/attachment/infrastructure/s3-object-storage';
+import {
   GoEngineNoteExporter,
   GoEngineWakeNotifier,
 } from './modules/note/infrastructure/go-engine-note-exporter';
@@ -67,6 +73,21 @@ export async function createC3App(): Promise<C3AppContext> {
     const idempotencyStore = new PrismaIdempotencyStore(prismaService);
     const noteRepository = new PrismaNoteRepository(prismaService);
     const noteImportRepository = new PrismaNoteImportRepository(prismaService);
+    const attachmentRepository = new PrismaAttachmentRepository(prismaService);
+
+    const objectStorage: ObjectStoragePort =
+      cfg.s3Bucket !== ''
+        ? new S3ObjectStorage({
+            endpoint: cfg.s3Endpoint || undefined,
+            publicEndpoint: cfg.s3PublicEndpoint || undefined,
+            region: cfg.s3Region,
+            bucket: cfg.s3Bucket,
+            accessKeyId: cfg.s3AccessKey,
+            secretAccessKey: cfg.s3SecretKey,
+            forcePathStyle: cfg.s3ForcePathStyle,
+            log: log.child({ module: 'object-storage' }),
+          })
+        : new UnconfiguredObjectStorage();
 
     const goEngineConfigured = cfg.goEngineUrl !== '';
     const goEngineOpts = {
@@ -88,6 +109,8 @@ export async function createC3App(): Promise<C3AppContext> {
         noteExporter,
         noteImportRepository,
         noteImportWakeNotifier,
+        attachmentRepository,
+        objectStorage,
         idempotencyStore,
         prismaService,
       }),

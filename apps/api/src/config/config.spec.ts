@@ -174,4 +174,31 @@ describe('config', () => {
       /invalid boolean value/i,
     );
   });
+
+  test('validates S3 object storage settings and allows leaving S3 unconfigured', () => {
+    const defaultCfg = loadConfig({});
+    expect(defaultCfg.s3Endpoint).toBe('');
+    expect(defaultCfg.s3PublicEndpoint).toBe('');
+    expect(defaultCfg.s3Bucket).toBe('');
+
+    expect(() => loadConfig({ S3_ENDPOINT: 'ftp://minio:9000' })).toThrow('http or https');
+    expect(() => loadConfig({ S3_PUBLIC_ENDPOINT: 'not-a-url' })).toThrow('S3_PUBLIC_ENDPOINT');
+    expect(() => loadConfig({ S3_ENDPOINT: 'http://localhost:9000' })).toThrow(
+      'S3_BUCKET, S3_ACCESS_KEY, and S3_SECRET_KEY',
+    );
+
+    const cfg = loadConfig({
+      S3_ENDPOINT: 'http://minio:9000///',
+      S3_PUBLIC_ENDPOINT: 'http://localhost:9000/',
+      S3_REGION: 'us-east-1',
+      S3_BUCKET: 'c3-attachments',
+      S3_ACCESS_KEY: 'access-key',
+      S3_SECRET_KEY: 'secret-key',
+      S3_FORCE_PATH_STYLE: 'true',
+    });
+    expect(cfg.s3Endpoint).toBe('http://minio:9000');
+    expect(cfg.s3PublicEndpoint).toBe('http://localhost:9000');
+    expect(cfg.s3Bucket).toBe('c3-attachments');
+    expect(cfg.s3ForcePathStyle).toBe(true);
+  });
 });

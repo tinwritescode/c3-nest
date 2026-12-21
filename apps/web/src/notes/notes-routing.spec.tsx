@@ -1,5 +1,10 @@
-import { handleGetNote, handleListNotes, problemResponse } from '@c3/api-contract/msw';
-import { aNote, aNotePage, test } from '@c3/web-data-access/testing';
+import {
+  handleGetNote,
+  handleListNoteAttachments,
+  handleListNotes,
+  problemResponse,
+} from '@c3/api-contract/msw';
+import { anAttachment, aNote, aNotePage, test } from '@c3/web-data-access/testing';
 import { delay, HttpResponse } from 'msw';
 import { expect } from 'vitest';
 
@@ -77,6 +82,7 @@ test('pending UI does not flash for fast responses', async ({ api }) => {
 
   api.use(
     handleListNotes({ body: aNotePage([fastNote, slowNote]) }),
+    handleListNoteAttachments({ body: { items: [] } }),
     handleGetNote(async ({ params }) => {
       if (params.id === EXISTING_ID) {
         await delay(10);
@@ -124,12 +130,25 @@ test('a Vietnamese Note page stays in Vietnamese', async ({ api }) => {
         version: 2,
       }),
     }),
+    handleListNoteAttachments({
+      body: {
+        items: [
+          anAttachment({
+            note_id: EXISTING_ID,
+            filename: 'hoa-don.pdf',
+            content_type: 'application/pdf',
+          }),
+        ],
+      },
+    }),
   );
 
   const screen = await renderApp(`/vi/notes/${EXISTING_ID}`);
 
   await expect.element(screen.getByRole('heading', { name: 'Danh sách mua sắm' })).toBeVisible();
   await expect.element(screen.getByText('Phiên bản 2')).toBeVisible();
+  await expect.element(screen.getByRole('heading', { name: 'Tệp đính kèm' })).toBeVisible();
+  await expect.element(screen.getByText('hoa-don.pdf')).toBeVisible();
   await expect
     .element(screen.getByRole('link', { name: 'Quay lại danh sách ghi chú' }))
     .toHaveAttribute('href', '/vi/notes');
