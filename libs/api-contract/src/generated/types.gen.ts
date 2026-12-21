@@ -48,6 +48,87 @@ export type PrincipalResponseDto = {
     role: string;
 };
 
+export type NoteEventDto = {
+    /**
+     * Note Event emitted when a Note is created
+     */
+    type: 'note.created';
+    note: {
+        /**
+         * Unique note UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Short title of the note
+         */
+        title: string;
+        /**
+         * Optional markdown or plain-text body
+         */
+        body: string;
+        /**
+         * Monotonic optimistic concurrency version
+         */
+        version: number;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+} | {
+    /**
+     * Note Event emitted when a Note is updated to a new Note Version
+     */
+    type: 'note.updated';
+    note: {
+        /**
+         * Unique note UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Short title of the note
+         */
+        title: string;
+        /**
+         * Optional markdown or plain-text body
+         */
+        body: string;
+        /**
+         * Monotonic optimistic concurrency version
+         */
+        version: number;
+        /**
+         * UTC creation timestamp
+         */
+        created_at: string;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+} | {
+    /**
+     * Note Event emitted when a Note is deleted
+     */
+    type: 'note.deleted';
+    /**
+     * UUID of the deleted Note
+     */
+    note_id: string;
+};
+
 export type CursorNotePageResponseDto = {
     /**
      * Items in the current page
@@ -848,6 +929,43 @@ export type CreateNoteResponses = {
 };
 
 export type CreateNoteResponse = CreateNoteResponses[keyof CreateNoteResponses];
+
+export type StreamNoteEventsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/notes/events';
+};
+
+export type StreamNoteEventsErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type StreamNoteEventsError = StreamNoteEventsErrors[keyof StreamNoteEventsErrors];
+
+export type StreamNoteEventsResponses = {
+    /**
+     * Server-Sent Events stream of Note Events scoped to the authenticated Owner
+     */
+    200: NoteEventDto;
+};
+
+export type StreamNoteEventsResponse = StreamNoteEventsResponses[keyof StreamNoteEventsResponses];
 
 export type ExportNotesCsvData = {
     body?: never;

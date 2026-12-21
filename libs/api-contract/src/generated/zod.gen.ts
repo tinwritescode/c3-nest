@@ -23,6 +23,37 @@ export const zPrincipalResponseDto = z.object({
     role: z.string()
 });
 
+export const zNoteEventDto = z.union([
+    z.object({
+        type: z.literal('note.created'),
+        note: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            title: z.string(),
+            body: z.string(),
+            version: z.int().gte(-9007199254740991).lte(9007199254740991),
+            created_at: z.string(),
+            updated_at: z.string()
+        })
+    }),
+    z.object({
+        type: z.literal('note.updated'),
+        note: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            title: z.string(),
+            body: z.string(),
+            version: z.int().gte(-9007199254740991).lte(9007199254740991),
+            created_at: z.string(),
+            updated_at: z.string()
+        })
+    }),
+    z.object({
+        type: z.literal('note.deleted'),
+        note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    })
+]);
+
 export const zCursorNotePageResponseDto = z.object({
     items: z.array(z.object({
         id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
@@ -249,6 +280,11 @@ export const zCreateNoteHeaders = z.object({
 });
 
 export const zCreateNoteResponse = zNoteResponseDto;
+
+/**
+ * Server-Sent Events stream of Note Events scoped to the authenticated Owner
+ */
+export const zStreamNoteEventsResponse = zNoteEventDto;
 
 /**
  * RFC 4180 CSV stream of notes
