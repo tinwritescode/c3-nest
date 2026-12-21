@@ -186,3 +186,87 @@ test('enforces allowed types, 10 MB file size, and 10 Attachments per Note limit
   ).toBeVisible();
   expect(problems).toEqual([]);
 });
+
+test('removing an Attachment preserves Note Version and deletes its MinIO object; deleting a Note removes its Attachments and MinIO objects', async ({
+  owner,
+  page,
+}) => {
+  const problems = pageProblems(page);
+  const [note] = await seedNotes(owner, [
+    { title: 'Cleanup Spec', body: 'Remove attachment and delete note' },
+  ]);
+  if (!note) {
+    throw new Error('expected seeded note');
+  }
+
+  await page.goto(`/notes/${note.id}`);
+  await page.getByLabel('Attach files').setInputFiles([
+    { name: 'pixel.png', mimeType: 'image/png', buffer: TINY_PNG },
+    { name: 'keep-until-note-delete.txt', mimeType: 'text/plain', buffer: Buffer.from('bye!') },
+  ]);
+
+  await expect(page.getByText('pixel.png')).toBeVisible();
+  await expect(page.getByText('keep-until-note-delete.txt')).toBeVisible();
+  await expect(page.getByText('2 of 10')).toBeVisible();
+
+  // Capture valid presigned GET URLs for both objects before deletion so we can prove MinIO deletes them.
+  const imageItem = page.getByRole('listitem').filter({ hasText: 'pixel.png' });
+  await imageItem.getByRole('button', { name: 'View' }).click();
+  const signedImageHref = await imageItem
+    .getByRole('link', { name: 'Open pixel.png' })
+    .getAttribute('href');
+  expect(signedImageHref).toBeTruthy();
+  if (signedImageHref === null) {
+    throw new Error('expected presigned image URL');
+  }
+  expect((await fetch(signedImageHref)).status).toBe(200);
+
+  const textItem = page.getByRole('listitem').filter({ hasText: 'keep-until-note-delete.txt' });
+  await textItem.getByRole('button', { name: 'View' }).click();
+  const signedTextHref = await textItem
+    .getByRole('link', { name: 'Open keep-until-note-delete.txt' })
+    .getAttribute('href');
+  expect(signedTextHref).toBeTruthy();
+  if (signedTextHref === null) {
+    throw new Error('expected presigned text URL');
+  }
+  expect((await fetch(signedTextHref)).status).toBe(200);
+
+  // Cancel removal first -> Attachment stays.
+  await imageItem.getByRole('button', { name: 'Remove pixel.png' }).click();
+  const removeDialog = page.getByRole('alertdialog');
+  await expect(removeDialog).toBeVisible();
+  await removeDialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect(removeDialog).toBeHidden();
+  await expect(page.getByText('pixel.png', { exact: true })).toBeVisible();
+
+  // Confirm removal -> Attachment disappears, Note Version stays 1, MinIO object is deleted in background.
+  await imageItem.getByRole('button', { name: 'Remove pixel.png' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Remove Attachment' }).click();
+
+  await expect(page.getByText('pixel.png', { exact: true })).toBeHidden();
+  await expect(page.getByText('1 of 10')).toBeVisible();
+  await expect(page.getByText('Version 1')).toBeVisible();
+
+  const { data: noteAfterRemove } = await getNote({
+    client: owner.api,
+    path: { id: note.id },
+    throwOnError: true,
+  });
+  expect(noteAfterRemove.version).toBe(1);
+
+  await expect.poll(async () => (await fetch(signedImageHref)).status).toBe(404);
+
+  // Reload to prove removal persisted in Postgres.
+  await page.reload();
+  await expect(page.getByText('pixel.png')).toBeHidden();
+  await expect(page.getByText('keep-until-note-delete.txt')).toBeVisible();
+
+  // Delete the Note -> Note disappears and the remaining Attachment's MinIO object is deleted in background.
+  await page.getByRole('button', { name: 'Delete', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Delete Note' }).click();
+  await expect(page).toHaveURL('/notes');
+
+  await expect.poll(async () => (await fetch(signedTextHref)).status).toBe(404);
+  expect(problems).toEqual([]);
+});
