@@ -2,11 +2,13 @@ import type { NoteResponseDto } from '@c3/api-contract';
 import { getNoteOptions, getNoteQueryKey } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
+import { useNoteEventListener } from '@c3/web-data-access/note-events';
 import { getLocale, m } from '@c3/web-i18n';
+import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
 import { Skeleton } from '@c3/web-ui/skeleton';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
 import { clearEditNoteDraft, useStoredEditNoteDraft } from './edit-note-draft';
 import { useDeleteNote } from './use-delete-note';
@@ -39,6 +41,29 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
   const [editModeOverride, setEditModeOverride] = useState<boolean | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteFailure, setDeleteFailure] = useState<ApiFailure | undefined>(undefined);
+  const [deletedRemotely, setDeletedRemotely] = useState(false);
+  const deletedRemotelyRef = useRef(false);
+
+  useEffect(() => {
+    deletedRemotelyRef.current = deletedRemotely;
+  }, [deletedRemotely]);
+
+  useNoteEventListener((event) => {
+    if (event.type === 'note.deleted' && event.note_id === noteId) {
+      setDeletedRemotely(true);
+    }
+  });
+
+  useEffect(
+    () => () => {
+      if (deletedRemotelyRef.current) {
+        queryClient.removeQueries({
+          queryKey: getNoteQueryKey({ client, path: { id: noteId } }),
+        });
+      }
+    },
+    [client, noteId, queryClient],
+  );
 
   const isEditing = editModeOverride ?? storedDraft !== undefined;
 
@@ -90,33 +115,42 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
             ) : null}
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {!isEditing ? (
+        {!deletedRemotely || isEditing ? (
+          <div className="flex shrink-0 items-center gap-2">
+            {!isEditing ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditModeOverride(true);
+                }}
+              >
+                {m.note_detail_edit_button()}
+              </Button>
+            ) : null}
             <Button
               type="button"
-              variant="outline"
+              variant="destructive"
               size="sm"
+              disabled={deleteNote.isPending}
               onClick={() => {
-                setEditModeOverride(true);
+                setDeleteFailure(undefined);
+                setDeleteDialogOpen(true);
               }}
             >
-              {m.note_detail_edit_button()}
+              {m.note_detail_delete_button()}
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            disabled={deleteNote.isPending}
-            onClick={() => {
-              setDeleteFailure(undefined);
-              setDeleteDialogOpen(true);
-            }}
-          >
-            {m.note_detail_delete_button()}
-          </Button>
-        </div>
+          </div>
+        ) : null}
       </header>
+
+      {deletedRemotely && !isEditing ? (
+        <Alert variant="destructive">
+          <AlertTitle>{m.note_detail_deleted_remotely_title()}</AlertTitle>
+          <AlertDescription>{m.note_detail_deleted_remotely_description()}</AlertDescription>
+        </Alert>
+      ) : null}
 
       {isEditing ? (
         <Suspense fallback={<NoteEditorPending />}>

@@ -23,8 +23,9 @@ test('the output for Vercel renders the Notes on the server and starts in the br
     });
     await page.clock.install();
 
-    const response = await page.goto('/notes', { waitUntil: 'networkidle' });
+    const response = await page.goto('/notes', { waitUntil: 'load' });
     expect(await response?.text()).toContain('Groceries');
+    await expect(page.getByText('Groceries')).toBeVisible();
 
     // Only a page whose scripts run refetches the list.
     await seedNotes(owner, [{ title: 'Written on another device' }]);

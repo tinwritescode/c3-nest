@@ -904,6 +904,138 @@
         ]
       }
     },
+    "/api/v1/notes/events": {
+      "get": {
+        "description": "Streams Note Events (note.created, note.updated with the new Note Version, note.deleted) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.",
+        "operationId": "stream-note-events",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream of Note Events scoped to the authenticated Owner",
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/NoteEventDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Stream live Note Events (Server-Sent Events)",
+        "tags": [
+          "Notes",
+          "C3 TS Extension"
+        ]
+      }
+    },
     "/api/v1/notes/export.csv": {
       "get": {
         "description": "Streams all notes owned by the authenticated principal as text/csv. Delegates to go-engine (X-Export-Engine: go) when GO_ENGINE_URL is configured for O(1) streaming memory, or falls back to InProcessNoteExporter (X-Export-Engine: ts).",
@@ -3263,6 +3395,168 @@
         "required": [
           "user_id",
           "role"
+        ]
+      },
+      "NoteEventDto": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "note.created",
+                "description": "Note Event emitted when a Note is created",
+                "example": "note.created"
+              },
+              "note": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique note UUID",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier",
+                    "example": "demo"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Short title of the note",
+                    "example": "Master NestJS SoC"
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "Optional markdown or plain-text body",
+                    "example": "Use battle-tested libraries behind clean seams."
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Monotonic optimistic concurrency version",
+                    "example": 1
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp",
+                    "example": "2026-12-15T14:00:00Z"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "description": "UTC last update timestamp",
+                    "example": "2026-12-15T14:00:00Z"
+                  }
+                },
+                "required": [
+                  "id",
+                  "owner_id",
+                  "title",
+                  "body",
+                  "version",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "note"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "note.updated",
+                "description": "Note Event emitted when a Note is updated to a new Note Version",
+                "example": "note.updated"
+              },
+              "note": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique note UUID",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier",
+                    "example": "demo"
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Short title of the note",
+                    "example": "Master NestJS SoC"
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "Optional markdown or plain-text body",
+                    "example": "Use battle-tested libraries behind clean seams."
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Monotonic optimistic concurrency version",
+                    "example": 1
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC creation timestamp",
+                    "example": "2026-12-15T14:00:00Z"
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "description": "UTC last update timestamp",
+                    "example": "2026-12-15T14:00:00Z"
+                  }
+                },
+                "required": [
+                  "id",
+                  "owner_id",
+                  "title",
+                  "body",
+                  "version",
+                  "created_at",
+                  "updated_at"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "note"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "note.deleted",
+                "description": "Note Event emitted when a Note is deleted",
+                "example": "note.deleted"
+              },
+              "note_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the deleted Note",
+                "example": "550e8400-e29b-41d4-a716-446655440000"
+              }
+            },
+            "required": [
+              "type",
+              "note_id"
+            ]
+          }
         ]
       },
       "CursorNotePageResponseDto": {

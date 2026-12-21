@@ -1,7 +1,12 @@
-import { type DynamicModule, Module } from '@nestjs/common';
+import { type BeforeApplicationShutdown, type DynamicModule, Inject, Module } from '@nestjs/common';
 
 import { APP_LOGGER_TOKEN, type AppLogger } from '../../platform/logger/logger';
 
+import {
+  InMemoryNoteEventBus,
+  NOTE_EVENT_BUS_TOKEN,
+  type NoteEventBus,
+} from './domain/note-event.bus';
 import {
   InProcessNoteExporter,
   NOTE_CSV_EXPORTER_TOKEN,
@@ -24,13 +29,24 @@ export interface NoteModuleOptions {
   readonly exporter?: NoteCsvExporter | undefined;
   readonly importRepository?: NoteImportRepository | undefined;
   readonly importWakeNotifier?: NoteImportWakeNotifier | undefined;
+  readonly eventBus?: NoteEventBus | undefined;
 }
 
 @Module({})
-export class NoteModule {
+export class NoteModule implements BeforeApplicationShutdown {
+  constructor(
+    @Inject(NOTE_EVENT_BUS_TOKEN)
+    private readonly eventBus: NoteEventBus,
+  ) {}
+
+  beforeApplicationShutdown(): void {
+    this.eventBus.closeAll();
+  }
+
   static register(options: NoteModuleOptions): DynamicModule {
     const exporter = options.exporter ?? new InProcessNoteExporter(options.repository);
     const importRepository = options.importRepository ?? new MemoryNoteImportRepository();
+    const eventBus = options.eventBus ?? new InMemoryNoteEventBus();
 
     return {
       module: NoteModule,
@@ -53,10 +69,14 @@ export class NoteModule {
           useValue: options.importWakeNotifier,
         },
         {
+          provide: NOTE_EVENT_BUS_TOKEN,
+          useValue: eventBus,
+        },
+        {
           provide: NoteService,
-          inject: [NOTE_REPOSITORY_TOKEN, APP_LOGGER_TOKEN],
-          useFactory: (repo: NoteRepository, log: AppLogger) =>
-            new NoteService({ repo, log: log.child({ module: 'note' }) }),
+          inject: [NOTE_REPOSITORY_TOKEN, NOTE_EVENT_BUS_TOKEN, APP_LOGGER_TOKEN],
+          useFactory: (repo: NoteRepository, events: NoteEventBus, log: AppLogger) =>
+            new NoteService({ repo, events, log: log.child({ module: 'note' }) }),
         },
         {
           provide: NoteImportService,
@@ -73,7 +93,7 @@ export class NoteModule {
             }),
         },
       ],
-      exports: [NoteService, NoteImportService],
+      exports: [NoteService, NoteImportService, NOTE_EVENT_BUS_TOKEN],
     };
   }
 }

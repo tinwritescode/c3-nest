@@ -57,7 +57,7 @@ test('an expired session sends the Owner back to sign in with a return path', as
 }) => {
   await seedNotes(owner, [{ title: 'Groceries' }]);
   await page.clock.install();
-  await page.goto('/notes?view=list', { waitUntil: 'networkidle' });
+  await page.goto('/notes?view=list', { waitUntil: 'load' });
   await expect(page.getByText('Groceries')).toBeVisible();
 
   await page.context().clearCookies();
@@ -96,7 +96,7 @@ test('a tampered or expired cookie on SSR redirects straight to sign in', async 
 
 test('signing out clears the session and prevents returning to Notes', async ({ page, owner }) => {
   await seedNotes(owner, [{ title: 'Groceries' }]);
-  await page.goto('/notes', { waitUntil: 'networkidle' });
+  await page.goto('/notes', { waitUntil: 'load' });
   await expect(page.getByText('Groceries')).toBeVisible();
 
   await page.getByRole('button', { name: 'Sign out' }).click();

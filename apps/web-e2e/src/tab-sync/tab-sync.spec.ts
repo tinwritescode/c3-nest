@@ -8,8 +8,8 @@ test('creating a Note in one tab shows it in another open tab without reloading'
   const problems1 = pageProblems(tab1);
   const problems2 = pageProblems(tab2);
 
-  await tab1.goto('/notes', { waitUntil: 'networkidle' });
-  await tab2.goto('/notes', { waitUntil: 'networkidle' });
+  await tab1.goto('/notes', { waitUntil: 'load' });
+  await tab2.goto('/notes', { waitUntil: 'load' });
 
   await tab1.getByLabel('Title').fill('Synced across tabs');
   await tab1.getByLabel('Body').fill('Created in the first tab');
@@ -17,12 +17,12 @@ test('creating a Note in one tab shows it in another open tab without reloading'
 
   await expect(tab1.getByRole('heading', { name: 'Synced across tabs' })).toBeVisible();
   await expect(tab2.getByRole('heading', { name: 'Synced across tabs' })).toBeVisible();
-  await expect(tab2.getByText('Created in the first tab')).toBeVisible();
+  await expect(tab2.getByRole('listitem').getByText('Created in the first tab')).toBeVisible();
 
   // Opening the synced Note from the second tab reaches its persisted detail route.
   await tab2.getByRole('heading', { name: 'Synced across tabs' }).click();
   await expect(tab2).toHaveURL(/\/notes\/[\w-]+$/);
-  await expect(tab2.getByRole('heading', { name: 'Synced across tabs' })).toBeVisible();
+  await expect(tab2.getByRole('heading', { level: 1, name: 'Synced across tabs' })).toBeVisible();
   await expect(tab2.getByText('Created in the first tab')).toBeVisible();
 
   expect(problems1).toEqual([]);
@@ -40,8 +40,8 @@ test('signing out in one tab signs out another open tab and clears cached Notes'
   const problems1 = pageProblems(tab1);
   const problems2 = pageProblems(tab2);
 
-  await tab1.goto('/notes', { waitUntil: 'networkidle' });
-  await tab2.goto('/notes', { waitUntil: 'networkidle' });
+  await tab1.goto('/notes', { waitUntil: 'load' });
+  await tab2.goto('/notes', { waitUntil: 'load' });
 
   await expect(tab1.getByRole('heading', { name: 'Private across tabs' })).toBeVisible();
   await expect(tab2.getByRole('heading', { name: 'Private across tabs' })).toBeVisible();
