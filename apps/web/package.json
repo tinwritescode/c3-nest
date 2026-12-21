@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "node .output/server/index.mjs",
     "generate:routes": "node scripts/generate-routes.ts",
     "typecheck": "tsc --noEmit",
@@ -63,6 +64,26 @@
         "outputs": [
           "{projectRoot}/.output"
         ]
+      },
+      "build:vercel": {
+        "cache": true,
+        "dependsOn": [
+          "build"
+        ],
+        "inputs": [
+          "production",
+          "^production"
+        ],
+        "outputs": [
+          "{projectRoot}/.vercel/output"
+        ]
+      },
+      "docker-build": {
+        "command": "docker build -f apps/web/Dockerfile -t c3-nest-web .",
+        "options": {
+          "cwd": "{workspaceRoot}"
+        },
+        "cache": false
       },
       "lint": {
         "dependsOn": [
