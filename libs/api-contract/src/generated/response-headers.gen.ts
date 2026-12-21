@@ -481,3 +481,29 @@ export type GetNoteAttachmentDownloadUrlResponseHeaders = {
         'X-Request-Id': string;
     };
 };
+
+export type DeleteNoteAttachmentResponseHeaders = {
+    204: {
+        'X-Request-Id': string;
+    };
+    401: {
+        'X-Request-Id': string;
+    };
+    404: {
+        'X-Request-Id': string;
+    };
+    422: {
+        'X-Request-Id': string;
+    };
+    429: {
+        'X-Request-Id': string;
+        'Retry-After': string;
+        'X-RateLimit-Limit': string;
+    };
+    500: {
+        'X-Request-Id': string;
+    };
+    503: {
+        'X-Request-Id': string;
+    };
+};

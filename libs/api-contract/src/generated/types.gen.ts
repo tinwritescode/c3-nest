@@ -1712,3 +1712,57 @@ export type GetNoteAttachmentDownloadUrlResponses = {
 };
 
 export type GetNoteAttachmentDownloadUrlResponse = GetNoteAttachmentDownloadUrlResponses[keyof GetNoteAttachmentDownloadUrlResponses];
+
+export type DeleteNoteAttachmentData = {
+    body?: never;
+    path: {
+        /**
+         * Note UUID
+         */
+        noteId: string;
+        /**
+         * Attachment UUID
+         */
+        attachmentId: string;
+    };
+    query?: never;
+    url: '/api/v1/notes/{noteId}/attachments/{attachmentId}';
+};
+
+export type DeleteNoteAttachmentErrors = {
+    /**
+     * Unauthorized
+     */
+    401: UnauthorizedProblem;
+    /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
+     * Unprocessable Entity
+     */
+    422: UnprocessableEntityProblem;
+    /**
+     * Too Many Requests
+     */
+    429: TooManyRequestsProblem;
+    /**
+     * Internal Server Error
+     */
+    500: InternalServerErrorProblem;
+    /**
+     * Service Unavailable
+     */
+    503: ServiceUnavailableProblem;
+};
+
+export type DeleteNoteAttachmentError = DeleteNoteAttachmentErrors[keyof DeleteNoteAttachmentErrors];
+
+export type DeleteNoteAttachmentResponses = {
+    /**
+     * Attachment removed successfully
+     */
+    204: void;
+};
+
+export type DeleteNoteAttachmentResponse = DeleteNoteAttachmentResponses[keyof DeleteNoteAttachmentResponses];

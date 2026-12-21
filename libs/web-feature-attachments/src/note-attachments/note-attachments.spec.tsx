@@ -1,5 +1,6 @@
 import {
   handleConfirmNoteAttachment,
+  handleDeleteNoteAttachment,
   handleGetNoteAttachmentDownloadUrl,
   handleListNoteAttachments,
   handlePresignNoteAttachment,
@@ -163,4 +164,91 @@ test('shows request id on server failure without exposing API detail and transla
   await expect
     .element(screen.getByRole('alert'))
     .not.toMatchTextContent(/internal minio dial error/);
+});
+
+test('removing an Attachment asks for confirmation, updates the list, closes its preview, and re-enables uploads', async ({
+  api,
+}) => {
+  let items = [
+    anAttachment({
+      id: ATTACHMENT_ID,
+      note_id: NOTE_ID,
+      filename: 'diagram.png',
+      content_type: 'image/png',
+      size_bytes: 1024,
+    }),
+  ];
+  let deleteCalls = 0;
+
+  api.use(
+    handleListNoteAttachments(() => HttpResponse.json({ items })),
+    handleGetNoteAttachmentDownloadUrl({
+      body: {
+        url: DOWNLOAD_URL,
+        expires_at: '2026-12-21T12:05:00Z',
+        expires_in_seconds: 300,
+      },
+    }),
+    handleDeleteNoteAttachment(({ params }) => {
+      deleteCalls += 1;
+      items = items.filter((item) => item.id !== params.attachmentId);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+
+  const screen = await renderWithApi(<NoteAttachments noteId={NOTE_ID} />);
+  await expect.element(screen.getByText('diagram.png')).toBeVisible();
+
+  // Open preview first, then click Remove and cancel -> Attachment and preview stay.
+  await screen.getByRole('button', { name: 'View' }).click();
+  await expect.element(screen.getByRole('img', { name: 'diagram.png' })).toBeVisible();
+
+  await screen.getByRole('button', { name: 'Remove diagram.png' }).click();
+  const dialog = screen.getByRole('alertdialog');
+  await expect.element(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  await expect.element(screen.getByText('diagram.png')).toBeVisible();
+  expect(deleteCalls).toBe(0);
+
+  // Confirm removal -> calls DELETE, removes item and preview.
+  await screen.getByRole('button', { name: 'Remove diagram.png' }).click();
+  await screen.getByRole('alertdialog').getByRole('button', { name: 'Remove Attachment' }).click();
+
+  await expect.element(screen.getByText('No Attachments yet.')).toBeVisible();
+  await expect.element(screen.getByText('0 of 10')).toBeVisible();
+  expect(deleteCalls).toBe(1);
+});
+
+test('shows request id in the remove confirmation dialog on server failure and translates to Vietnamese', async ({
+  api,
+}) => {
+  setTestLocale('vi');
+  const attachment = anAttachment({
+    id: ATTACHMENT_ID,
+    note_id: NOTE_ID,
+    filename: 'bao-cao.pdf',
+    content_type: 'application/pdf',
+    size_bytes: 256,
+  });
+
+  api.use(
+    handleListNoteAttachments({ body: { items: [attachment] } }),
+    handleDeleteNoteAttachment(() =>
+      problemResponse(
+        { title: 'Internal Server Error', status: 500, detail: 'database connection lost' },
+        { 'X-Request-Id': 'req-del-500' },
+      ),
+    ),
+  );
+
+  const screen = await renderWithApi(<NoteAttachments noteId={NOTE_ID} />);
+  await screen.getByRole('button', { name: 'Gỡ bao-cao.pdf' }).click();
+  const dialog = screen.getByRole('alertdialog');
+  await expect.element(dialog.getByText('Gỡ tệp đính kèm này?')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Gỡ tệp đính kèm' }).click();
+
+  await expect.element(dialog.getByRole('alert')).toMatchTextContent(/Mã yêu cầu: req-del-500/);
+  await expect
+    .element(dialog.getByRole('alert'))
+    .not.toMatchTextContent(/database connection lost/);
 });

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -15,6 +16,7 @@ import {
 import {
   ApiCreatedResponse,
   ApiHeader,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
@@ -256,6 +258,48 @@ export class AttachmentController {
         expires_at: formatRfc3339Utc(signed.expiresAt),
         expires_in_seconds: signed.expiresInSeconds,
       };
+    } catch (err) {
+      throw this.mapDomainError(err);
+    }
+  }
+
+  @Delete(':attachmentId')
+  @TsExtension()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({
+    operationId: 'delete-note-attachment',
+    summary: 'Remove an Attachment from a Note',
+    description:
+      'Removes an Attachment owned by the authenticated principal without changing the Note Version, and deletes the stored object in the background.',
+  })
+  @ApiParam({
+    name: 'noteId',
+    description: 'Note UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiParam({
+    name: 'attachmentId',
+    description: 'Attachment UUID',
+    schema: { type: 'string', format: 'uuid' },
+    example: '660e8400-e29b-41d4-a716-446655440000',
+  })
+  @ApiNoContentResponse({ description: 'Attachment removed successfully' })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
+  async remove(
+    @CurrentPrincipal() principal: Principal,
+    @Param() params: AttachmentIdParamDto,
+    @Req() req: Request,
+  ): Promise<void> {
+    try {
+      const cancellation = getRequestCancellation(req);
+      await this.service.remove({
+        ownerId: parseOwnerId(principal.user_id),
+        noteId: params.noteId,
+        attachmentId: params.attachmentId,
+        signal: cancellation.signal,
+        timeoutMs: cancellation.timeoutMs,
+      });
     } catch (err) {
       throw this.mapDomainError(err);
     }
