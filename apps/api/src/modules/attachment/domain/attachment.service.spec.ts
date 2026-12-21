@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 
+import type { NoteEvent } from '../../note/domain/note-event';
+import { InMemoryNoteEventBus } from '../../note/domain/note-event.bus';
 import { NoteNotFoundError, parseOwnerId } from '../../note/domain/note.model';
 import { MemoryNoteRepository } from '../../note/domain/note.repository';
 import { NoteService } from '../../note/domain/note.service';
@@ -26,6 +28,7 @@ import { MemoryObjectStorage } from './object-storage.port';
 
 function createFixture(options?: { now?: () => Date; storage?: MemoryObjectStorage }) {
   const noteRepo = new MemoryNoteRepository();
+  const events = new InMemoryNoteEventBus();
   const attachmentRepo = new MemoryAttachmentRepository();
   const storage = options?.storage ?? new MemoryObjectStorage();
   const objectCleanup = new AttachmentObjectCleanup({
@@ -36,16 +39,18 @@ function createFixture(options?: { now?: () => Date; storage?: MemoryObjectStora
   const noteService = new NoteService({
     repo: noteRepo,
     attachmentCleanup: createNoteAttachmentCleanup({ attachmentRepo, objectCleanup }),
+    events,
     now: options?.now,
   });
   const service = new AttachmentService({
     attachmentRepo,
     noteRepo,
     storage,
+    events,
     objectCleanup,
     now: options?.now,
   });
-  return { noteRepo, noteService, attachmentRepo, storage, objectCleanup, service };
+  return { noteRepo, noteService, attachmentRepo, storage, events, objectCleanup, service };
 }
 
 describe('AttachmentService domain rules', () => {
@@ -514,5 +519,82 @@ describe('AttachmentService domain rules', () => {
     });
     await service.drainBackgroundCleanup();
     expect(await storage.headObject({ key: removable.attachment.storageKey })).toBeUndefined();
+  });
+
+  test('publishes attachment.added only once when confirmed ready and never on presign', async () => {
+    const { noteService, storage, events, service } = createFixture();
+    const note = await noteService.create({ ownerId: alice, title: 'Evented Note' });
+
+    const aliceEvents: NoteEvent[] = [];
+    const bobEvents: NoteEvent[] = [];
+    events.subscribe(alice, { onEvent: (event) => aliceEvents.push(event) });
+    events.subscribe(bob, { onEvent: (event) => bobEvents.push(event) });
+
+    // Presign creates a Pending Attachment -> must NOT emit attachment.added.
+    const { attachment } = await service.presign({
+      ownerId: alice,
+      noteId: note.id,
+      filename: 'diagram.png',
+      contentType: 'image/png',
+      sizeBytes: 4,
+    });
+    expect(aliceEvents).toEqual([]);
+
+    // Confirm fails while object is missing -> must NOT emit attachment.added.
+    await expect(
+      service.confirm({ ownerId: alice, noteId: note.id, attachmentId: attachment.id }),
+    ).rejects.toBeInstanceOf(AttachmentObjectMissingError);
+    expect(aliceEvents).toEqual([]);
+
+    // Upload object and confirm -> emits exactly one attachment.added event for Alice.
+    storage.putObject(attachment.storageKey, {
+      body: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+      contentType: 'image/png',
+    });
+    const ready = await service.confirm({
+      ownerId: alice,
+      noteId: note.id,
+      attachmentId: attachment.id,
+    });
+    expect(aliceEvents).toHaveLength(1);
+    expect(aliceEvents[0]).toEqual({
+      type: 'attachment.added',
+      ownerId: alice,
+      attachment: ready,
+    });
+    expect(bobEvents).toEqual([]);
+
+    // Idempotent second confirm must NOT emit a duplicate attachment.added event.
+    await service.confirm({ ownerId: alice, noteId: note.id, attachmentId: attachment.id });
+    expect(aliceEvents).toHaveLength(1);
+
+    // Removing a ready Attachment emits attachment.removed for Alice only.
+    await service.remove({ ownerId: alice, noteId: note.id, attachmentId: attachment.id });
+    expect(aliceEvents).toHaveLength(2);
+    expect(aliceEvents[1]).toEqual({
+      type: 'attachment.removed',
+      ownerId: alice,
+      noteId: note.id,
+      attachmentId: attachment.id,
+    });
+    expect(bobEvents).toEqual([]);
+
+    // Removing an unconfirmed Pending Attachment must NOT emit attachment.removed.
+    const pendingOnly = await service.presign({
+      ownerId: alice,
+      noteId: note.id,
+      filename: 'abandoned.txt',
+      contentType: 'text/plain',
+      sizeBytes: 3,
+    });
+    await service.remove({
+      ownerId: alice,
+      noteId: note.id,
+      attachmentId: pendingOnly.attachment.id,
+    });
+    expect(aliceEvents).toHaveLength(2);
+
+    // Note Version stays 1 (ADR 0010).
+    expect((await noteService.get({ ownerId: alice, id: note.id })).version).toBe(1);
   });
 });

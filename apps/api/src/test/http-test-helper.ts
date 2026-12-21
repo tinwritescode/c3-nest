@@ -142,6 +142,7 @@ export async function startTestServer(
       noteExporter: options.noteExporter,
       noteImportRepository: options.noteImportRepository,
       noteImportWakeNotifier: options.noteImportWakeNotifier,
+      noteImportEventSource: options.noteImportEventSource,
       noteEventBus: options.noteEventBus,
       attachmentRepository: options.attachmentRepository,
       objectStorage: options.objectStorage,

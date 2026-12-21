@@ -11,6 +11,7 @@ import {
 } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
+import { useNoteEventListener } from '@c3/web-data-access/note-events';
 import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
@@ -68,6 +69,20 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
     undefined,
   );
   const [removeFailure, setRemoveFailure] = useState<ApiFailure | undefined>(undefined);
+
+  useNoteEventListener((event) => {
+    if (event.type === 'attachment.removed' && event.note_id === noteId) {
+      setActiveLinks((prev) => {
+        if (prev[event.attachment_id] === undefined) {
+          return prev;
+        }
+        const next = { ...prev };
+        delete next[event.attachment_id];
+        return next;
+      });
+      setRemovingTarget((prev) => (prev?.id === event.attachment_id ? undefined : prev));
+    }
+  });
 
   const atLimit = attachments.length >= MAX_ATTACHMENTS_PER_NOTE;
   const isUploading = activeUpload !== undefined;

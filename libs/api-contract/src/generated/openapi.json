@@ -906,7 +906,7 @@
     },
     "/api/v1/notes/events": {
       "get": {
-        "description": "Streams Note Events (note.created, note.updated with the new Note Version, note.deleted) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.",
+        "description": "Streams Note Events (note.created, note.updated with the new Note Version, note.deleted, attachment.added, attachment.removed, import.finished) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.",
         "operationId": "stream-note-events",
         "parameters": [],
         "responses": {
@@ -3739,6 +3739,237 @@
             "required": [
               "type",
               "note_id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "attachment.added",
+                "description": "Note Event emitted when an Attachment is verified and confirmed ready",
+                "example": "attachment.added"
+              },
+              "attachment": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique attachment UUID",
+                    "example": "660e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "note_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "UUID of the Note this Attachment belongs to",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier",
+                    "example": "demo"
+                  },
+                  "filename": {
+                    "type": "string",
+                    "description": "Original filename of the attachment",
+                    "example": "diagram.png"
+                  },
+                  "content_type": {
+                    "type": "string",
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/webp",
+                      "image/gif",
+                      "application/pdf",
+                      "text/plain"
+                    ],
+                    "description": "Verified MIME type of the attachment",
+                    "example": "image/png"
+                  },
+                  "size_bytes": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Verified size in bytes",
+                    "example": 24576
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "ready"
+                    ],
+                    "description": "Attachment lifecycle state (ready when emitted)",
+                    "example": "ready"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC timestamp when the upload was presigned",
+                    "example": "2026-12-21T12:00:00Z"
+                  },
+                  "confirmed_at": {
+                    "description": "UTC timestamp when the stored object was verified and marked ready",
+                    "example": "2026-12-21T12:00:02Z",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "description": "UTC last update timestamp",
+                    "example": "2026-12-21T12:00:02Z"
+                  }
+                },
+                "required": [
+                  "id",
+                  "note_id",
+                  "owner_id",
+                  "filename",
+                  "content_type",
+                  "size_bytes",
+                  "status",
+                  "created_at",
+                  "confirmed_at",
+                  "updated_at"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "attachment"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "attachment.removed",
+                "description": "Note Event emitted when an Attachment is removed from a Note",
+                "example": "attachment.removed"
+              },
+              "note_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the Note the removed Attachment belonged to",
+                "example": "550e8400-e29b-41d4-a716-446655440000"
+              },
+              "attachment_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the removed Attachment",
+                "example": "660e8400-e29b-41d4-a716-446655440000"
+              }
+            },
+            "required": [
+              "type",
+              "note_id",
+              "attachment_id"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": {
+                "type": "string",
+                "const": "import.finished",
+                "description": "Note Event emitted when a background Note Import Job completes or fails",
+                "example": "import.finished"
+              },
+              "job": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "Unique import job UUID",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
+                  },
+                  "owner_id": {
+                    "type": "string",
+                    "description": "Authenticated owner subject identifier",
+                    "example": "demo"
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "pending",
+                      "processing",
+                      "completed",
+                      "failed"
+                    ],
+                    "description": "Outbox job lifecycle state updated by the Go worker pool",
+                    "example": "pending"
+                  },
+                  "total_items": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Total number of notes queued in this import batch",
+                    "example": 100
+                  },
+                  "imported_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Number of notes atomically copied into PostgreSQL via pgx.CopyFrom",
+                    "example": 100
+                  },
+                  "error_message": {
+                    "description": "Validation or execution error detail when status is failed",
+                    "type": "string"
+                  },
+                  "created_at": {
+                    "type": "string",
+                    "description": "UTC timestamp when the import job was enqueued",
+                    "example": "2026-12-17T14:00:00Z"
+                  },
+                  "started_at": {
+                    "description": "UTC timestamp when a Go worker claimed the job (null while pending)",
+                    "example": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "completed_at": {
+                    "description": "UTC timestamp when the job completed or failed (null until terminal)",
+                    "example": null,
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "updated_at": {
+                    "type": "string",
+                    "description": "UTC timestamp of the last job status update",
+                    "example": "2026-12-17T14:00:00Z"
+                  }
+                },
+                "required": [
+                  "id",
+                  "owner_id",
+                  "status",
+                  "total_items",
+                  "imported_count",
+                  "created_at",
+                  "started_at",
+                  "completed_at",
+                  "updated_at"
+                ]
+              }
+            },
+            "required": [
+              "type",
+              "job"
             ]
           }
         ]

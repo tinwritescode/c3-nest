@@ -307,7 +307,7 @@ export class NoteController {
     operationId: 'stream-note-events',
     summary: 'Stream live Note Events (Server-Sent Events)',
     description:
-      'Streams Note Events (note.created, note.updated with the new Note Version, note.deleted) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.',
+      'Streams Note Events (note.created, note.updated with the new Note Version, note.deleted, attachment.added, attachment.removed, import.finished) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.',
   })
   @ApiOkResponse({
     description: 'Server-Sent Events stream of Note Events scoped to the authenticated Owner',

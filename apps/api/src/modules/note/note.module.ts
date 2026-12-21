@@ -1,4 +1,11 @@
-import { type BeforeApplicationShutdown, type DynamicModule, Inject, Module } from '@nestjs/common';
+import {
+  type BeforeApplicationShutdown,
+  type DynamicModule,
+  Inject,
+  Module,
+  type OnModuleInit,
+  Optional,
+} from '@nestjs/common';
 
 import { APP_LOGGER_TOKEN, type AppLogger } from '../../platform/logger/logger';
 
@@ -14,8 +21,10 @@ import {
 } from './domain/note-export.port';
 import {
   MemoryNoteImportRepository,
+  NOTE_IMPORT_EVENT_SOURCE_TOKEN,
   NOTE_IMPORT_REPOSITORY_TOKEN,
   NOTE_IMPORT_WAKE_NOTIFIER_TOKEN,
+  type NoteImportEventSource,
   type NoteImportRepository,
   type NoteImportWakeNotifier,
 } from './domain/note-import.repository';
@@ -31,19 +40,38 @@ export interface NoteModuleOptions {
   readonly exporter?: NoteCsvExporter | undefined;
   readonly importRepository?: NoteImportRepository | undefined;
   readonly importWakeNotifier?: NoteImportWakeNotifier | undefined;
+  readonly importEventSource?: NoteImportEventSource | undefined;
   readonly attachmentCleanup?: NoteAttachmentCleanupPort | undefined;
   readonly eventBus?: NoteEventBus | undefined;
 }
 
 @Module({})
-export class NoteModule implements BeforeApplicationShutdown {
+export class NoteModule implements OnModuleInit, BeforeApplicationShutdown {
   constructor(
     @Inject(NOTE_EVENT_BUS_TOKEN)
     private readonly eventBus: NoteEventBus,
+    @Optional()
+    @Inject(NOTE_IMPORT_EVENT_SOURCE_TOKEN)
+    private readonly importEventSource?: NoteImportEventSource,
   ) {}
 
-  beforeApplicationShutdown(): void {
+  async onModuleInit(): Promise<void> {
+    if (this.importEventSource) {
+      await this.importEventSource.start((job) => {
+        this.eventBus.publish({
+          type: 'import.finished',
+          ownerId: job.ownerId,
+          job,
+        });
+      });
+    }
+  }
+
+  async beforeApplicationShutdown(): Promise<void> {
     this.eventBus.closeAll();
+    if (this.importEventSource) {
+      await this.importEventSource.stop();
+    }
   }
 
   static register(options: NoteModuleOptions): DynamicModule {
@@ -70,6 +98,10 @@ export class NoteModule implements BeforeApplicationShutdown {
         {
           provide: NOTE_IMPORT_WAKE_NOTIFIER_TOKEN,
           useValue: options.importWakeNotifier,
+        },
+        {
+          provide: NOTE_IMPORT_EVENT_SOURCE_TOKEN,
+          useValue: options.importEventSource,
         },
         {
           provide: NOTE_ATTACHMENT_CLEANUP_TOKEN,

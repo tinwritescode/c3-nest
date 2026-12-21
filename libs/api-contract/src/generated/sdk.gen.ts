@@ -79,7 +79,7 @@ export const createNote = <ThrowOnError extends boolean = false>(options: Option
 /**
  * Stream live Note Events (Server-Sent Events)
  *
- * Streams Note Events (note.created, note.updated with the new Note Version, note.deleted) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.
+ * Streams Note Events (note.created, note.updated with the new Note Version, note.deleted, attachment.added, attachment.removed, import.finished) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.
  */
 export const streamNoteEvents = <ThrowOnError extends boolean = false>(options?: Options<StreamNoteEventsData, ThrowOnError, StreamNoteEventsResponse>): Promise<ServerSentEventsResult<StreamNoteEventsResponses>> => (options?.client ?? client).sse.get<StreamNoteEventsResponses, StreamNoteEventsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

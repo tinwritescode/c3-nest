@@ -12,9 +12,10 @@ import {
   MemoryObjectStorage,
   type ObjectStoragePort,
 } from './modules/attachment/domain/object-storage.port';
-import type { NoteEventBus } from './modules/note/domain/note-event.bus';
+import { InMemoryNoteEventBus, type NoteEventBus } from './modules/note/domain/note-event.bus';
 import type { NoteCsvExporter } from './modules/note/domain/note-export.port';
 import type {
+  NoteImportEventSource,
   NoteImportRepository,
   NoteImportWakeNotifier,
 } from './modules/note/domain/note-import.repository';
@@ -46,6 +47,7 @@ export interface AppModuleOptions {
   readonly noteExporter?: NoteCsvExporter | undefined;
   readonly noteImportRepository?: NoteImportRepository | undefined;
   readonly noteImportWakeNotifier?: NoteImportWakeNotifier | undefined;
+  readonly noteImportEventSource?: NoteImportEventSource | undefined;
   readonly noteEventBus?: NoteEventBus | undefined;
   readonly attachmentRepository?: AttachmentRepository | undefined;
   readonly objectStorage?: ObjectStoragePort | undefined;
@@ -88,6 +90,7 @@ export class AppModule {
       });
     }
 
+    const noteEventBus = options.noteEventBus ?? new InMemoryNoteEventBus();
     const attachmentRepository = options.attachmentRepository ?? new MemoryAttachmentRepository();
     const objectStorage = options.objectStorage ?? new MemoryObjectStorage();
     const objectCleanup = new AttachmentObjectCleanup({
@@ -115,13 +118,15 @@ export class AppModule {
           exporter: options.noteExporter,
           importRepository: options.noteImportRepository,
           importWakeNotifier: options.noteImportWakeNotifier,
+          importEventSource: options.noteImportEventSource,
           attachmentCleanup: noteAttachmentCleanup,
-          eventBus: options.noteEventBus,
+          eventBus: noteEventBus,
         }),
         AttachmentModule.register({
           noteRepository: options.noteRepository,
           attachmentRepository,
           objectStorage,
+          eventBus: noteEventBus,
           objectCleanup,
           pendingTtlMs: options.cfg.attachmentPendingTtlMs,
           cleanupIntervalMs: options.cfg.attachmentCleanupIntervalMs,

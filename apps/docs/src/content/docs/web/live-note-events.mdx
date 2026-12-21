@@ -40,11 +40,16 @@ When an Owner creates, edits or deletes a Note on one device, their other signed
 
 `GET /api/v1/notes/events` requires `Authorization: Bearer <token>` and streams `text/event-stream` frames scoped strictly to `parseOwnerId(principal.user_id)`.
 
-| Event kind     | Payload                             | How the web cache applies it                                                                                    |
-| -------------- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `note.created` | `{ type: "note.created", note }`    | Prepends the Note to cached lists unless that Note id is already cached at the same or newer Note Version       |
-| `note.updated` | `{ type: "note.updated", note }`    | Updates cached lists and detail only when `event.note.version` is strictly greater than the cached Note Version |
-| `note.deleted` | `{ type: "note.deleted", note_id }` | Removes the Note from cached lists; evicts unobserved detail caches and notifies active read views              |
+| Event kind           | Payload                                                  | How the web cache applies it                                                                                                                                                |
+| -------------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `note.created`       | `{ type: "note.created", note }`                         | Prepends the Note to cached lists unless that Note id is already cached at the same or newer Note Version (or replaces a matching optimistic/unsynced placeholder in place) |
+| `note.updated`       | `{ type: "note.updated", note }`                         | Updates cached lists and detail only when `event.note.version` is strictly greater than the cached Note Version                                                             |
+| `note.deleted`       | `{ type: "note.deleted", note_id }`                      | Removes the Note from cached lists; evicts unobserved detail caches and notifies active read views                                                                          |
+| `attachment.added`   | `{ type: "attachment.added", attachment }`               | Appends the ready Attachment to an already-cached Attachment list without altering Note Version                                                                             |
+| `attachment.removed` | `{ type: "attachment.removed", note_id, attachment_id }` | Removes the Attachment from a cached Attachment list and closes any open preview link                                                                                       |
+| `import.finished`    | `{ type: "import.finished", job }`                       | Updates tracked Note Import Job queries and invalidates cached Note lists when `job.status === "completed"`                                                                 |
+
+See [Live Attachment and Import Note Events](/web/live-attachment-and-import-events/) for the PostgreSQL `LISTEN`/`NOTIFY` bridge and Attachment event guarantees.
 
 <Aside type="note" title="Why no replay store">
   The API emits no `id:` sequence numbers and ignores `Last-Event-ID`. Keeping no server-side replay

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { type AppLogger, createSilentLogger } from '../../../platform/logger/logger';
+import type { NoteEventPublisher } from '../../note/domain/note-event.bus';
 import {
   type NoteId,
   type OperationCancellation,
@@ -158,6 +159,7 @@ export class AttachmentService {
   private readonly attachmentRepo: AttachmentRepository;
   private readonly noteRepo: NoteRepository;
   private readonly storage: ObjectStoragePort;
+  private readonly events: NoteEventPublisher | undefined;
   private readonly objectCleanup: AttachmentObjectCleanup;
   private readonly pendingTtlMs: number;
   private readonly log: AppLogger;
@@ -167,6 +169,7 @@ export class AttachmentService {
     readonly attachmentRepo: AttachmentRepository;
     readonly noteRepo: NoteRepository;
     readonly storage: ObjectStoragePort;
+    readonly events?: NoteEventPublisher | undefined;
     readonly objectCleanup?: AttachmentObjectCleanup | undefined;
     readonly pendingTtlMs?: number | undefined;
     readonly log?: AppLogger | undefined;
@@ -175,6 +178,7 @@ export class AttachmentService {
     this.attachmentRepo = deps.attachmentRepo;
     this.noteRepo = deps.noteRepo;
     this.storage = deps.storage;
+    this.events = deps.events;
     this.log = deps.log ?? createSilentLogger();
     this.objectCleanup =
       deps.objectCleanup ??
@@ -335,6 +339,12 @@ export class AttachmentService {
       timeoutMs: cmd.timeoutMs,
     });
 
+    this.events?.publish({
+      type: 'attachment.added',
+      ownerId: confirmed.ownerId,
+      attachment: confirmed,
+    });
+
     this.log.info(
       {
         attachment_id: confirmed.id,
@@ -404,6 +414,15 @@ export class AttachmentService {
     });
 
     this.objectCleanup.enqueue([removed.storageKey]);
+
+    if (removed.status === 'ready') {
+      this.events?.publish({
+        type: 'attachment.removed',
+        ownerId: removed.ownerId,
+        noteId: removed.noteId,
+        attachmentId: removed.id,
+      });
+    }
 
     this.log.info(
       {

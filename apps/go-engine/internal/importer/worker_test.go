@@ -221,3 +221,126 @@ func TestWorkerAndExporterPostgreSQLIntegration(t *testing.T) {
 		t.Fatalf("expected 21 CSV lines (header + 20 notes), got %d", len(rows))
 	}
 }
+
+func TestWorkerNotifiesOnImportFinished(t *testing.T) {
+	dbURL := strings.TrimSpace(os.Getenv("TEST_DATABASE_URL"))
+	if dbURL == "" {
+		t.Skip("TEST_DATABASE_URL not set; skipping PostgreSQL NOTIFY integration test")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	pool, err := pgxpool.New(ctx, dbURL)
+	if err != nil {
+		t.Fatalf("connect pgxpool: %v", err)
+	}
+	defer pool.Close()
+
+	applyRepoMigrations(t, ctx, pool)
+
+	owner := "go-notify-test-" + uuid.NewString()
+	defer func() {
+		_, _ = pool.Exec(context.Background(), `DELETE FROM notes WHERE owner_id = $1`, owner)
+		_, _ = pool.Exec(context.Background(), `DELETE FROM note_import_jobs WHERE owner_id = $1`, owner)
+	}()
+
+	listenConn, err := pool.Acquire(ctx)
+	if err != nil {
+		t.Fatalf("acquire listen connection: %v", err)
+	}
+	defer listenConn.Release()
+
+	if _, err := listenConn.Exec(ctx, "LISTEN "+NoteImportFinishedChannel); err != nil {
+		t.Fatalf("LISTEN %s: %v", NoteImportFinishedChannel, err)
+	}
+
+	waitForJobNotification := func(expectedJobID string) ImportFinishedNotification {
+		t.Helper()
+		waitCtx, waitCancel := context.WithTimeout(ctx, 5*time.Second)
+		defer waitCancel()
+		for {
+			raw, err := listenConn.Conn().WaitForNotification(waitCtx)
+			if err != nil {
+				t.Fatalf("WaitForNotification for job %s: %v", expectedJobID, err)
+			}
+			var notif ImportFinishedNotification
+			if err := json.Unmarshal([]byte(raw.Payload), &notif); err != nil {
+				t.Fatalf("unmarshal notification payload %q: %v", raw.Payload, err)
+			}
+			if notif.ID == expectedJobID {
+				return notif
+			}
+		}
+	}
+
+	worker := NewWorker(Options{
+		Pool:            pool,
+		Log:             slog.New(slog.NewTextHandler(io.Discard, nil)),
+		Concurrency:     1,
+		PollInterval:    50 * time.Millisecond,
+		StaleJobTimeout: time.Minute,
+	})
+
+	// 1. Valid job commits imported notes and emits a `completed` NOTIFY inside the same transaction.
+	goodJobID := uuid.New()
+	goodPayload, _ := json.Marshal([]ImportItem{
+		{Title: "Notify Note 1", Body: "Body 1"},
+		{Title: "Notify Note 2", Body: "Body 2"},
+	})
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO note_import_jobs (id, owner_id, status, payload, total_items) VALUES ($1, $2, 'pending', $3::jsonb, 2)`,
+		goodJobID, owner, string(goodPayload),
+	); err != nil {
+		t.Fatalf("insert goodJob: %v", err)
+	}
+
+	if processed, err := worker.ProcessNext(ctx); err != nil || !processed {
+		t.Fatalf("ProcessNext goodJob: processed=%v err=%v", processed, err)
+	}
+	goodNotif := waitForJobNotification(goodJobID.String())
+	if goodNotif.OwnerID != owner || goodNotif.Status != "completed" || goodNotif.ImportedCount != 2 || goodNotif.TotalItems != 2 {
+		t.Fatalf("unexpected completed notification: %+v", goodNotif)
+	}
+	if goodNotif.CompletedAt == nil || *goodNotif.CompletedAt == "" {
+		t.Fatalf("expected non-empty completed_at in notification: %+v", goodNotif)
+	}
+	// Notes must already be visible in PostgreSQL the instant the notification arrives.
+	var visibleNotes int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM notes WHERE owner_id = $1`, owner).Scan(&visibleNotes); err != nil {
+		t.Fatalf("count visible notes: %v", err)
+	}
+	if visibleNotes != 2 {
+		t.Fatalf("expected 2 committed notes when notification arrived, got %d", visibleNotes)
+	}
+
+	// 2. Invalid job transitions to `failed` and emits a `failed` NOTIFY with its error message.
+	badJobID := uuid.New()
+	if _, err := pool.Exec(ctx,
+		`INSERT INTO note_import_jobs (id, owner_id, status, payload, total_items) VALUES ($1, $2, 'pending', '[]'::jsonb, 0)`,
+		badJobID, owner,
+	); err != nil {
+		t.Fatalf("insert badJob: %v", err)
+	}
+	if processed, err := worker.ProcessNext(ctx); err != nil || !processed {
+		t.Fatalf("ProcessNext badJob: processed=%v err=%v", processed, err)
+	}
+	badNotif := waitForJobNotification(badJobID.String())
+	if badNotif.OwnerID != owner || badNotif.Status != "failed" || badNotif.ErrorMessage == "" {
+		t.Fatalf("unexpected failed notification: %+v", badNotif)
+	}
+
+	// 3. Stale attempt leases must NOT emit notifications.
+	staleClaim := Job{ID: goodJobID.String(), OwnerID: owner, Attempt: 0}
+	if _, err := worker.executeCopyAndComplete(ctx, staleClaim, []ImportItem{{Title: "Dup", Body: "No"}}); !errors.Is(err, errLostJobOwnership) {
+		t.Fatalf("expected errLostJobOwnership, got %v", err)
+	}
+	if err := worker.markJobFailed(ctx, goodJobID.String(), 0, sanitizedExecutionErrorMessage); err != nil {
+		t.Fatalf("unexpected error on stale markJobFailed: %v", err)
+	}
+	quietCtx, quietCancel := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer quietCancel()
+	if unexpected, err := listenConn.Conn().WaitForNotification(quietCtx); err == nil {
+		t.Fatalf("expected no notification from stale attempt, got %+v", unexpected)
+	}
+}

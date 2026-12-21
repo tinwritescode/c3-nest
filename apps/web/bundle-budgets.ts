@@ -37,8 +37,9 @@ export default {
     // @c3/api-contract) on top of the shared design system, theme switcher, and offline
     // shell/IndexedDB persistence.
     '/notes/$noteId': 200,
-    // Bundles the CSV/JSON import parser and polling UI on top of the shared design system,
-    // theme switcher, and offline shell/IndexedDB persistence hooks.
-    '/notes/import': 195,
+    // Bundles the CSV/JSON import parser, polling UI, and live Note Events (including
+    // import.finished and Attachment event schemas in @c3/api-contract/zod) on top of the
+    // shared design system, theme switcher, and offline shell/IndexedDB persistence hooks.
+    '/notes/import': 196,
   },
 } satisfies Budgets;

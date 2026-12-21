@@ -20,8 +20,25 @@ const (
 	MaxImportItems                 = 5000
 	MaxNoteTitleRunes              = 120
 	MaxNoteBodyRunes               = 5000
+	NoteImportFinishedChannel      = "c3_note_import_finished"
+	maxNotifyErrorMessageRunes     = 1000
 	sanitizedExecutionErrorMessage = "bulk import failed due to an internal error"
 )
+
+// ImportFinishedNotification is the JSON payload emitted via PostgreSQL NOTIFY
+// inside the same transaction that transitions a Note Import Job to `completed` or `failed`.
+type ImportFinishedNotification struct {
+	ID            string  `json:"id"`
+	OwnerID       string  `json:"owner_id"`
+	Status        string  `json:"status"`
+	TotalItems    int     `json:"total_items"`
+	ImportedCount int     `json:"imported_count"`
+	ErrorMessage  string  `json:"error_message"`
+	CreatedAt     string  `json:"created_at"`
+	StartedAt     *string `json:"started_at"`
+	CompletedAt   *string `json:"completed_at"`
+	UpdatedAt     string  `json:"updated_at"`
+}
 
 var errLostJobOwnership = errors.New("import job lost processing ownership")
 
@@ -306,7 +323,8 @@ func (w *Worker) executeCopyAndComplete(ctx context.Context, job Job, items []Im
 		return 0, fmt.Errorf("copy notes: %w", err)
 	}
 
-	tag, err := tx.Exec(
+	var notif ImportFinishedNotification
+	err = tx.QueryRow(
 		ctx,
 		`UPDATE note_import_jobs
 		 SET status = 'completed',
@@ -314,16 +332,42 @@ func (w *Worker) executeCopyAndComplete(ctx context.Context, job Job, items []Im
 		     error_message = '',
 		     completed_at = NOW(),
 		     updated_at = NOW()
-		 WHERE id = $1::uuid AND status = 'processing' AND attempt = $3`,
+		 WHERE id = $1::uuid AND status = 'processing' AND attempt = $3
+		 RETURNING
+		     id::text,
+		     owner_id,
+		     status,
+		     total_items,
+		     imported_count,
+		     error_message,
+		     to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+		     to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+		     to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+		     to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 		job.ID,
 		int(copied),
 		job.Attempt,
+	).Scan(
+		&notif.ID,
+		&notif.OwnerID,
+		&notif.Status,
+		&notif.TotalItems,
+		&notif.ImportedCount,
+		&notif.ErrorMessage,
+		&notif.CreatedAt,
+		&notif.StartedAt,
+		&notif.CompletedAt,
+		&notif.UpdatedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, errLostJobOwnership
+	}
 	if err != nil {
 		return 0, fmt.Errorf("mark job completed: %w", err)
 	}
-	if tag.RowsAffected() != 1 {
-		return 0, errLostJobOwnership
+
+	if err := notifyImportFinished(ctx, tx, notif); err != nil {
+		return 0, fmt.Errorf("notify job completed: %w", err)
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -333,19 +377,84 @@ func (w *Worker) executeCopyAndComplete(ctx context.Context, job Job, items []Im
 }
 
 func (w *Worker) markJobFailed(ctx context.Context, jobID string, attempt int, message string) error {
-	_, err := w.pool.Exec(
+	tx, err := w.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer func() {
+		_ = tx.Rollback(ctx)
+	}()
+
+	var notif ImportFinishedNotification
+	err = tx.QueryRow(
 		ctx,
 		`UPDATE note_import_jobs
 		 SET status = 'failed',
 		     error_message = $2,
 		     completed_at = NOW(),
 		     updated_at = NOW()
-		 WHERE id = $1::uuid AND status = 'processing' AND attempt = $3`,
+		 WHERE id = $1::uuid AND status = 'processing' AND attempt = $3
+		 RETURNING
+		     id::text,
+		     owner_id,
+		     status,
+		     total_items,
+		     imported_count,
+		     error_message,
+		     to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+		     to_char(started_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+		     to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),
+		     to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
 		jobID,
 		message,
 		attempt,
+	).Scan(
+		&notif.ID,
+		&notif.OwnerID,
+		&notif.Status,
+		&notif.TotalItems,
+		&notif.ImportedCount,
+		&notif.ErrorMessage,
+		&notif.CreatedAt,
+		&notif.StartedAt,
+		&notif.CompletedAt,
+		&notif.UpdatedAt,
 	)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	if err := notifyImportFinished(ctx, tx, notif); err != nil {
+		return fmt.Errorf("notify job failed: %w", err)
+	}
+	return tx.Commit(ctx)
+}
+
+func notifyImportFinished(ctx context.Context, tx pgx.Tx, notif ImportFinishedNotification) error {
+	notif.ErrorMessage = truncateRunes(notif.ErrorMessage, maxNotifyErrorMessageRunes)
+	payload, err := json.Marshal(notif)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `SELECT pg_notify($1, $2)`, NoteImportFinishedChannel, string(payload))
 	return err
+}
+
+func truncateRunes(s string, max int) string {
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	count := 0
+	for i := range s {
+		if count == max {
+			return s[:i]
+		}
+		count++
+	}
+	return s
 }
 
 // ParseAndValidateItems enforces the exact same domain invariants as NestJS `NoteService`

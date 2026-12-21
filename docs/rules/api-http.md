@@ -137,3 +137,31 @@ streamEvents(@CurrentPrincipal() principal: Principal, @Req() req: Request, @Res
   this.eventBus.subscribe(ownerId, { onEvent: (event) => res.write(formatSseFrame(event)) });
 }
 ```
+
+## transactional-import-notifications
+
+Emit Note Import Job completion notifications (`pg_notify`) inside the same PostgreSQL transaction that commits the bulk-copied Notes and marks the job `completed` or `failed`, never outside the transaction or from a fenced stale attempt lease.
+
+**Reason:** Notifying before commit or outside the attempt-fenced update lets sibling devices refetch the Note list before the imported rows exist or react to rolled-back and stale worker attempts.
+
+**Enforcer:** `test:apps/go-engine/internal/importer/worker_test.go#TestWorkerNotifiesOnImportFinished`, `test:apps/api/src/modules/note/infrastructure/pg-note-import-event-source.spec.ts#bridges PostgreSQL NOTIFY payloads into Owner-scoped import.finished Note Events`
+
+**Bad**
+
+```go
+// Notifying outside the transaction or without verifying the attempt lease
+if err := tx.Commit(ctx); err != nil {
+	return 0, err
+}
+_, _ = w.pool.Exec(ctx, `SELECT pg_notify($1, $2)`, NoteImportFinishedChannel, payload)
+```
+
+**Good**
+
+```go
+// Same transaction: RETURNING verifies the attempt lease and pg_notify fires only on COMMIT.
+if err := notifyImportFinished(ctx, tx, notif); err != nil {
+	return 0, fmt.Errorf("notify job completed: %w", err)
+}
+return int(copied), tx.Commit(ctx)
+```

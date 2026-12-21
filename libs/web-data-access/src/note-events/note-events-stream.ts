@@ -1,9 +1,21 @@
 import { type NoteEventDto, streamNoteEvents } from '@c3/api-contract';
 import { zNoteEventDto } from '@c3/api-contract/zod';
 import { onlineManager } from '@tanstack/react-query';
+import type { z } from 'zod';
 
 import type { ApiClient } from '../api-client';
 import { retryAfterMs } from '../errors/retry-after';
+
+function toNoteEventDto(parsed: z.infer<typeof zNoteEventDto>): NoteEventDto {
+  if (parsed.type === 'import.finished') {
+    const { error_message, ...restJob } = parsed.job;
+    return {
+      type: 'import.finished',
+      job: error_message === undefined ? restJob : { ...restJob, error_message },
+    };
+  }
+  return parsed;
+}
 
 const DEFAULT_BASE_RECONNECT_MS = 500;
 const DEFAULT_MAX_RECONNECT_MS = 15_000;
@@ -149,7 +161,7 @@ export function connectNoteEventsStream({
           }
           const parsed = zNoteEventDto.safeParse(rawEvent);
           if (parsed.success) {
-            onEvent(parsed.data);
+            onEvent(toNoteEventDto(parsed.data));
           }
         }
       } catch {

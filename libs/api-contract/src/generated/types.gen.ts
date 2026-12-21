@@ -127,6 +127,113 @@ export type NoteEventDto = {
      * UUID of the deleted Note
      */
     note_id: string;
+} | {
+    /**
+     * Note Event emitted when an Attachment is verified and confirmed ready
+     */
+    type: 'attachment.added';
+    attachment: {
+        /**
+         * Unique attachment UUID
+         */
+        id: string;
+        /**
+         * UUID of the Note this Attachment belongs to
+         */
+        note_id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Original filename of the attachment
+         */
+        filename: string;
+        /**
+         * Verified MIME type of the attachment
+         */
+        content_type: 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif' | 'application/pdf' | 'text/plain';
+        /**
+         * Verified size in bytes
+         */
+        size_bytes: number;
+        /**
+         * Attachment lifecycle state (ready when emitted)
+         */
+        status: 'pending' | 'ready';
+        /**
+         * UTC timestamp when the upload was presigned
+         */
+        created_at: string;
+        /**
+         * UTC timestamp when the stored object was verified and marked ready
+         */
+        confirmed_at: string | null;
+        /**
+         * UTC last update timestamp
+         */
+        updated_at: string;
+    };
+} | {
+    /**
+     * Note Event emitted when an Attachment is removed from a Note
+     */
+    type: 'attachment.removed';
+    /**
+     * UUID of the Note the removed Attachment belonged to
+     */
+    note_id: string;
+    /**
+     * UUID of the removed Attachment
+     */
+    attachment_id: string;
+} | {
+    /**
+     * Note Event emitted when a background Note Import Job completes or fails
+     */
+    type: 'import.finished';
+    job: {
+        /**
+         * Unique import job UUID
+         */
+        id: string;
+        /**
+         * Authenticated owner subject identifier
+         */
+        owner_id: string;
+        /**
+         * Outbox job lifecycle state updated by the Go worker pool
+         */
+        status: 'pending' | 'processing' | 'completed' | 'failed';
+        /**
+         * Total number of notes queued in this import batch
+         */
+        total_items: number;
+        /**
+         * Number of notes atomically copied into PostgreSQL via pgx.CopyFrom
+         */
+        imported_count: number;
+        /**
+         * Validation or execution error detail when status is failed
+         */
+        error_message?: string;
+        /**
+         * UTC timestamp when the import job was enqueued
+         */
+        created_at: string;
+        /**
+         * UTC timestamp when a Go worker claimed the job (null while pending)
+         */
+        started_at: string | null;
+        /**
+         * UTC timestamp when the job completed or failed (null until terminal)
+         */
+        completed_at: string | null;
+        /**
+         * UTC timestamp of the last job status update
+         */
+        updated_at: string;
+    };
 };
 
 export type CursorNotePageResponseDto = {

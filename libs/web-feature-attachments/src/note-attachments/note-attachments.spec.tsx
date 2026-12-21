@@ -1,12 +1,15 @@
+import type { NoteEventDto } from '@c3/api-contract';
 import {
   handleConfirmNoteAttachment,
   handleDeleteNoteAttachment,
   handleGetNoteAttachmentDownloadUrl,
   handleListNoteAttachments,
   handlePresignNoteAttachment,
+  handleStreamNoteEvents,
   problemResponse,
 } from '@c3/api-contract/msw';
-import { anAttachment, renderWithApi, test } from '@c3/web-data-access/testing';
+import { NoteEventsProvider } from '@c3/web-data-access/note-events';
+import { anAttachment, API_URL, renderWithApi, test } from '@c3/web-data-access/testing';
 import { setTestLocale } from '@c3/web-i18n/testing';
 import { http, HttpResponse } from 'msw';
 import { expect } from 'vitest';
@@ -251,4 +254,90 @@ test('shows request id in the remove confirmation dialog on server failure and t
   await expect
     .element(dialog.getByRole('alert'))
     .not.toMatchTextContent(/database connection lost/);
+});
+
+test('updates Attachments live on attachment.added and attachment.removed Note Events', async ({
+  api,
+}) => {
+  const remoteAttachment = anAttachment({
+    id: ATTACHMENT_ID,
+    note_id: NOTE_ID,
+    filename: 'remote-photo.png',
+    content_type: 'image/png',
+    size_bytes: 2048,
+  });
+
+  const encoder = new TextEncoder();
+  let sendEvent: ((event: NoteEventDto) => void) | undefined;
+
+  api.use(
+    handleListNoteAttachments({ body: { items: [] } }, { baseUrl: API_URL }),
+    handleGetNoteAttachmentDownloadUrl(
+      {
+        body: {
+          url: DOWNLOAD_URL,
+          expires_at: '2026-12-21T12:05:00Z',
+          expires_in_seconds: 300,
+        },
+      },
+      { baseUrl: API_URL },
+    ),
+    handleStreamNoteEvents(
+      ({ request }) => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(': connected\n\n'));
+            sendEvent = (event) => {
+              controller.enqueue(
+                encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`),
+              );
+            };
+            request.signal.addEventListener(
+              'abort',
+              () => {
+                try {
+                  controller.close();
+                } catch {
+                  // Already closed.
+                }
+              },
+              { once: true },
+            );
+          },
+        });
+        return new HttpResponse(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        });
+      },
+      { baseUrl: API_URL },
+    ),
+  );
+
+  const screen = await renderWithApi(
+    <NoteEventsProvider baseReconnectDelayMs={20} maxReconnectDelayMs={50}>
+      <NoteAttachments noteId={NOTE_ID} />
+    </NoteEventsProvider>,
+  );
+
+  await expect.element(screen.getByText('No Attachments yet.')).toBeVisible();
+  await expect.poll(() => sendEvent).toBeDefined();
+
+  // Remote device confirms an Attachment -> appears live with count 1 of 10.
+  sendEvent?.({ type: 'attachment.added', attachment: remoteAttachment });
+  await expect.element(screen.getByText('remote-photo.png')).toBeVisible();
+  await expect.element(screen.getByText('1 of 10')).toBeVisible();
+
+  // Open preview, then receive attachment.removed -> disappears live and closes preview cleanly.
+  await screen.getByRole('button', { name: 'View' }).click();
+  await expect.element(screen.getByRole('link', { name: 'Open remote-photo.png' })).toBeVisible();
+
+  sendEvent?.({
+    type: 'attachment.removed',
+    note_id: NOTE_ID,
+    attachment_id: remoteAttachment.id,
+  });
+  await expect.element(screen.getByText('remote-photo.png')).not.toBeInTheDocument();
+  await expect.element(screen.getByText('No Attachments yet.')).toBeVisible();
+  await expect.element(screen.getByText('0 of 10')).toBeVisible();
 });

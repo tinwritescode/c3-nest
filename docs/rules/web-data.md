@@ -273,3 +273,40 @@ connectNoteEventsStream({
   },
 });
 ```
+
+## invalidate-notes-on-import-finished
+
+When an `import.finished` Note Event arrives with `status === 'completed'`, invalidate `listNotesQueryKey` instead of pushing bulk-imported Notes through the SSE stream, and update only already-cached Attachment lists for `attachment.added` and `attachment.removed` without changing any cached Note Version.
+
+**Reason:** A Note Import Job can insert up to 5,000 Notes via PostgreSQL COPY—far larger than an SSE frame or `pg_notify` payload—and seeding an unfetched Attachment cache from one `attachment.added` event would hide older Attachments already on that Note.
+
+**Enforcer:** `test:libs/web-data-access/src/note-events/apply-note-event.spec.ts#updates cached Attachments idempotently on attachment.added and attachment.removed without altering Note Version`, `test:libs/web-data-access/src/note-events/apply-note-event.spec.ts#invalidates the Note list on completed import.finished and updates tracked Note Import Job caches`
+
+**Bad**
+
+```ts
+case 'attachment.added':
+  // Overwrites or seeds an unfetched Attachment cache with a single item.
+  queryClient.setQueryData(listNoteAttachmentsQueryKey({ client, path: { noteId } }), {
+    items: [event.attachment],
+  });
+  return;
+```
+
+**Good**
+
+```ts
+case 'attachment.added':
+  queryClient.setQueryData(listNoteAttachmentsQueryKey({ client, path: { noteId } }), (current) => {
+    if (current === undefined || current.items.some((item) => item.id === event.attachment.id)) {
+      return current;
+    }
+    return { ...current, items: [...current.items, event.attachment] };
+  });
+  return;
+case 'import.finished':
+  if (event.job.status === 'completed') {
+    void queryClient.invalidateQueries({ queryKey: listNotesQueryKey({ client }) });
+  }
+  return;
+```
