@@ -65,6 +65,8 @@ describe('repo oxlint config', () => {
     ['local rules', 'hardcoded-string.tsx', 'c3(no-unlocalized-link)'],
     ['local rules', 'text-at-module-scope.ts', 'c3(locale-at-render)'],
     ['local rules', 'route-with-state.tsx', 'c3(route-files-compose)'],
+    ['observability rules', 'direct-sentry-web.ts', 'eslint(no-restricted-imports)'],
+    ['observability rules', 'direct-sentry-api.ts', 'eslint(no-restricted-imports)'],
     ['web E2E rules', 'unwatched-browser.ts', 'eslint(no-restricted-imports)'],
     ['web E2E rules', 'unwatched-browser.ts', 'eslint(no-restricted-properties)'],
     ['Nx module boundaries', 'module-boundaries.ts', '@nx(enforce-module-boundaries)'],

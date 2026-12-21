@@ -12,7 +12,18 @@ const REPO_ROOT = resolve(import.meta.dir, '..', '..', '..');
 const SERVE_ENTRYPOINT = `
 import { createServer } from 'node:http';
 import handler from './api/index.ts';
-const server = createServer((req, res) => { void handler(req, res); });
+// Vercel's own contract for work that outlives the response, reduced to what the handler uses.
+const keptAlive = [];
+globalThis[Symbol.for('@vercel/request-context')] = {
+  get: () => ({ waitUntil: (promise) => { keptAlive.push(promise); } }),
+};
+const server = createServer((req, res) => {
+  if (req.url === '/kept-alive-work') {
+    void Promise.all(keptAlive).then(() => res.end());
+    return;
+  }
+  void handler(req, res);
+});
 server.listen(0, '127.0.0.1', () => {
   const address = server.address();
   if (address && typeof address === 'object') console.log('LISTENING ' + address.port);
@@ -52,6 +63,16 @@ describe('Vercel serverless entrypoint (api/index.ts)', () => {
     const freshUrl = new URL(testDbUrl);
     freshUrl.pathname = `/${dbName}`;
 
+    const received: string[] = [];
+    const fakeSentry = Bun.serve({
+      port: 0,
+      hostname: '127.0.0.1',
+      fetch: async (req) => {
+        received.push(await req.text());
+        return Response.json({});
+      },
+    });
+
     const proc = Bun.spawn(['bun', '--eval', SERVE_ENTRYPOINT], {
       cwd: REPO_ROOT,
       env: {
@@ -62,6 +83,8 @@ describe('Vercel serverless entrypoint (api/index.ts)', () => {
         AUTH_PROVIDER: 'local',
         AUTH_DEMO_ENABLED: 'true',
         GO_ENGINE_URL: '',
+        SENTRY_DSN: `http://public@127.0.0.1:${fakeSentry.port}/1`,
+        SENTRY_TRACES_SAMPLE_RATE: '1',
       },
       stdout: 'pipe',
       stderr: 'inherit',
@@ -87,9 +110,14 @@ describe('Vercel serverless entrypoint (api/index.ts)', () => {
       });
       expect(notesRes.status).toBe(200);
       expect(notesPageSchema.parse(await notesRes.json()).items).toEqual([]);
+
+      // Vercel freezes the function after the response, so the trace has to leave before that.
+      await fetch(`${base}/kept-alive-work`);
+      expect(received.join('\n')).toContain('"name":"GET /api/v1/notes"');
     } finally {
       proc.kill();
       await proc.exited;
+      await fakeSentry.stop(true);
       await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
       await admin.end();
     }

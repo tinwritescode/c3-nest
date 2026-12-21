@@ -74,6 +74,29 @@ class ProbeController {
 class ProbeModule {}
 
 describe('httpserver', () => {
+  test('lets a browser send its trace to the API', async () => {
+    const server = await startTestServer({
+      cfg: createTestConfig({ corsAllowOrigins: ['https://app.example.com'] }),
+    });
+    try {
+      const preflight = await fetch(`${server.baseUrl}/api/v1/notes`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://app.example.com',
+          'Access-Control-Request-Method': 'GET',
+          'Access-Control-Request-Headers': 'authorization,baggage,sentry-trace,x-request-id',
+        },
+      });
+      const allowed = (preflight.headers.get('access-control-allow-headers') ?? '')
+        .toLowerCase()
+        .split(', ');
+      expect(allowed).toContain('sentry-trace');
+      expect(allowed).toContain('baggage');
+    } finally {
+      await server.close();
+    }
+  });
+
   test('serves RapiDoc UI (1-click TRY + persist-auth) at /docs, OpenAPI 3.1 JSON & YAML, masks 500s, handles 422 & CORS', async () => {
     const cfg = createTestConfig({
       corsAllowOrigins: ['https://app.example.com'],
