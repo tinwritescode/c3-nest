@@ -415,6 +415,15 @@ export class AttachmentService {
 
     this.objectCleanup.enqueue([removed.storageKey]);
 
+    if (removed.status === 'ready') {
+      this.events?.publish({
+        type: 'attachment.removed',
+        ownerId: removed.ownerId,
+        noteId: removed.noteId,
+        attachmentId: removed.id,
+      });
+    }
+
     this.log.info(
       {
         attachment_id: removed.id,

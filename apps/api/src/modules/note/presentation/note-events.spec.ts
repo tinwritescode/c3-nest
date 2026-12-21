@@ -481,13 +481,15 @@ describe('GET /api/v1/notes/events (SSE Note Events)', () => {
     expect(confirmAgainRes.status).toBe(200);
     await ownerADevice.expectNoEvent(100);
 
-    // attachment.removed streams only to Owner A.
-    eventBus.publish({
-      type: 'attachment.removed',
-      ownerId: parseOwnerId('owner-a'),
-      noteId: parseNoteId(note.id),
-      attachmentId: parseAttachmentId(confirmed.id),
-    });
+    // Deleting the ready Attachment via HTTP streams attachment.removed only to Owner A.
+    const removeRes = await fetch(
+      `${server.baseUrl}/api/v1/notes/${note.id}/attachments/${confirmed.id}`,
+      {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${ownerAToken}` },
+      },
+    );
+    expect(removeRes.status).toBe(204);
     const removedFrame = await ownerADevice.nextEvent();
     expect(removedFrame.event).toBe('attachment.removed');
     expect(noteEventSchema.parse(JSON.parse(removedFrame.data))).toEqual({

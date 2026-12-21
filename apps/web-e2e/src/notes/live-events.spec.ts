@@ -166,7 +166,7 @@ test('live Note Events are isolated per Owner across browser contexts', async ({
   expect(ownerBProblems).toEqual([]);
 });
 
-test('an Owner sees Attachments confirmed on another device live without reloading or changing Note Version', async ({
+test('an Owner sees Attachments added and removed on another device live without reloading or changing Note Version', async ({
   page: laptop,
   openDevice,
   owner,
@@ -203,6 +203,16 @@ test('an Owner sees Attachments confirmed on another device live without reloadi
   const laptopItem = laptop.getByRole('listitem').filter({ hasText: 'live-shot.png' });
   await laptopItem.getByRole('button', { name: 'View' }).click();
   await expect(laptopItem.getByRole('img', { name: 'live-shot.png' })).toBeVisible();
+
+  // Phone removes the Attachment -> Laptop sees it disappear live with its preview closed and Version 1 intact.
+  await phone.getByRole('button', { name: 'Remove live-shot.png' }).click();
+  await phone.getByRole('alertdialog').getByRole('button', { name: 'Remove Attachment' }).click();
+  await expect(phone.getByText('No Attachments yet.')).toBeVisible();
+
+  await expect(laptop.getByText('live-shot.png', { exact: true })).toHaveCount(0);
+  await expect(laptop.getByText('No Attachments yet.')).toBeVisible();
+  await expect(laptop.getByText('0 of 10')).toBeVisible();
+  await expect(laptop.getByText('Version 1')).toBeVisible();
 
   expect(laptopProblems).toEqual([]);
   expect(phoneProblems).toEqual([]);

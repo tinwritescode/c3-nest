@@ -24,7 +24,7 @@ When an Owner confirms or removes an **Attachment** on one device—or when the 
       - presentation/note.dto.ts exports the expanded `NoteEventDto` union to OpenAPI 3.1
       - note.module.ts starts/stops `NoteImportEventSource` and publishes `import.finished`
     - modules/attachment/
-      - domain/attachment.service.ts emits `attachment.added` only after `headObject` + `markReady`
+      - domain/attachment.service.ts emits `attachment.added` only after `headObject` + `markReady`, and `attachment.removed` when a ready Attachment is deleted
       - attachment.module.ts injects `NoteEventPublisher`
   - go-engine/internal/importer/
     - worker.go emits `pg_notify('c3_note_import_finished', ...)` inside the commit transaction

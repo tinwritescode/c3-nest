@@ -568,6 +568,32 @@ describe('AttachmentService domain rules', () => {
     await service.confirm({ ownerId: alice, noteId: note.id, attachmentId: attachment.id });
     expect(aliceEvents).toHaveLength(1);
 
+    // Removing a ready Attachment emits attachment.removed for Alice only.
+    await service.remove({ ownerId: alice, noteId: note.id, attachmentId: attachment.id });
+    expect(aliceEvents).toHaveLength(2);
+    expect(aliceEvents[1]).toEqual({
+      type: 'attachment.removed',
+      ownerId: alice,
+      noteId: note.id,
+      attachmentId: attachment.id,
+    });
+    expect(bobEvents).toEqual([]);
+
+    // Removing an unconfirmed Pending Attachment must NOT emit attachment.removed.
+    const pendingOnly = await service.presign({
+      ownerId: alice,
+      noteId: note.id,
+      filename: 'abandoned.txt',
+      contentType: 'text/plain',
+      sizeBytes: 3,
+    });
+    await service.remove({
+      ownerId: alice,
+      noteId: note.id,
+      attachmentId: pendingOnly.attachment.id,
+    });
+    expect(aliceEvents).toHaveLength(2);
+
     // Note Version stays 1 (ADR 0010).
     expect((await noteService.get({ ownerId: alice, id: note.id })).version).toBe(1);
   });

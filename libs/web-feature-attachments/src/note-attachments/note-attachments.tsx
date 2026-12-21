@@ -80,6 +80,7 @@ export function NoteAttachments({ noteId }: NoteAttachmentsProps) {
         delete next[event.attachment_id];
         return next;
       });
+      setRemovingTarget((prev) => (prev?.id === event.attachment_id ? undefined : prev));
     }
   });
 
