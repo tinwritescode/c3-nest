@@ -1,4 +1,8 @@
-import type { CursorNotePageResponseDto, NoteResponseDto } from '@c3/api-contract';
+import type {
+  CursorNotePageResponseDto,
+  NoteImportJobResponseDto,
+  NoteResponseDto,
+} from '@c3/api-contract';
 
 /** A Note as the API returns it; pass the fields the test is about. */
 export function aNote(fields: Partial<NoteResponseDto> = {}): NoteResponseDto {
@@ -20,4 +24,22 @@ export function aNotePage(
   page: Partial<CursorNotePageResponseDto> = {},
 ): CursorNotePageResponseDto {
   return { items, has_more: false, limit: 20, ...page };
+}
+
+/** A Note Import Job as the API returns it; pass the fields the test is about. */
+export function aNoteImportJob(
+  fields: Partial<NoteImportJobResponseDto> = {},
+): NoteImportJobResponseDto {
+  return {
+    id: crypto.randomUUID(),
+    owner_id: 'owner-1',
+    status: 'pending',
+    total_items: 2,
+    imported_count: 0,
+    created_at: '2026-01-01T09:00:00.000Z',
+    started_at: null,
+    completed_at: null,
+    updated_at: '2026-01-01T09:00:00.000Z',
+    ...fields,
+  };
 }

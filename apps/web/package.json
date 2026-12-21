@@ -18,6 +18,7 @@
   "dependencies": {
     "@c3/api-contract": "workspace:*",
     "@c3/web-data-access": "workspace:*",
+    "@c3/web-feature-import": "workspace:*",
     "@c3/web-feature-notes": "workspace:*",
     "@c3/web-i18n": "workspace:*",
     "@c3/web-ui": "workspace:*",
