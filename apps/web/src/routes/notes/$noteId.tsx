@@ -42,6 +42,7 @@ export const Route = createFileRoute('/notes/$noteId')({
 
 function NotePage() {
   const { noteId } = Route.useParams();
+  const navigate = Route.useNavigate();
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
@@ -50,7 +51,20 @@ function NotePage() {
           <Link to="/notes">{m.note_page_back()}</Link>
         </Button>
       </div>
-      <NoteDetail noteId={noteId} />
+      <NoteDetail
+        key={noteId}
+        noteId={noteId}
+        onDeleted={async () => {
+          await navigate({ to: '/notes', replace: true });
+        }}
+        onSavedAsNewNote={async (created) => {
+          await navigate({
+            to: '/notes/$noteId',
+            params: { noteId: created.id },
+            replace: true,
+          });
+        }}
+      />
     </main>
   );
 }

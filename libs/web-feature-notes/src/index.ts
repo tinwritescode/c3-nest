@@ -1,5 +1,6 @@
 export { CreateNoteForm, type CreateNoteFormProps } from './create-note/create-note-form';
-export { NoteDetail, NoteDetailPending, type NoteDetailProps } from './note-detail/note-detail';
+export { NoteDetail, type NoteDetailProps } from './note-detail/note-detail';
+export { NoteDetailPending } from './note-detail/note-detail-pending';
 export { NoteList, NoteListPending, type NoteListProps } from './note-list/note-list';
 export {
   DEFAULT_NOTE_SORT,

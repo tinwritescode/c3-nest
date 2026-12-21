@@ -1,18 +1,69 @@
-import { getNoteOptions } from '@c3/api-contract/react-query';
+import type { NoteResponseDto } from '@c3/api-contract';
+import { getNoteOptions, getNoteQueryKey } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
+import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
 import { getLocale, m } from '@c3/web-i18n';
+import { Button } from '@c3/web-ui/button';
 import { Skeleton } from '@c3/web-ui/skeleton';
-import { useSuspenseQuery } from '@tanstack/react-query';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { lazy, Suspense, useState } from 'react';
+
+import { clearEditNoteDraft, useStoredEditNoteDraft } from './edit-note-draft';
+import { useDeleteNote } from './use-delete-note';
+
+// Keep form and dialog code out of the initial /notes/$noteId read bundle until needed.
+const NoteEditor = lazy(() => import('./note-editor'));
+const DeleteNoteDialog = lazy(() => import('./delete-note-dialog'));
 
 export interface NoteDetailProps {
   readonly noteId: string;
+  /** Called after the Note is deleted or its 404 Draft is discarded. */
+  readonly onDeleted?: () => void | Promise<void>;
+  /** Called after a 404 Draft is saved as a brand-new Note. */
+  readonly onSavedAsNewNote?: (created: NoteResponseDto) => void | Promise<void>;
 }
 
-/** Displays a single Note loaded through the route loader and cached in TanStack Query. */
-export function NoteDetail({ noteId }: NoteDetailProps) {
+/**
+ * Displays a single Note with lazy-loaded editing (`If-Match` optimistic locking, Edit Conflict
+ * resolution, deleted-elsewhere Draft recovery) and confirmed deletion.
+ */
+export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailProps) {
   const client = useApiClient();
+  const queryClient = useQueryClient();
   const locale = getLocale();
   const { data: note } = useSuspenseQuery(getNoteOptions({ client, path: { id: noteId } }));
+
+  const deleteNote = useDeleteNote();
+  const storedDraft = useStoredEditNoteDraft(noteId);
+
+  const [editModeOverride, setEditModeOverride] = useState<boolean | null>(null);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [deleteFailure, setDeleteFailure] = useState<ApiFailure | undefined>(undefined);
+
+  const isEditing = editModeOverride ?? storedDraft !== undefined;
+
+  const handleConfirmDelete = async (): Promise<void> => {
+    if (deleteNote.isPending) {
+      return;
+    }
+    setDeleteFailure(undefined);
+    try {
+      await deleteNote.mutateAsync({ path: { id: noteId } });
+    } catch (error: unknown) {
+      const failure = apiFailure(error);
+      if (failure?.kind !== 'not-found') {
+        setDeleteFailure(failure);
+        return;
+      }
+    }
+    clearEditNoteDraft(noteId);
+    setDeleteDialogOpen(false);
+    setEditModeOverride(false);
+    await onDeleted?.();
+    if (onDeleted !== undefined) {
+      queryClient.removeQueries({ queryKey: getNoteQueryKey({ client, path: { id: noteId } }) });
+    }
+  };
 
   const dateFormatter = new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
@@ -21,46 +72,128 @@ export function NoteDetail({ noteId }: NoteDetailProps) {
   const updatedText = formatTimestamp(note.updated_at, dateFormatter);
   const createdText = formatTimestamp(note.created_at, dateFormatter);
 
+  const deleteErrorInfo =
+    deleteFailure === undefined ? undefined : deleteFailureMessage(deleteFailure);
+
   return (
     <article className="flex flex-col gap-6">
-      <header className="flex flex-col gap-2 border-b pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{note.title}</h1>
-        <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <span>{m.note_detail_version({ version: note.version })}</span>
-          {updatedText ? (
-            <time dateTime={note.updated_at}>{m.note_detail_updated({ date: updatedText })}</time>
+      <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex flex-col gap-2">
+          <h1 className="text-2xl font-semibold tracking-tight">{note.title}</h1>
+          <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            <span>{m.note_detail_version({ version: note.version })}</span>
+            {updatedText ? (
+              <time dateTime={note.updated_at}>{m.note_detail_updated({ date: updatedText })}</time>
+            ) : null}
+            {createdText && note.created_at !== note.updated_at ? (
+              <time dateTime={note.created_at}>{m.note_detail_created({ date: createdText })}</time>
+            ) : null}
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-2">
+          {!isEditing ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setEditModeOverride(true);
+              }}
+            >
+              {m.note_detail_edit_button()}
+            </Button>
           ) : null}
-          {createdText && note.created_at !== note.updated_at ? (
-            <time dateTime={note.created_at}>{m.note_detail_created({ date: createdText })}</time>
-          ) : null}
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            disabled={deleteNote.isPending}
+            onClick={() => {
+              setDeleteFailure(undefined);
+              setDeleteDialogOpen(true);
+            }}
+          >
+            {m.note_detail_delete_button()}
+          </Button>
         </div>
       </header>
 
-      {note.body ? (
+      {isEditing ? (
+        <Suspense fallback={<NoteEditorPending />}>
+          <NoteEditor
+            note={note}
+            initialDraft={storedDraft}
+            onFinishEditing={() => {
+              setEditModeOverride(false);
+            }}
+            onDeleted={onDeleted}
+            onSavedAsNewNote={onSavedAsNewNote}
+          />
+        </Suspense>
+      ) : note.body ? (
         <div className="text-sm/relaxed whitespace-pre-wrap">{note.body}</div>
       ) : (
         <p className="text-muted-foreground text-sm italic">{m.note_detail_empty_body()}</p>
       )}
+
+      {deleteDialogOpen ? (
+        <Suspense fallback={null}>
+          <DeleteNoteDialog
+            open={deleteDialogOpen}
+            noteTitle={note.title}
+            isDeleting={deleteNote.isPending}
+            errorMessage={deleteErrorInfo?.description}
+            requestId={deleteErrorInfo?.showRequestId ? deleteFailure?.requestId : undefined}
+            onConfirm={() => {
+              void handleConfirmDelete();
+            }}
+            onCancel={() => {
+              setDeleteFailure(undefined);
+              setDeleteDialogOpen(false);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </article>
   );
 }
 
-/** Pending skeleton shown only when loading a Note exceeds the router's pending delay. */
-export function NoteDetailPending() {
+function NoteEditorPending() {
   return (
-    <output aria-live="polite" aria-label={m.note_detail_loading()} className="flex flex-col gap-6">
-      <span className="text-muted-foreground text-sm">{m.note_detail_loading()}</span>
-      <div className="flex flex-col gap-2 border-b pb-4">
-        <Skeleton className="h-8 w-2/3" />
-        <Skeleton className="h-4 w-48" />
-      </div>
-      <div className="flex flex-col gap-2">
-        <Skeleton className="h-4 w-full" />
-        <Skeleton className="h-4 w-5/6" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    </output>
+    <div className="flex flex-col gap-4 rounded-lg border p-4">
+      <Skeleton className="h-5 w-32" />
+      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-24 w-full" />
+    </div>
   );
+}
+
+function deleteFailureMessage(failure: ApiFailure): {
+  readonly description: string;
+  readonly showRequestId: boolean;
+} {
+  switch (failure.kind) {
+    case 'server':
+      return { description: m.note_detail_delete_error_server(), showRequestId: true };
+    case 'network':
+      return { description: m.note_detail_delete_error_network(), showRequestId: true };
+    case 'rate-limited':
+      return { description: m.note_detail_delete_error_rate_limited(), showRequestId: false };
+    case 'unauthorized':
+      return { description: m.note_detail_delete_error_unauthorized(), showRequestId: false };
+    case 'forbidden':
+      return { description: m.note_detail_delete_error_forbidden(), showRequestId: true };
+    case 'not-found':
+    case 'conflict':
+    case 'invalid':
+    case 'precondition-required':
+    case 'rejected':
+      return { description: m.note_detail_delete_error_unexpected(), showRequestId: true };
+    default: {
+      const _exhaustive: never = failure;
+      return _exhaustive;
+    }
+  }
 }
 
 function formatTimestamp(iso: string, formatter: Intl.DateTimeFormat): string {
