@@ -160,7 +160,7 @@ const csvEnv = (defaultValue: string[]) =>
       return v.split(',').map((item) => item.trim());
     });
 
-const rawEnvSchema = z.object({
+export const rawEnvSchema = z.object({
   APP_ENV: z.string().optional().default('development'),
   ADDR: z.string().optional().default(':8080'),
   PORT: z.string().optional().default(''),
