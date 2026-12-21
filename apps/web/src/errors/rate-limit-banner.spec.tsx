@@ -51,10 +51,10 @@ test('shows a live countdown from Retry-After on 429 and retries automatically',
 
   await expect
     .element(screen.getByRole('status'))
-    .toHaveTextContent('Too many requests. Trying again in 2 seconds…');
+    .toHaveTextContent('Too many requests. Trying again in 2s…');
   await expect
     .element(screen.getByRole('status'))
-    .toHaveTextContent('Too many requests. Trying again in 1 second…');
+    .toHaveTextContent('Too many requests. Trying again in 1s…');
   await expect.element(screen.getByText('Groceries')).toBeVisible();
   await expect.element(screen.getByRole('status')).not.toBeInTheDocument();
 });
@@ -78,7 +78,7 @@ test('shows the countdown banner during route navigation and clears once recover
 
   await expect
     .element(screen.getByRole('status'))
-    .toMatchTextContent(/Too many requests\. Trying again in [12] seconds?…/);
+    .toMatchTextContent(/Too many requests\. Trying again in [12]s…/);
   await expect.element(screen.getByRole('heading', { name: 'Groceries' })).toBeVisible();
   await expect.element(screen.getByRole('status')).not.toBeInTheDocument();
 });

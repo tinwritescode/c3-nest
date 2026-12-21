@@ -107,7 +107,7 @@ function buttonLabel(isRetrying: boolean, isCountingDown: boolean, seconds: numb
     return m.route_error_retrying();
   }
   if (isCountingDown) {
-    return m.route_error_retry_in({ seconds });
+    return m.route_error_retry_in({ seconds: String(seconds) });
   }
   return m.route_error_retry();
 }
@@ -166,7 +166,7 @@ function messageFor(
         description:
           isRetrying || seconds <= 0
             ? m.route_error_rate_limited_retrying()
-            : m.route_error_rate_limited_description({ seconds }),
+            : m.route_error_rate_limited_description({ seconds: String(seconds) }),
       };
     // Also what is no failure of the API at all.
     case undefined:

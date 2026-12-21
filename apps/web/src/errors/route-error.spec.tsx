@@ -103,16 +103,14 @@ test('a 429 shows a countdown from Retry-After and retries automatically', async
 
   const screen = await renderApp('/notes');
   await expect.element(screen.getByRole('heading', { name: 'Too many requests' })).toBeVisible();
-  await expect.element(screen.getByRole('alert')).toMatchTextContent(/Trying again in 2 seconds…/);
-  await expect
-    .element(screen.getByRole('button', { name: 'Try again in 2 seconds' }))
-    .toBeDisabled();
+  await expect.element(screen.getByRole('alert')).toMatchTextContent(/Trying again in 2s…/);
+  await expect.element(screen.getByRole('button', { name: 'Try again in 2s' })).toBeDisabled();
   await expect.element(screen.getByText('Request id: req-429')).toBeVisible();
   await expect
     .element(screen.getByText('rate limit exceeded; retry shortly'))
     .not.toBeInTheDocument();
 
-  await expect.element(screen.getByRole('alert')).toMatchTextContent(/Trying again in 1 second…/);
+  await expect.element(screen.getByRole('alert')).toMatchTextContent(/Trying again in 1s…/);
   await expect.element(screen.getByRole('heading', { name: 'Groceries' })).toBeVisible();
 });
 

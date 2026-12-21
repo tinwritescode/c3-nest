@@ -31,7 +31,7 @@ test('when the API rate-limits an Owner, they see a countdown and the app retrie
       await page.goto('/notes');
 
       await expect(page.getByRole('heading', { name: 'Too many requests' })).toBeVisible();
-      await expect(page.getByRole('alert')).toContainText(/Trying again in [12] seconds?…/);
+      await expect(page.getByRole('alert')).toContainText(/Trying again in [12]s…/);
       await expect(page.getByText(/^Request id: [\w-]{36}$/)).toBeVisible();
 
       // Once Retry-After elapses, the error page retries automatically and loads the Notes.

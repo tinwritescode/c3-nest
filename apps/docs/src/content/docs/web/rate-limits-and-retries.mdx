@@ -57,10 +57,12 @@ Exponential backoff doubles on each attempt (`1000 * 2 ** failureCount`) and cap
     - create-query-client.spec.tsx Chromium MSW tests for 4xx, 408, 429, 5xx and offline
 - apps/web/src
   - errors/
-    - rate-limit-banner.tsx live `<output>` countdown banner for in-flight 429 retries
+    - rate-limit-banner.tsx lazy wrapper mounted in the root layout while a 429 retry waits
+    - rate-limit-notice.tsx live `<output>` countdown banner for in-flight 429 retries
     - rate-limit-banner.spec.tsx Chromium MSW tests for countdown, navigation and Vietnamese
     - route-error.tsx error page with request id and automatic 429 countdown retry
     - route-error.spec.tsx Chromium MSW tests for 429, transient/persistent 5xx and offline
+  - app-router.tsx loads `RouteError` on demand to keep first-visit bundles lean
   - routes/\_\_root.tsx mounts `RateLimitBanner` in the root layout
 - libs/web-i18n/messages
   - rate-limit-banner/ EN and VI countdown texts

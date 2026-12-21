@@ -1,13 +1,4 @@
 {
-  "rate_limit_banner_countdown": [
-    {
-      "declarations": ["input seconds", "local secondsPlural = seconds: plural"],
-      "selectors": ["secondsPlural"],
-      "match": {
-        "secondsPlural=one": "Too many requests. Trying again in {seconds} second…",
-        "secondsPlural=other": "Too many requests. Trying again in {seconds} seconds…"
-      }
-    }
-  ],
+  "rate_limit_banner_countdown": "Too many requests. Trying again in {seconds}s…",
   "rate_limit_banner_retrying": "Too many requests. Trying again now…"
 }
