@@ -2,6 +2,12 @@ import type { Page } from '@playwright/test';
 
 import { expect, pageProblems, seedNotes, test } from '../harness';
 
+// Valid 1x1 transparent PNG for live Attachment E2E.
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+);
+
 /** Waits until the page's SSE Note Events connection is open and receiving events. */
 async function openNotesWithLiveEvents(page: Page, path: string, apiUrl: string): Promise<void> {
   const connected = page.waitForResponse(
@@ -158,4 +164,88 @@ test('live Note Events are isolated per Owner across browser contexts', async ({
 
   expect(ownerAProblems).toEqual([]);
   expect(ownerBProblems).toEqual([]);
+});
+
+test('an Owner sees Attachments confirmed on another device live without reloading or changing Note Version', async ({
+  page: laptop,
+  openDevice,
+  owner,
+  stack,
+}) => {
+  const laptopProblems = pageProblems(laptop);
+  const [note] = await seedNotes(owner, [{ title: 'Shared spec', body: 'Initial spec body' }]);
+  if (!note) {
+    throw new Error('failed to seed note');
+  }
+
+  const phone = await openDevice();
+  const phoneProblems = pageProblems(phone);
+
+  // Laptop opens the Note detail page with live SSE connected while Phone uploads an Attachment.
+  await openNotesWithLiveEvents(laptop, `/notes/${note.id}`, stack.apiUrl);
+  await expect(laptop.getByRole('heading', { name: 'Shared spec' })).toBeVisible();
+  await expect(laptop.getByText('Version 1')).toBeVisible();
+  await expect(laptop.getByText('No Attachments yet.')).toBeVisible();
+
+  await phone.goto(`/notes/${note.id}`);
+  await phone.getByLabel('Attach files').setInputFiles({
+    name: 'live-shot.png',
+    mimeType: 'image/png',
+    buffer: TINY_PNG,
+  });
+  await expect(phone.getByText('live-shot.png', { exact: true })).toBeVisible();
+
+  // Laptop receives attachment.added live, updates count to 1 of 10, keeps Version 1, and can view it.
+  await expect(laptop.getByText('live-shot.png', { exact: true })).toBeVisible();
+  await expect(laptop.getByText('1 of 10')).toBeVisible();
+  await expect(laptop.getByText('Version 1')).toBeVisible();
+
+  const laptopItem = laptop.getByRole('listitem').filter({ hasText: 'live-shot.png' });
+  await laptopItem.getByRole('button', { name: 'View' }).click();
+  await expect(laptopItem.getByRole('img', { name: 'live-shot.png' })).toBeVisible();
+
+  expect(laptopProblems).toEqual([]);
+  expect(phoneProblems).toEqual([]);
+});
+
+test('an Owner sees Notes from a finished Note Import Job appear live on another device without reloading', async ({
+  page: laptop,
+  openDevice,
+  otherOwner,
+  stack,
+}) => {
+  const laptopProblems = pageProblems(laptop);
+  const phone = await openDevice();
+  const phoneProblems = pageProblems(phone);
+  const otherOwnerPage = await openDevice({ owner: otherOwner });
+  const otherOwnerProblems = pageProblems(otherOwnerPage);
+
+  // Laptop (same Owner) and another Owner both sit on /notes with live SSE connected.
+  await Promise.all([
+    openNotesWithLiveEvents(laptop, '/notes', stack.apiUrl),
+    openNotesWithLiveEvents(otherOwnerPage, '/notes', stack.apiUrl),
+  ]);
+  await expect(laptop.getByText('No Notes yet')).toBeVisible();
+
+  // Phone runs a real background Note Import Job processed by go-engine + PostgreSQL NOTIFY.
+  await phone.goto('/notes/import');
+  await phone
+    .getByLabel('Notes (CSV or JSON)')
+    .fill(
+      ['title,body', 'Imported Live 1,From Go worker', 'Imported Live 2,Second imported note'].join(
+        '\n',
+      ),
+    );
+  await phone.getByRole('button', { name: 'Start Import Job' }).click();
+  await expect(phone.getByText('Completed')).toBeVisible();
+
+  // Laptop sees the imported Notes appear live without reloading; other Owner sees nothing.
+  await expect(laptop.getByRole('heading', { name: 'Imported Live 1' })).toBeVisible();
+  await expect(laptop.getByRole('heading', { name: 'Imported Live 2' })).toBeVisible();
+  await expect(otherOwnerPage.getByText('Imported Live 1')).toHaveCount(0);
+  await expect(otherOwnerPage.getByText('Imported Live 2')).toHaveCount(0);
+
+  expect(laptopProblems).toEqual([]);
+  expect(phoneProblems).toEqual([]);
+  expect(otherOwnerProblems).toEqual([]);
 });

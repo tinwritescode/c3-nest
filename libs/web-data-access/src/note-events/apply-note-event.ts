@@ -1,5 +1,16 @@
-import type { CursorNotePageResponseDto, NoteEventDto, NoteResponseDto } from '@c3/api-contract';
-import { getNoteQueryKey, listNotesQueryKey } from '@c3/api-contract/react-query';
+import type {
+  AttachmentListResponseDto,
+  CursorNotePageResponseDto,
+  NoteEventDto,
+  NoteImportJobResponseDto,
+  NoteResponseDto,
+} from '@c3/api-contract';
+import {
+  getNoteImportJobQueryKey,
+  getNoteQueryKey,
+  listNoteAttachmentsQueryKey,
+  listNotesQueryKey,
+} from '@c3/api-contract/react-query';
 import type { InfiniteData, QueryClient } from '@tanstack/react-query';
 
 import type { ApiClient } from '../api-client';
@@ -27,6 +38,47 @@ function findNoteInList(current: NoteListCache, noteId: string): NoteResponseDto
   return current.items.find((item) => item.id === noteId);
 }
 
+function isMatchingPlaceholder(item: NoteResponseDto, note: NoteResponseDto): boolean {
+  return (
+    (item.id.startsWith('optimistic-') || item.id.startsWith('temp-')) &&
+    item.title === note.title &&
+    item.body === note.body
+  );
+}
+
+function replaceFirstMatchingPlaceholder(
+  current: NoteListCache,
+  note: NoteResponseDto,
+): NoteListCache | undefined {
+  if (isInfiniteNotePages(current)) {
+    let replaced = false;
+    const pages = current.pages.map((page) => {
+      if (replaced) {
+        return page;
+      }
+      const index = page.items.findIndex((item) => isMatchingPlaceholder(item, note));
+      if (index === -1) {
+        return page;
+      }
+      replaced = true;
+      return {
+        ...page,
+        items: page.items.map((item, i) => (i === index ? note : item)),
+      };
+    });
+    return replaced ? { ...current, pages } : undefined;
+  }
+
+  const index = current.items.findIndex((item) => isMatchingPlaceholder(item, note));
+  if (index === -1) {
+    return undefined;
+  }
+  return {
+    ...current,
+    items: current.items.map((item, i) => (i === index ? note : item)),
+  };
+}
+
 function applyCreatedToList(
   current: NoteListCache | undefined,
   note: NoteResponseDto,
@@ -40,6 +92,10 @@ function applyCreatedToList(
       return current;
     }
     return applyUpdatedToList(current, note);
+  }
+  const withReplacedPlaceholder = replaceFirstMatchingPlaceholder(current, note);
+  if (withReplacedPlaceholder !== undefined) {
+    return withReplacedPlaceholder;
   }
   if (isInfiniteNotePages(current)) {
     const [firstPage, ...restPages] = current.pages;
@@ -102,9 +158,9 @@ function applyDeletedToList(
 }
 
 /**
- * Applies a live Note Event to cached Note list and detail queries.
- * Ignores events whose Note Version is already present in the cache so out-of-order
- * or echoed events from this device never overwrite newer data or trigger churn.
+ * Applies a live Note Event to cached Note, Attachment, and Note Import Job queries.
+ * Ignores stale Note Versions, updates only already-cached Attachment lists without
+ * touching Note Versions (ADR 0010), and invalidates the Note list when an import completes.
  */
 export function applyNoteEvent(
   queryClient: QueryClient,
@@ -148,6 +204,77 @@ export function applyNoteEvent(
       // reacts via `useNoteEventListener` so we never unmount unsaved edits with a sudden 404.
       if (detailQuery !== undefined && detailQuery.getObserversCount() === 0) {
         queryClient.removeQueries({ queryKey: detailKey, exact: true });
+      }
+      const attachmentsKey = listNoteAttachmentsQueryKey({
+        client,
+        path: { noteId: event.note_id },
+      });
+      const attachmentsQuery = queryClient
+        .getQueryCache()
+        .find({ queryKey: attachmentsKey, exact: true });
+      if (attachmentsQuery !== undefined && attachmentsQuery.getObserversCount() === 0) {
+        queryClient.removeQueries({ queryKey: attachmentsKey, exact: true });
+      }
+      return;
+    }
+
+    case 'attachment.added': {
+      const attachmentsKey = listNoteAttachmentsQueryKey({
+        client,
+        path: { noteId: event.attachment.note_id },
+      });
+      queryClient.setQueryData<AttachmentListResponseDto>(attachmentsKey, (current) => {
+        if (current === undefined) {
+          return current;
+        }
+        if (current.items.some((item) => item.id === event.attachment.id)) {
+          return current;
+        }
+        return {
+          ...current,
+          items: [...current.items, event.attachment],
+        };
+      });
+      return;
+    }
+
+    case 'attachment.removed': {
+      const attachmentsKey = listNoteAttachmentsQueryKey({
+        client,
+        path: { noteId: event.note_id },
+      });
+      queryClient.setQueryData<AttachmentListResponseDto>(attachmentsKey, (current) => {
+        if (current === undefined) {
+          return current;
+        }
+        if (!current.items.some((item) => item.id === event.attachment_id)) {
+          return current;
+        }
+        return {
+          ...current,
+          items: current.items.filter((item) => item.id !== event.attachment_id),
+        };
+      });
+      return;
+    }
+
+    case 'import.finished': {
+      const jobKey = getNoteImportJobQueryKey({ client, path: { id: event.job.id } });
+      const trackedJobQuery = queryClient.getQueryCache().find({ queryKey: jobKey, exact: true });
+      if (trackedJobQuery !== undefined) {
+        const existingJob = queryClient.getQueryData<NoteImportJobResponseDto>(jobKey);
+        if (
+          existingJob === undefined ||
+          existingJob.status !== event.job.status ||
+          existingJob.imported_count !== event.job.imported_count ||
+          existingJob.updated_at !== event.job.updated_at ||
+          existingJob.error_message !== event.job.error_message
+        ) {
+          queryClient.setQueryData<NoteImportJobResponseDto>(jobKey, event.job);
+        }
+      }
+      if (event.job.status === 'completed') {
+        void queryClient.invalidateQueries({ queryKey: listKey });
       }
       return;
     }
