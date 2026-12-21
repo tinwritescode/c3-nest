@@ -29,7 +29,8 @@
     ],
     "implicitDependencies": [
       "web",
-      "api"
+      "api",
+      "go-engine"
     ],
     "targets": {
       "e2e": {
@@ -37,7 +38,8 @@
         "dependsOn": [
           "web:build",
           "web:build:vercel",
-          "api:prisma:generate"
+          "api:prisma:generate",
+          "go-engine:build"
         ]
       },
       "e2e:compose": {
