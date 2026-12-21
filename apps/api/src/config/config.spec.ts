@@ -150,4 +150,19 @@ describe('config', () => {
     expect(cfg.goEngineUrl).toBe('http://c3-go-engine.railway.internal:8081');
     expect(cfg.goEngineTimeoutMs).toBe(45_000);
   });
+
+  test('parses FEATURE_FLAGS overrides and rejects unknown or malformed flags', () => {
+    const defaultCfg = loadConfig({});
+    expect(defaultCfg.featureFlags).toEqual({});
+
+    const overrideCfg = loadConfig({ FEATURE_FLAGS: 'note-import=false' });
+    expect(overrideCfg.featureFlags).toEqual({ 'note-import': false });
+
+    expect(() => loadConfig({ FEATURE_FLAGS: 'unknown-flag=true' })).toThrow(
+      /unknown feature flag/i,
+    );
+    expect(() => loadConfig({ FEATURE_FLAGS: 'note-import=nope' })).toThrow(
+      /invalid boolean value/i,
+    );
+  });
 });

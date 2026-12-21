@@ -11,9 +11,12 @@ import {
   DEFAULT_JWT_SECRET,
 } from '../config/config';
 import { MemoryNoteRepository } from '../modules/note/domain/note.repository';
+import { createOpenFeatureFlags } from '../platform/feature-flags/feature-flags.service';
 import { assertHttpServer, bootstrapHttpApp } from '../platform/httpserver/http-setup';
 import { MemoryIdempotencyStore } from '../platform/idempotency/idempotency.types';
 import { createSilentLogger } from '../platform/logger/logger';
+
+let nextTestFlagDomain = 0;
 
 export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
@@ -59,6 +62,8 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     goEngineUrl: '',
     goEngineInternalSecret: DEFAULT_GO_ENGINE_INTERNAL_SECRET,
     goEngineTimeoutMs: 5_000,
+
+    featureFlags: {},
     ...overrides,
   };
 }
@@ -102,6 +107,16 @@ export async function startTestServer(
 ): Promise<RunningTestServer> {
   const cfg = options.cfg ?? createTestConfig();
   const log = options.log ?? createSilentLogger();
+  nextTestFlagDomain += 1;
+  const featureFlags =
+    options.featureFlags ??
+    createOpenFeatureFlags({
+      domain: `c3-api-test-${nextTestFlagDomain}`,
+      overrides: cfg.featureFlags,
+      ...(options.featureFlagProvider === undefined
+        ? {}
+        : { provider: options.featureFlagProvider }),
+    });
 
   const app = await NestFactory.create(
     AppModule.forRoot({
@@ -116,6 +131,7 @@ export async function startTestServer(
       tokenManager: options.tokenManager,
       demoCredentials: options.demoCredentials,
       mountLocalTokenRoute: options.mountLocalTokenRoute,
+      featureFlags,
     }),
     {
       bodyParser: false,

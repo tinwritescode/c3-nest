@@ -30,6 +30,10 @@ import type { Request, Response } from 'express';
 
 import type { Principal } from '../../../platform/auth/auth.types';
 import { CurrentPrincipal, RequireBearerAuth } from '../../../platform/auth/bearer-auth.guard';
+import {
+  FEATURE_FLAGS_TOKEN,
+  type FeatureFlags,
+} from '../../../platform/feature-flags/feature-flags.service';
 import { CoreApi, TsExtension } from '../../../platform/httpserver/api-surface';
 import {
   internalServerProblem,
@@ -152,6 +156,9 @@ export class NoteController {
     @Inject(NOTE_CSV_EXPORTER_TOKEN)
     private readonly exporter: NoteCsvExporter,
     private readonly importService: NoteImportService,
+    @Optional()
+    @Inject(FEATURE_FLAGS_TOKEN)
+    private readonly featureFlags?: FeatureFlags,
     @Optional()
     @Inject(APP_LOGGER_TOKEN)
     private readonly log?: AppLogger,
@@ -387,12 +394,14 @@ export class NoteController {
       },
     },
   })
+  @ApiProblemResponses(HttpStatus.NOT_FOUND)
   async enqueueImport(
     @CurrentPrincipal() principal: Principal,
     @Body() body: CreateNoteImportDto,
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<NoteImportJobJson> {
+    await this.assertNoteImportEnabled(principal);
     try {
       const cancellation = getRequestCancellation(req);
       const requestId = String(res.getHeader('X-Request-Id') ?? '');
@@ -437,6 +446,7 @@ export class NoteController {
     @Param() params: NoteImportJobIdParamDto,
     @Req() req: Request,
   ): Promise<NoteImportJobJson> {
+    await this.assertNoteImportEnabled(principal);
     try {
       const cancellation = getRequestCancellation(req);
       const job = await this.importService.getById({
@@ -636,6 +646,22 @@ export class NoteController {
       });
     } catch (err) {
       throw this.mapDomainError(err);
+    }
+  }
+
+  /** Enforces the `note-import` OpenFeature flag with the Owner's id as targeting key. */
+  private async assertNoteImportEnabled(principal: Principal): Promise<void> {
+    if (!this.featureFlags) {
+      return;
+    }
+    const enabled = await this.featureFlags.isEnabled('note-import', {
+      targetingKey: principal.user_id,
+    });
+    if (!enabled) {
+      throw new ProblemDetailsException({
+        status: HttpStatus.NOT_FOUND,
+        detail: 'note import is disabled',
+      });
     }
   }
 
