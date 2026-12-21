@@ -1,7 +1,10 @@
 import { definePlugin } from '@oxlint/plugins';
 
+import { localeAtRender } from './rules/locale-at-render.ts';
 import { noEnvOutsideModule } from './rules/no-env-outside-module.ts';
 import { noHandWrittenContract } from './rules/no-hand-written-contract.ts';
+import { noHardcodedStrings } from './rules/no-hardcoded-strings.ts';
+import { noUnlocalizedLink } from './rules/no-unlocalized-link.ts';
 import { requireDisableReason } from './rules/require-disable-reason.ts';
 import { routeFilesCompose } from './rules/route-files-compose.ts';
 import { sliceLayers } from './rules/slice-layers.ts';
@@ -10,8 +13,11 @@ import { sliceLayers } from './rules/slice-layers.ts';
 export default definePlugin({
   meta: { name: 'c3' },
   rules: {
+    'locale-at-render': localeAtRender,
     'no-env-outside-module': noEnvOutsideModule,
     'no-hand-written-contract': noHandWrittenContract,
+    'no-hardcoded-strings': noHardcodedStrings,
+    'no-unlocalized-link': noUnlocalizedLink,
     'require-disable-reason': requireDisableReason,
     'route-files-compose': routeFilesCompose,
     'slice-layers': sliceLayers,
