@@ -4,7 +4,7 @@ import { localeRewrite } from '@c3/web-i18n';
 import { expect } from 'vitest';
 
 import { createAppRouter } from '../app-router';
-import { renderApp } from '../testing/render-app';
+import { createTestAuthSession, renderApp } from '../testing/render-app';
 
 const noNotes = handleListNotes({ body: aNotePage([]) });
 
@@ -44,7 +44,10 @@ test('a locale we do not have shows the page in English', async ({ api }) => {
 });
 
 test('no route looks like a locale', () => {
-  const { routesByPath } = createAppRouter(createTestClients());
+  const { routesByPath } = createAppRouter({
+    ...createTestClients(),
+    auth: createTestAuthSession(),
+  });
   const paths = Object.keys(routesByPath);
   expect(paths).toContain('/notes');
   for (const path of paths) {

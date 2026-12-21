@@ -6,14 +6,26 @@ import { getGlobalStartContext } from '@tanstack/react-start';
 import { serverApiConfig } from './api/server-config';
 import { createAppRouter } from './app-router';
 import { accessToken } from './auth/access-token';
+import { authMode, receiveAuthMode } from './auth/auth-mode';
+import { handleUnauthorizedSession } from './auth/route-guard';
+import { createAppAuthSession } from './auth/session';
 import { publicEnv, receivePublicEnv } from './env/public-env';
-import { publicEnvSchema } from './env/schema';
+import { authModeSchema, publicEnvSchema } from './env/schema';
 
 /** TanStack Start calls this once per tab in the browser, and once per request on the server. */
 export function getRouter() {
+  const auth = createAppAuthSession();
   const api = createApiClient({ accessToken: () => accessToken() });
-  const queryClient = createQueryClient();
-  const router = createAppRouter({ api, queryClient });
+  let router: ReturnType<typeof createAppRouter> | undefined;
+  const queryClient = createQueryClient({
+    onUnauthorized: () => {
+      if (import.meta.env.SSR || router === undefined) {
+        return;
+      }
+      handleUnauthorizedSession({ router, queryClient, auth });
+    },
+  });
+  router = createAppRouter({ api, queryClient, auth });
 
   if (import.meta.env.SSR) {
     api.setConfig(serverApiConfig());
@@ -23,11 +35,13 @@ export function getRouter() {
   }
   router.update({
     ...router.options,
-    dehydrate: () => ({ publicEnv: publicEnv() }),
+    dehydrate: () => ({ publicEnv: publicEnv(), authMode: authMode() }),
     // Runs before the first render and before the cached queries arrive, whose keys hold the API URL.
     hydrate: (dehydrated) => {
       const env = publicEnvSchema.parse(dehydrated['publicEnv']);
+      const mode = authModeSchema.parse(dehydrated['authMode']);
       receivePublicEnv(env);
+      receiveAuthMode(mode);
       api.setConfig({ baseUrl: env.PUBLIC_API_URL });
     },
   });

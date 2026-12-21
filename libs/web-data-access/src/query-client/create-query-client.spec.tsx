@@ -89,6 +89,14 @@ test('never retries 4xx responses other than 408 and 429', async ({ api }) => {
   }
 });
 
+test('notifies onUnauthorized on a 401 without retrying', async ({ api }) => {
+  const onUnauthorized = vi.fn<() => void>();
+  api.use(answersFirst(() => problemResponse(PROBLEMS[401])));
+  const screen = await renderWithApi(<Titles />, { onUnauthorized });
+  await expect.element(screen.getByText('failed: unauthorized')).toBeVisible();
+  expect(onUnauthorized).toHaveBeenCalledTimes(1);
+});
+
 test('waits as long as a 429 asks for', async ({ api }) => {
   api.use(answersFirst(() => problemResponse(PROBLEMS[429], { 'Retry-After': '1' })));
   const start = performance.now();

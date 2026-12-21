@@ -3,8 +3,19 @@ import { useCountdownSeconds } from '@c3/web-data-access/query-client';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
 import { ErrorPage } from '@c3/web-ui/error-page';
-import { type ErrorComponentProps, useRouter, useRouterState } from '@tanstack/react-router';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  type ErrorComponentProps,
+  Link,
+  useRouteContext,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router';
 import { useEffect, useSyncExternalStore } from 'react';
+
+import { safeReturnPath } from '../auth/return-path';
+
+import { Forbidden } from './forbidden';
 
 interface Message {
   readonly title: string;
@@ -65,6 +76,14 @@ export function RouteError({ error }: ErrorComponentProps) {
     }
   }, [error, isRetrying, liveSeconds, rateLimitedMs, retryAt, router]);
 
+  if (failure?.kind === 'forbidden') {
+    return <Forbidden requestId={failure.requestId} />;
+  }
+
+  if (failure?.kind === 'unauthorized') {
+    return <UnauthorizedFallback />;
+  }
+
   const { title, description } = messageFor(failure, seconds, isRetrying);
   const isCountingDown = rateLimitedMs !== null && seconds > 0;
 
@@ -93,8 +112,40 @@ function buttonLabel(isRetrying: boolean, isCountingDown: boolean, seconds: numb
   return m.route_error_retry();
 }
 
+function UnauthorizedFallback() {
+  const { auth } = useRouteContext({ from: '__root__' });
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const returnPath = useRouterState({
+    select: ({ location }) => safeReturnPath(location.href),
+  });
+
+  useEffect(() => {
+    auth.clearLocalSession();
+    queryClient.clear();
+    void router.navigate({
+      to: '/sign-in',
+      search: { redirect: returnPath },
+      replace: true,
+    });
+  }, [auth, queryClient, returnPath, router]);
+
+  return (
+    <ErrorPage
+      title={m.route_error_unauthorized_title()}
+      description={m.route_error_unauthorized_description()}
+    >
+      <Button asChild>
+        <Link to="/sign-in" search={{ redirect: returnPath }}>
+          {m.route_error_sign_in()}
+        </Link>
+      </Button>
+    </ErrorPage>
+  );
+}
+
 function messageFor(
-  failure: ApiFailure | undefined,
+  failure: Exclude<ApiFailure, { readonly kind: 'forbidden' | 'unauthorized' }> | undefined,
   seconds: number,
   isRetrying: boolean,
 ): Message {
@@ -119,8 +170,6 @@ function messageFor(
       };
     // Also what is no failure of the API at all.
     case undefined:
-    case 'unauthorized':
-    case 'forbidden':
     case 'not-found':
     case 'conflict':
     case 'invalid':

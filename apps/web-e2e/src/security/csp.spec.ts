@@ -25,11 +25,18 @@ test('an injected inline handler does not run, and the harness reports it', asyn
 });
 
 test('every script on the page carries a nonce that is new for each response', async ({
+  page,
   request,
 }) => {
   const nonces: string[] = [];
-  for (const path of ['/notes', '/notes', '/nope']) {
-    const response = await request.get(path);
+  const checks = [
+    () => page.request.get('/notes'),
+    () => page.request.get('/notes'),
+    () => page.request.get('/nope'),
+    () => request.get('/sign-in'),
+  ];
+  for (const fetchPage of checks) {
+    const response = await fetchPage();
     const policy = response.headers()['content-security-policy'];
     const nonce = /script-src 'nonce-([^']{20,})' 'strict-dynamic';/.exec(policy ?? '')?.[1] ?? '';
     const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];

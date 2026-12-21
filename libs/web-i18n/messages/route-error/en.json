@@ -27,6 +27,9 @@
       }
     }
   ],
+  "route_error_unauthorized_title": "Session expired",
+  "route_error_unauthorized_description": "Please sign in again to continue.",
+  "route_error_sign_in": "Sign in",
   "route_error_retry": "Try again",
   "route_error_retrying": "Trying again…"
 }

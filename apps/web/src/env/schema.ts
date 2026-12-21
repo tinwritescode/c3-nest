@@ -2,6 +2,9 @@ import { z } from 'zod';
 
 import { clerkFrontendApi } from '../auth/clerk/publishable-key';
 
+export const authModeSchema = z.enum(['clerk', 'dev-token']);
+export type AuthMode = z.infer<typeof authModeSchema>;
+
 /** A server's address, without a slash at the end. */
 const origin = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, ''));
 
@@ -9,7 +12,7 @@ const origin = z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\
 export const publicEnvSchema = z.object({
   /** The API's origin. Server and browser use the same one, because it is part of the query keys. */
   PUBLIC_API_URL: origin,
-  /** Empty without Clerk. For now it only opens the Content Security Policy for Clerk. */
+  /** Clerk's publishable key (`pk_test_...` or `pk_live_...`). Required when `AUTH_MODE=clerk`. */
   PUBLIC_CLERK_PUBLISHABLE_KEY: z
     .string()
     .refine((key) => key === '' || clerkFrontendApi(key) !== undefined, 'not a publishable key')
@@ -24,9 +27,17 @@ export const serverEnvSchema = z.object({
     .transform(() => undefined)
     .or(origin)
     .optional(),
+  /** Deployment environment; `dev-token` is refused in production. */
+  APP_ENV: z.enum(['development', 'test', 'production']).default('development'),
   /** Required, so nobody deploys an app that signs its own tokens by leaving it out. */
-  AUTH_MODE: z.literal('dev-token'),
-  JWT_SECRET: z.string().min(32),
+  AUTH_MODE: authModeSchema,
+  /** Clerk's secret key (`sk_test_...` or `sk_live_...`). Required when `AUTH_MODE=clerk`. */
+  CLERK_SECRET_KEY: z
+    .string()
+    .refine((key) => key === '' || /^sk_(?:test|live)_.+$/.test(key), 'not a Clerk secret key')
+    .default(''),
+  /** Shared HS256 secret with the API when `AUTH_MODE=dev-token`. */
+  JWT_SECRET: z.string().default(''),
   JWT_ISSUER: z.string().min(1).default('c3-api'),
   DEV_OWNER_ID: z.string().min(1).default('dev-owner'),
 });
