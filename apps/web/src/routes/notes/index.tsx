@@ -1,5 +1,6 @@
 import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
 import { FeatureFlag } from '@c3/web-data-access/feature-flags';
+import { NewNoteAttachmentPicker } from '@c3/web-feature-attachments';
 import { NoteExport } from '@c3/web-feature-export';
 import {
   CreateNoteForm,
@@ -50,7 +51,17 @@ function NotesPage() {
         </FeatureFlag>
       </div>
       <NoteExport />
-      <CreateNoteForm />
+      <CreateNoteForm
+        renderAttachments={({ saveNoteFirst, isSavingNote }) => (
+          <NewNoteAttachmentPicker
+            saveNoteFirst={saveNoteFirst}
+            isSavingNote={isSavingNote}
+            onAttached={(noteId) => {
+              void navigate({ to: '/notes/$noteId', params: { noteId } });
+            }}
+          />
+        )}
+      />
       <NoteList
         search={search}
         onSearchChange={(next) => {

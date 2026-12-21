@@ -3,7 +3,16 @@ import { afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { z } from 'zod';
 
+import {
+  buildAttachmentStorageKey,
+  parseAttachmentId,
+} from './modules/attachment/domain/attachment.model';
+import {
+  MemoryObjectStorage,
+  UnconfiguredObjectStorage,
+} from './modules/attachment/domain/object-storage.port';
 import { ExportEngineUnavailableError } from './modules/note/domain/note-export.port';
+import { parseNoteId } from './modules/note/domain/note.model';
 import { MemoryNoteRepository } from './modules/note/domain/note.repository';
 import { createOpenApiDocument } from './openapi-document';
 import { createTestConfig, type RunningTestServer, startTestServer } from './test/http-test-helper';
@@ -157,7 +166,8 @@ describe('live responses match the document', () => {
   const missingId = '00000000-0000-4000-8000-000000000000';
 
   test('reads, writes and client errors', async () => {
-    await start();
+    const objectStorage = new MemoryObjectStorage();
+    await start({ objectStorage });
     const key = { 'Idempotency-Key': 'key-1' };
     const created = await call('POST', '/api/v1/notes', { title: 'One' }, key);
     const id = z.object({ id: z.string() }).parse(await created.clone().json()).id;
@@ -223,6 +233,76 @@ describe('live responses match the document', () => {
       await call('GET', `/api/v1/notes/imports/${missingId}`),
     );
 
+    // Attachment operations (C3 TS Extension)
+    await expectCase('list-note-attachments', 200, await call('GET', `${note}/attachments`));
+    await expectCase(
+      'list-note-attachments',
+      404,
+      await call('GET', `/api/v1/notes/${missingId}/attachments`),
+    );
+    const presignedRes = await call('POST', `${note}/attachments/presign`, {
+      filename: 'hello.txt',
+      content_type: 'text/plain',
+      size_bytes: 5,
+    });
+    const presignedBody = z
+      .object({ attachment: z.object({ id: z.string() }) })
+      .parse(await presignedRes.clone().json());
+    await expectCase('presign-note-attachment', 201, presignedRes);
+    await expectCase(
+      'presign-note-attachment',
+      422,
+      await call('POST', `${note}/attachments/presign`, {
+        filename: 'bad.exe',
+        content_type: 'application/octet-stream',
+        size_bytes: 5,
+      }),
+    );
+    await expectCase(
+      'presign-note-attachment',
+      404,
+      await call('POST', `/api/v1/notes/${missingId}/attachments/presign`, {
+        filename: 'hello.txt',
+        content_type: 'text/plain',
+        size_bytes: 5,
+      }),
+    );
+
+    const attachmentId = presignedBody.attachment.id;
+    // Object not uploaded yet -> 409 Conflict; pending attachment download -> 404 Not Found.
+    await expectCase(
+      'confirm-note-attachment',
+      409,
+      await call('POST', `${note}/attachments/${attachmentId}/confirm`),
+    );
+    await expectCase(
+      'get-note-attachment-download-url',
+      404,
+      await call('GET', `${note}/attachments/${attachmentId}/download-url`),
+    );
+    await expectCase(
+      'confirm-note-attachment',
+      404,
+      await call('POST', `${note}/attachments/${missingId}/confirm`),
+    );
+
+    // Simulate direct browser PUT to object storage, then confirm & issue download URL.
+    const storageKey = buildAttachmentStorageKey(parseNoteId(id), parseAttachmentId(attachmentId));
+    objectStorage.putObject(storageKey, {
+      body: new TextEncoder().encode('hello'),
+      contentType: 'text/plain',
+    });
+    await expectCase(
+      'confirm-note-attachment',
+      200,
+      await call('POST', `${note}/attachments/${attachmentId}/confirm`),
+    );
+    await expectCase(
+      'get-note-attachment-download-url',
+      200,
+      await call('GET', `${note}/attachments/${attachmentId}/download-url`),
+    );
+
     await expectCase('delete-note', 204, await call('DELETE', note));
     await expectCase('delete-note', 404, await call('DELETE', note));
     await expectCase('auth-me', 200, await call('GET', '/api/v1/auth/me'));
@@ -272,9 +352,25 @@ describe('live responses match the document', () => {
           throw new ExportEngineUnavailableError();
         },
       },
+      objectStorage: new UnconfiguredObjectStorage(),
     });
     await expectCase('list-notes', 500, await call('GET', '/api/v1/notes'));
     await expectCase('export-notes-csv', 502, await call('GET', '/api/v1/notes/export.csv'));
     await expectCase('get-note', 503, await call('GET', `/api/v1/notes/${missingId}`));
+  });
+
+  test('attachment storage failures return 502', async () => {
+    await start({ objectStorage: new UnconfiguredObjectStorage() });
+    const created = await call('POST', '/api/v1/notes', { title: 'Attachment 502' });
+    const noteId = z.object({ id: z.string() }).parse(await created.json()).id;
+    await expectCase(
+      'presign-note-attachment',
+      502,
+      await call('POST', `/api/v1/notes/${noteId}/attachments/presign`, {
+        filename: 'a.txt',
+        content_type: 'text/plain',
+        size_bytes: 5,
+      }),
+    );
   });
 });

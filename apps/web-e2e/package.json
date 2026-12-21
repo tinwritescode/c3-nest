@@ -11,6 +11,7 @@
     "lint:eslint": "eslint ."
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
     "@c3/api-contract": "workspace:*",
     "@c3/web-util": "workspace:*",
     "pg": "^8.23.1",

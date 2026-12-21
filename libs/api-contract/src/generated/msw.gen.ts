@@ -3,7 +3,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AuthMeResponses, ClientOptions, CreateNoteData, CreateNoteResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteImportJobResponses, GetNoteResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListNotesResponses, UpdateNoteData, UpdateNoteResponses } from './types.gen';
+import type { AuthMeResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListNoteAttachmentsResponses, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, UpdateNoteData, UpdateNoteResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -323,6 +323,134 @@ export function handleUpdateNote(response?: HandleUpdateNoteResponse | HttpRespo
     }, options);
 }
 
+export type HandleListNoteAttachmentsResponse = {
+    body: ListNoteAttachmentsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/notes/{noteId}/attachments` operation.
+ */
+export function handleListNoteAttachments(response?: HandleListNoteAttachmentsResponse | HttpResponseResolver<{
+    noteId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        noteId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/notes/:noteId/attachments`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandlePresignNoteAttachmentResponse = {
+    body: PresignNoteAttachmentResponses[201];
+    status?: 201;
+};
+
+/**
+ * Handler for the `POST /api/v1/notes/{noteId}/attachments/presign` operation.
+ */
+export function handlePresignNoteAttachment(response?: HandlePresignNoteAttachmentResponse | HttpResponseResolver<{
+    noteId: string;
+}, PresignNoteAttachmentData['body']>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        noteId: string;
+    }, PresignNoteAttachmentData['body']>(`${options?.baseUrl ?? '*'}/api/v1/notes/:noteId/attachments/presign`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 201 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleConfirmNoteAttachmentResponse = {
+    body: ConfirmNoteAttachmentResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `POST /api/v1/notes/{noteId}/attachments/{attachmentId}/confirm` operation.
+ */
+export function handleConfirmNoteAttachment(response?: HandleConfirmNoteAttachmentResponse | HttpResponseResolver<{
+    noteId: string;
+    attachmentId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.post<{
+        noteId: string;
+        attachmentId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/notes/:noteId/attachments/:attachmentId/confirm`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleGetNoteAttachmentDownloadUrlResponse = {
+    body: GetNoteAttachmentDownloadUrlResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/notes/{noteId}/attachments/{attachmentId}/download-url` operation.
+ */
+export function handleGetNoteAttachmentDownloadUrl(response?: HandleGetNoteAttachmentDownloadUrlResponse | HttpResponseResolver<{
+    noteId: string;
+    attachmentId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<{
+        noteId: string;
+        attachmentId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/notes/:noteId/attachments/:attachmentId/download-url`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.json(body, { status: response?.status ?? 200 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `GET /healthz` operation.
@@ -368,6 +496,22 @@ export type MswHandlerFactories = {
      * Handler for the `PATCH /api/v1/notes/{id}` operation.
      */
     updateNote: typeof handleUpdateNote;
+    /**
+     * Handler for the `GET /api/v1/notes/{noteId}/attachments` operation.
+     */
+    listNoteAttachments: typeof handleListNoteAttachments;
+    /**
+     * Handler for the `POST /api/v1/notes/{noteId}/attachments/presign` operation.
+     */
+    presignNoteAttachment: typeof handlePresignNoteAttachment;
+    /**
+     * Handler for the `POST /api/v1/notes/{noteId}/attachments/{attachmentId}/confirm` operation.
+     */
+    confirmNoteAttachment: typeof handleConfirmNoteAttachment;
+    /**
+     * Handler for the `GET /api/v1/notes/{noteId}/attachments/{attachmentId}/download-url` operation.
+     */
+    getNoteAttachmentDownloadUrl: typeof handleGetNoteAttachmentDownloadUrl;
 };
 
 export type CreateMswHandlersResult = {
@@ -395,7 +539,11 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         getNoteImportJob: wrap(handleGetNoteImportJob),
         deleteNote: wrap(handleDeleteNote),
         getNote: wrap(handleGetNote),
-        updateNote: wrap(handleUpdateNote)
+        updateNote: wrap(handleUpdateNote),
+        listNoteAttachments: wrap(handleListNoteAttachments),
+        presignNoteAttachment: wrap(handlePresignNoteAttachment),
+        confirmNoteAttachment: wrap(handleConfirmNoteAttachment),
+        getNoteAttachmentDownloadUrl: wrap(handleGetNoteAttachmentDownloadUrl)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -407,7 +555,11 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         }
         const overrides = options.pick ?? {};
         return [
+            invoke(pick.confirmNoteAttachment, overrides.confirmNoteAttachment),
+            invoke(pick.getNoteAttachmentDownloadUrl, overrides.getNoteAttachmentDownloadUrl),
+            invoke(pick.presignNoteAttachment, overrides.presignNoteAttachment),
             invoke(pick.getNoteImportJob, overrides.getNoteImportJob),
+            invoke(pick.listNoteAttachments, overrides.listNoteAttachments),
             invoke(pick.issueToken, overrides.issueToken),
             invoke(pick.authMe, overrides.authMe),
             invoke(pick.exportNotesCsv, overrides.exportNotesCsv),

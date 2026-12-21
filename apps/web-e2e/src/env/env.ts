@@ -29,6 +29,30 @@ export function databaseServerUrl(): string {
   return databaseEnvSchema.parse(process.env).TEST_DATABASE_URL;
 }
 
+export interface ExternalStorageConfig {
+  readonly endpoint: string;
+  readonly accessKey: string;
+  readonly secretKey: string;
+  readonly region: string;
+}
+
+/** Optional already-running MinIO/S3 endpoint for E2E runs (e.g. CI service). */
+export function externalStorageConfig(): ExternalStorageConfig | undefined {
+  const endpoint = process.env['TEST_S3_ENDPOINT']?.trim() ?? '';
+  if (endpoint === '') {
+    return undefined;
+  }
+  const accessKey = process.env['TEST_S3_ACCESS_KEY']?.trim() ?? '';
+  const secretKey = process.env['TEST_S3_SECRET_KEY']?.trim() ?? '';
+  const region = process.env['TEST_S3_REGION']?.trim() ?? '';
+  return {
+    endpoint: endpoint.replace(/\/+$/, ''),
+    accessKey: accessKey === '' ? 'c3-local' : accessKey,
+    secretKey: secretKey === '' ? 'c3-local-secret' : secretKey,
+    region: region === '' ? 'us-east-1' : region,
+  };
+}
+
 /** What a child process needs from this one. The rest stays behind, so your shell cannot change a run. */
 export function childProcessBasics(): Record<string, string> {
   const { PATH = '', HOME = '' } = process.env;
