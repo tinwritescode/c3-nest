@@ -1,19 +1,31 @@
 import { apiFailure } from '@c3/web-data-access/errors';
 import { loadNoteDetail } from '@c3/web-data-access/offline-query';
+import {
+  getSyncedNoteId,
+  isTemporaryNoteId,
+  isValidNoteRouteId,
+} from '@c3/web-data-access/offline-sync';
 import { NoteDetail, NoteDetailPending } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
-import { createFileRoute, Link, notFound } from '@tanstack/react-router';
-import { z } from 'zod';
+import { createFileRoute, Link, notFound, redirect } from '@tanstack/react-router';
 
 import { notePreview, pageHead } from '../../seo/page-head';
 
-const noteIdSchema = z.uuid();
-
 export const Route = createFileRoute('/notes/$noteId')({
   loader: async ({ context: { api, queryClient }, params: { noteId } }) => {
-    if (!noteIdSchema.safeParse(noteId).success) {
+    if (!isValidNoteRouteId(noteId)) {
       throw notFound();
+    }
+    if (isTemporaryNoteId(noteId)) {
+      const syncedId = getSyncedNoteId(queryClient, noteId);
+      if (syncedId !== undefined) {
+        throw redirect({
+          to: '/notes/$noteId',
+          params: { noteId: syncedId },
+          replace: true,
+        });
+      }
     }
     try {
       return await loadNoteDetail(queryClient, api, noteId);
@@ -58,6 +70,13 @@ function NotePage() {
           await navigate({
             to: '/notes/$noteId',
             params: { noteId: created.id },
+            replace: true,
+          });
+        }}
+        onSyncedNoteId={async (realId) => {
+          await navigate({
+            to: '/notes/$noteId',
+            params: { noteId: realId },
             replace: true,
           });
         }}

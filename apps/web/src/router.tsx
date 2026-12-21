@@ -2,6 +2,7 @@ import { createApiClient } from '@c3/web-data-access/api-client';
 import { apiFailure } from '@c3/web-data-access/errors';
 import type { QueryCachePersistence } from '@c3/web-data-access/persister';
 import { createQueryClient } from '@c3/web-data-access/query-client';
+import { onlineManager } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { getGlobalStartContext } from '@tanstack/react-start';
@@ -66,15 +67,29 @@ export function createConfiguredRouter({
   });
   router = createAppRouter({ api, queryClient, auth, flags, reportError });
 
-  // Load IndexedDB persistence outside the initial route entry chunk to stay under route budgets.
+  if (!import.meta.env.SSR && typeof navigator !== 'undefined') {
+    // TanStack Query's onlineManager defaults to true even when booting an offline shell reload.
+    onlineManager.setOnline(navigator.onLine);
+  }
+
+  // Load offline mutation defaults and IndexedDB persistence outside the initial route entry chunk
+  // to stay under route budgets; register defaults before hydrating paused mutations.
   const persistenceReady: Promise<QueryCachePersistence | undefined> = import.meta.env.SSR
     ? Promise.resolve(undefined)
-    : import('@c3/web-data-access/persister').then(
-        ({ attachQueryCachePersistence, createIndexedDbPersister }) =>
-          attachQueryCachePersistence({
+    : Promise.all([
+        import('@c3/web-data-access/offline-mutations'),
+        import('@c3/web-data-access/persister'),
+      ]).then(
+        ([
+          { registerOfflineNoteMutations },
+          { attachQueryCachePersistence, createIndexedDbPersister },
+        ]) => {
+          registerOfflineNoteMutations(queryClient, api);
+          return attachQueryCachePersistence({
             queryClient,
             persister: createIndexedDbPersister(),
-          }),
+          });
+        },
       );
 
   if (import.meta.env.SSR) {

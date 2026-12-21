@@ -25,10 +25,13 @@ export default {
 
   // A route that needs more than `base`, by route id: '/notes/$noteId': 230. Say why.
   routes: {
-    // Composes the infinite NoteList (search/sort), NoteExport, and CreateNoteForm
-    // (@tanstack/react-form plus its helper packages outside @tanstack/form-core) alongside the
-    // shared design system and theme switcher.
-    '/notes/': 200,
+    // Composes the infinite NoteList (search/sort + Unsynced Note/pending-sync badges),
+    // NoteExport, CreateNoteForm (with offline create queueing), and the lazy offline
+    // Edit Conflict host on top of the shared design system and theme switcher.
+    '/notes/': 204,
+    // Composes NoteDetail (lazy-loaded editing/deletion, Unsynced Note temporary-id sync,
+    // and offline Edit Conflict recovery) with the shared design system and theme switcher.
+    '/notes/$noteId': 194,
     // Bundles the CSV/JSON import parser and polling UI on top of the shared design system,
     // theme switcher, and offline shell/IndexedDB persistence hooks.
     '/notes/import': 195,
