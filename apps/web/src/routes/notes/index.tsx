@@ -6,6 +6,7 @@ import {
   toNotesSearchParams,
 } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
+import { Button } from '@c3/web-ui/button';
 import { createFileRoute, Link, stripSearchParams } from '@tanstack/react-router';
 
 import { pageHead } from '../../seo/page-head';
@@ -37,7 +38,12 @@ function NotesPage() {
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
-      <h1 className="text-2xl font-semibold tracking-tight">{m.notes_page_heading()}</h1>
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{m.notes_page_heading()}</h1>
+        <Button asChild variant="outline" size="sm">
+          <Link to="/notes/import">{m.notes_page_import_link()}</Link>
+        </Button>
+      </div>
       <NoteList
         search={search}
         onSearchChange={(next) => {
