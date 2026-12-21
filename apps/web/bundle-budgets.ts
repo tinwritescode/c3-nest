@@ -26,12 +26,14 @@ export default {
   // A route that needs more than `base`, by route id: '/notes/$noteId': 230. Say why.
   routes: {
     // Composes the infinite NoteList (search/sort), NoteExport, CreateNoteForm (@tanstack/react-form
-    // plus its helper packages outside @tanstack/form-core), and NewNoteAttachmentPicker alongside
-    // the shared design system and theme switcher.
+    // plus its helper packages outside @tanstack/form-core), NewNoteAttachmentPicker, and live
+    // Note Events (hey-api's SSE client in @c3/api-contract) alongside the shared design system
+    // and theme switcher.
     '/notes/': 205,
-    // Composes NoteDetail (with edit/delete dialogs) and NoteAttachments (presigned upload UI
-    // and private expiring view links) on top of the shared design system, theme switcher,
-    // and offline shell/IndexedDB persistence.
+    // Composes NoteDetail (with edit/delete dialogs and remote-deletion alert), NoteAttachments
+    // (presigned upload UI and private expiring view links), and live Note Events (hey-api's SSE
+    // client in @c3/api-contract) on top of the shared design system, theme switcher, and offline
+    // shell/IndexedDB persistence.
     '/notes/$noteId': 198,
     // Bundles the CSV/JSON import parser and polling UI on top of the shared design system,
     // theme switcher, and offline shell/IndexedDB persistence hooks.

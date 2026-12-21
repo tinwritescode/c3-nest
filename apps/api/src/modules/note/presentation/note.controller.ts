@@ -19,12 +19,14 @@ import {
 import {
   ApiAcceptedResponse,
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiHeader,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiParam,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
@@ -41,11 +43,16 @@ import {
   safeSetHeader,
 } from '../../../platform/httpserver/problem-details';
 import { ApiProblemResponses } from '../../../platform/httpserver/problem-responses';
-import { getRequestCancellation } from '../../../platform/httpserver/request-context';
+import {
+  disableRequestWriteTimeout,
+  getRequestCancellation,
+} from '../../../platform/httpserver/request-context';
 import { IdempotencyInterceptor } from '../../../platform/idempotency/idempotency.interceptor';
 import { IDEMPOTENCY_HEADER_NAME } from '../../../platform/idempotency/idempotency.types';
 import { APP_LOGGER_TOKEN, type AppLogger } from '../../../platform/logger/logger';
 import { type CursorPage, InvalidCursorError } from '../../../platform/pagination/pagination';
+import { type NoteEvent, toNoteEventJson } from '../domain/note-event';
+import { NOTE_EVENT_BUS_TOKEN, type NoteEventBus } from '../domain/note-event.bus';
 import { NOTE_CSV_EXPORTER_TOKEN, type NoteCsvExporter } from '../domain/note-export.port';
 import { type NoteImportJobJson, toNoteImportJobJson } from '../domain/note-import.model';
 import { NoteImportService } from '../domain/note-import.service';
@@ -65,12 +72,20 @@ import {
   CreateNoteImportDto,
   CursorNotePageResponseDto,
   ListNotesQueryDto,
+  NoteEventDto,
   NoteIdParamDto,
   NoteImportJobIdParamDto,
   NoteImportJobResponseDto,
   NoteResponseDto,
   UpdateNoteDto,
 } from './note.dto';
+
+const SSE_HEARTBEAT_INTERVAL_MS = 25_000;
+
+function formatSseFrame(event: NoteEvent): string {
+  const payload = JSON.stringify(toNoteEventJson(event));
+  return `event: ${event.type}\ndata: ${payload}\n\n`;
+}
 
 function waitForDrainOrClose(res: Response): Promise<void> {
   return new Promise<void>((resolve) => {
@@ -147,6 +162,7 @@ export function parseIfMatchHeader(raw: string): NoteVersionPrecondition {
  * runtime schema validation (422 RFC 9457), and OpenAPI 3.1 / Scalar docs.
  */
 @ApiTags('Notes')
+@ApiExtraModels(NoteEventDto)
 @RequireBearerAuth()
 @UseInterceptors(IdempotencyInterceptor)
 @Controller('/api/v1/notes')
@@ -156,6 +172,8 @@ export class NoteController {
     @Inject(NOTE_CSV_EXPORTER_TOKEN)
     private readonly exporter: NoteCsvExporter,
     private readonly importService: NoteImportService,
+    @Inject(NOTE_EVENT_BUS_TOKEN)
+    private readonly eventBus: NoteEventBus,
     @Optional()
     @Inject(FEATURE_FLAGS_TOKEN)
     private readonly featureFlags?: FeatureFlags,
@@ -280,6 +298,96 @@ export class NoteController {
       return toNoteJson(created);
     } catch (err) {
       throw this.mapDomainError(err);
+    }
+  }
+
+  @Get('events')
+  @TsExtension()
+  @ApiOperation({
+    operationId: 'stream-note-events',
+    summary: 'Stream live Note Events (Server-Sent Events)',
+    description:
+      'Streams Note Events (note.created, note.updated with the new Note Version, note.deleted) over Server-Sent Events for the authenticated Owner only. No server-side replay store is kept; clients invalidate cached queries after reconnecting.',
+  })
+  @ApiOkResponse({
+    description: 'Server-Sent Events stream of Note Events scoped to the authenticated Owner',
+    content: {
+      'text/event-stream': {
+        schema: { $ref: getSchemaPath(NoteEventDto) },
+      },
+    },
+  })
+  streamEvents(
+    @CurrentPrincipal() principal: Principal,
+    @Req() req: Request,
+    @Res() res: Response,
+  ): void {
+    const ownerId = parseOwnerId(principal.user_id);
+    const cancellation = getRequestCancellation(req);
+
+    // Long-lived SSE streams must outlive the per-response WRITE_TIMEOUT deadline.
+    disableRequestWriteTimeout(req);
+
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.status(HttpStatus.OK);
+
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+
+    res.flushHeaders();
+    res.write(': connected\n\n');
+
+    let closed = false;
+    let unsubscribe: (() => void) | undefined;
+
+    const cleanup = (): void => {
+      if (closed) {
+        return;
+      }
+      closed = true;
+      clearInterval(heartbeat);
+      unsubscribe?.();
+      req.off('close', cleanup);
+      res.off('close', cleanup);
+      res.off('error', cleanup);
+      cancellation.signal?.removeEventListener('abort', cleanup);
+      if (!res.destroyed && !res.writableEnded) {
+        res.end();
+      }
+    };
+
+    const heartbeat = setInterval(() => {
+      if (closed || res.destroyed || res.writableEnded) {
+        cleanup();
+        return;
+      }
+      res.write(': keep-alive\n\n');
+    }, SSE_HEARTBEAT_INTERVAL_MS);
+    heartbeat.unref?.();
+
+    unsubscribe = this.eventBus.subscribe(ownerId, {
+      onEvent: (event) => {
+        if (closed || res.destroyed || res.writableEnded) {
+          cleanup();
+          return;
+        }
+        res.write(formatSseFrame(event));
+      },
+      onClose: cleanup,
+    });
+
+    req.once('close', cleanup);
+    res.once('close', cleanup);
+    res.once('error', cleanup);
+    cancellation.signal?.addEventListener('abort', cleanup, { once: true });
+
+    if (cancellation.signal?.aborted || res.destroyed || res.writableEnded) {
+      cleanup();
     }
   }
 

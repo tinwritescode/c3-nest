@@ -6,6 +6,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 
+import { type AuthTabSync, NOOP_AUTH_TAB_SYNC } from './auth/auth-tab-sync-types';
 import type { AuthSession } from './auth/session-types';
 import { NotFound } from './errors/not-found';
 import { routeTree } from './generated/route-tree.gen';
@@ -31,9 +32,11 @@ export interface RouterContext {
   readonly queryClient: QueryClient;
   readonly auth: AuthSession;
   readonly flags: FeatureFlagClient;
+  readonly authSync: AuthTabSync;
 }
 
-interface AppRouterOptions extends RouterContext {
+interface AppRouterOptions extends Omit<RouterContext, 'authSync'> {
+  readonly authSync?: AuthTabSync;
   /** Gets the errors a component threw. A failed request is reported where it fails, by Query. */
   readonly reportError?: (error: unknown) => void;
   /** Tests pass a memory history; the app uses the address bar. */
@@ -53,6 +56,7 @@ export function createAppRouter({
   queryClient,
   auth,
   flags,
+  authSync = NOOP_AUTH_TAB_SYNC,
   reportError = () => {},
   ...options
 }: AppRouterOptions) {
@@ -60,7 +64,7 @@ export function createAppRouter({
     ...options,
     routeTree,
     rewrite: localeRewrite,
-    context: { api, queryClient, auth, flags },
+    context: { api, queryClient, auth, flags, authSync },
     defaultErrorComponent: DeferredRouteError,
     defaultNotFoundComponent: NotFound,
     defaultOnCatch: (error: unknown) => {

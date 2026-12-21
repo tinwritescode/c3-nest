@@ -221,3 +221,55 @@ if (response.status === 429) {
 const rateLimit = useRateLimit();
 const seconds = useCountdownSeconds(rateLimit?.retryAt ?? null);
 ```
+
+## ignore-stale-note-events
+
+When applying a live Note Event to cached Note queries, compare the incoming `note.version` against the cached Note Version and ignore any event whose version is less than or equal to the cached one.
+
+**Reason:** Events echoed back to the originating device or arriving out of order must never overwrite a newer Note Version already in the cache or cause unnecessary re-renders.
+
+**Enforcer:** `test:libs/web-data-access/src/note-events/apply-note-event.spec.ts#ignores note.updated events whose Note Version is already in the cache`
+
+**Bad**
+
+```ts
+queryClient.setQueryData(getNoteQueryKey({ client, path: { id: event.note.id } }), event.note);
+```
+
+**Good**
+
+```ts
+const existing = queryClient.getQueryData<NoteResponseDto>(detailKey);
+if (existing !== undefined && existing.version < event.note.version) {
+  queryClient.setQueryData<NoteResponseDto>(detailKey, event.note);
+}
+```
+
+## invalidate-after-sse-reconnect
+
+When the SSE Note Events stream reconnects after a dropped connection, invalidate cached queries with `queryClient.invalidateQueries()` instead of relying on a server-side event replay store.
+
+**Reason:** The API intentionally keeps no replay store (ADR 0009), so invalidating cached queries on reconnect guarantees the device catches up on every Note created, updated or deleted while disconnected.
+
+**Enforcer:** `test:libs/web-data-access/src/note-events/note-events-stream.browser.spec.tsx#invalidates cached queries after reconnecting from a dropped stream`
+
+**Bad**
+
+```ts
+const { stream } = await streamNoteEvents({
+  client,
+  headers: { 'Last-Event-ID': lastSeenId },
+});
+```
+
+**Good**
+
+```ts
+connectNoteEventsStream({
+  client,
+  onEvent: (event) => applyNoteEvent(queryClient, client, event),
+  onReconnect: () => {
+    void queryClient.invalidateQueries();
+  },
+});
+```

@@ -3,7 +3,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AuthMeResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListNoteAttachmentsResponses, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, UpdateNoteData, UpdateNoteResponses } from './types.gen';
+import type { AuthMeResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListNoteAttachmentsResponses, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -134,6 +134,33 @@ export function handleCreateNote(response?: HandleCreateNoteResponse | HttpRespo
         const body = response?.body;
         if (body !== undefined) {
             return HttpResponse.json(body, { status: response?.status ?? 201 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
+export type HandleStreamNoteEventsResponse = {
+    body: StreamNoteEventsResponses[200];
+    status?: 200;
+};
+
+/**
+ * Handler for the `GET /api/v1/notes/events` operation.
+ */
+export function handleStreamNoteEvents(response?: HandleStreamNoteEventsResponse | HttpResponseResolver<never, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.get<never, never>(`${options?.baseUrl ?? '*'}/api/v1/notes/events`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return HttpResponse.text(typeof body === 'string' ? body : JSON.stringify(body), { status: response?.status ?? 200 });
         }
         if (options?.responseFallback === 'passthrough') {
             return;
@@ -506,6 +533,10 @@ export type MswHandlerFactories = {
      */
     createNote: typeof handleCreateNote;
     /**
+     * Handler for the `GET /api/v1/notes/events` operation.
+     */
+    streamNoteEvents: typeof handleStreamNoteEvents;
+    /**
      * Handler for the `GET /api/v1/notes/export.csv` operation.
      */
     exportNotesCsv: typeof handleExportNotesCsv;
@@ -571,6 +602,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         authMe: wrap(handleAuthMe),
         listNotes: wrap(handleListNotes),
         createNote: wrap(handleCreateNote),
+        streamNoteEvents: wrap(handleStreamNoteEvents),
         exportNotesCsv: wrap(handleExportNotesCsv),
         enqueueNoteImport: wrap(handleEnqueueNoteImport),
         getNoteImportJob: wrap(handleGetNoteImportJob),
@@ -601,6 +633,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.listNoteAttachments, overrides.listNoteAttachments),
             invoke(pick.issueToken, overrides.issueToken),
             invoke(pick.authMe, overrides.authMe),
+            invoke(pick.streamNoteEvents, overrides.streamNoteEvents),
             invoke(pick.exportNotesCsv, overrides.exportNotesCsv),
             invoke(pick.enqueueNoteImport, overrides.enqueueNoteImport),
             invoke(pick.deleteNote, overrides.deleteNote),

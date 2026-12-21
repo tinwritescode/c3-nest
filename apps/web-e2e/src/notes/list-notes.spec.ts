@@ -48,14 +48,15 @@ test('the browser takes over without asking the API again, then keeps the list f
   await seedNotes(owner, [{ title: 'Groceries' }]);
   const apiRequests: string[] = [];
   page.on('request', (request) => {
-    if (request.url().startsWith(stack.apiUrl)) {
-      apiRequests.push(request.url());
+    const url = request.url();
+    if (url.startsWith(stack.apiUrl) && !url.endsWith('/api/v1/notes/events')) {
+      apiRequests.push(url);
     }
   });
   const problems = pageProblems(page);
   await page.clock.install();
 
-  await page.goto('/notes', { waitUntil: 'networkidle' });
+  await page.goto('/notes', { waitUntil: 'load' });
   await expect(page.getByText('Groceries')).toBeVisible();
   expect(apiRequests).toEqual([]);
 

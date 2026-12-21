@@ -1,14 +1,16 @@
-import type { NoteResponseDto } from '@c3/api-contract';
+import type { NoteEventDto, NoteResponseDto } from '@c3/api-contract';
 import {
   handleCreateNote,
   handleDeleteNote,
   handleGetNote,
+  handleStreamNoteEvents,
   handleUpdateNote,
   problemResponse,
 } from '@c3/api-contract/msw';
 import { zUpdateNoteBody } from '@c3/api-contract/zod';
 import { apiFailure } from '@c3/web-data-access/errors';
-import { aNote, renderWithApi, test } from '@c3/web-data-access/testing';
+import { NoteEventsProvider } from '@c3/web-data-access/note-events';
+import { API_URL, aNote, renderWithApi, test } from '@c3/web-data-access/testing';
 import { setTestLocale } from '@c3/web-i18n/testing';
 import { HttpResponse } from 'msw';
 import { afterEach, expect, vi } from 'vitest';
@@ -478,4 +480,75 @@ test('renders Edit Conflict and confirmation dialogs in Vietnamese using glossar
 
   await dialog.getByRole('button', { name: 'Ghi đè' }).click();
   await expect.element(dialog.getByRole('heading', { name: 'Xác nhận ghi đè' })).toBeVisible();
+});
+
+test('updates live from Note Events and shows a localized notice when deleted remotely while reading', async ({
+  api,
+}) => {
+  setTestLocale('vi');
+  const note = aNote({ id: NOTE_ID, title: 'Ghi chú ban đầu', body: 'Nội dung cũ', version: 1 });
+  const encoder = new TextEncoder();
+  let sendEvent: ((event: NoteEventDto) => void) | undefined;
+
+  api.use(
+    // Register static `/api/v1/notes/events` before parameterized `/api/v1/notes/:id`.
+    handleStreamNoteEvents(
+      ({ request }) => {
+        const stream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(encoder.encode(': connected\n\n'));
+            sendEvent = (event) => {
+              controller.enqueue(
+                encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`),
+              );
+            };
+            request.signal.addEventListener(
+              'abort',
+              () => {
+                try {
+                  controller.close();
+                } catch {
+                  // Already closed.
+                }
+              },
+              { once: true },
+            );
+          },
+        });
+        return new HttpResponse(stream, {
+          status: 200,
+          headers: { 'Content-Type': 'text/event-stream; charset=utf-8' },
+        });
+      },
+      { baseUrl: API_URL },
+    ),
+    handleGetNote({ body: note }),
+  );
+
+  const screen = await renderWithApi(
+    <NoteEventsProvider baseReconnectDelayMs={20} maxReconnectDelayMs={50}>
+      <NoteDetail noteId={NOTE_ID} />
+    </NoteEventsProvider>,
+  );
+
+  await expect.element(screen.getByRole('heading', { name: 'Ghi chú ban đầu' })).toBeVisible();
+  await expect.element(screen.getByText('Phiên bản 1')).toBeVisible();
+  await expect.poll(() => sendEvent).toBeDefined();
+
+  // Live update advances title, body, and Note Version without reloading.
+  sendEvent?.({
+    type: 'note.updated',
+    note: { ...note, title: 'Ghi chú đã cập nhật', body: 'Nội dung mới', version: 2 },
+  });
+  await expect.element(screen.getByRole('heading', { name: 'Ghi chú đã cập nhật' })).toBeVisible();
+  await expect.element(screen.getByText('Phiên bản 2')).toBeVisible();
+  await expect.element(screen.getByText('Nội dung mới')).toBeVisible();
+
+  // Live deletion while reading shows the localized alert and hides edit/delete controls.
+  sendEvent?.({ type: 'note.deleted', note_id: NOTE_ID });
+  await expect
+    .element(screen.getByRole('alert'))
+    .toMatchTextContent(/Ghi chú này đã bị xóa trên một thiết bị khác\./);
+  await expect.element(screen.getByRole('button', { name: 'Chỉnh sửa' })).not.toBeInTheDocument();
+  await expect.element(screen.getByRole('button', { name: 'Xóa' })).not.toBeInTheDocument();
 });

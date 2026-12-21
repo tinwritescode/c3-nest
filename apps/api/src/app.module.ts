@@ -12,6 +12,7 @@ import {
   MemoryObjectStorage,
   type ObjectStoragePort,
 } from './modules/attachment/domain/object-storage.port';
+import type { NoteEventBus } from './modules/note/domain/note-event.bus';
 import type { NoteCsvExporter } from './modules/note/domain/note-export.port';
 import type {
   NoteImportRepository,
@@ -45,6 +46,7 @@ export interface AppModuleOptions {
   readonly noteExporter?: NoteCsvExporter | undefined;
   readonly noteImportRepository?: NoteImportRepository | undefined;
   readonly noteImportWakeNotifier?: NoteImportWakeNotifier | undefined;
+  readonly noteEventBus?: NoteEventBus | undefined;
   readonly attachmentRepository?: AttachmentRepository | undefined;
   readonly objectStorage?: ObjectStoragePort | undefined;
   readonly idempotencyStore: IdempotencyStore;
@@ -114,6 +116,7 @@ export class AppModule {
           importRepository: options.noteImportRepository,
           importWakeNotifier: options.noteImportWakeNotifier,
           attachmentCleanup: noteAttachmentCleanup,
+          eventBus: options.noteEventBus,
         }),
         AttachmentModule.register({
           noteRepository: options.noteRepository,

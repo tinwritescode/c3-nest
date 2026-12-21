@@ -10,6 +10,7 @@ import {
   encodeCursor,
 } from '../../../platform/pagination/pagination';
 
+import type { NoteEventPublisher } from './note-event.bus';
 import {
   type CreateNoteInput,
   countCodePoints,
@@ -49,6 +50,7 @@ export interface NoteAttachmentCleanupPort {
 export interface NoteServiceOptions {
   readonly repo: NoteRepository;
   readonly attachmentCleanup?: NoteAttachmentCleanupPort | undefined;
+  readonly events?: NoteEventPublisher | undefined;
   readonly log?: AppLogger | undefined;
   readonly now?: (() => Date) | undefined;
 }
@@ -80,12 +82,14 @@ export interface DeleteNoteCommand extends OperationCancellation {
 export class NoteService {
   private readonly repo: NoteRepository;
   private readonly attachmentCleanup: NoteAttachmentCleanupPort | undefined;
+  private readonly events: NoteEventPublisher | undefined;
   private readonly log: AppLogger | undefined;
   private readonly now: () => Date;
 
   constructor(options: NoteServiceOptions) {
     this.repo = options.repo;
     this.attachmentCleanup = options.attachmentCleanup;
+    this.events = options.events;
     this.log = options.log;
     this.now = options.now ?? (() => new Date());
   }
@@ -111,6 +115,7 @@ export class NoteService {
       signal: input.signal,
       timeoutMs: input.timeoutMs,
     });
+    this.events?.publish({ type: 'note.created', ownerId, note });
     this.log?.info({ note_id: note.id, owner_id: note.ownerId }, 'note created');
     return note;
   }
@@ -192,6 +197,7 @@ export class NoteService {
       timeoutMs: input.timeoutMs,
     });
 
+    this.events?.publish({ type: 'note.updated', ownerId, note: updated });
     this.log?.info(
       {
         note_id: updated.id,
@@ -226,6 +232,7 @@ export class NoteService {
         storageKeys,
       });
     }
+    this.events?.publish({ type: 'note.deleted', ownerId, noteId: command.id });
     this.log?.info({ note_id: command.id, owner_id: ownerId }, 'note deleted');
   }
 }
