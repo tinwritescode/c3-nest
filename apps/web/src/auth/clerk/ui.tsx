@@ -1,10 +1,13 @@
 import { localizeHref } from '@c3/web-i18n';
 import { ClerkProvider, Show, SignIn, UserButton } from '@clerk/tanstack-react-start';
 import { useRouter } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
+import { lazy, type ReactNode, Suspense } from 'react';
 
 import { publicEnv } from '../../env/public-env';
 import type { ClerkSignInProps } from '../session-types';
+
+// Lazy-loaded so Clerk auth-sync hooks stay outside the initial route entry chunk.
+const LazyClerkAuthSyncBridge = lazy(() => import('./auth-sync-bridge'));
 
 /** Mounts Clerk's provider with the request's CSP nonce and localized URLs. */
 export function ClerkAppProvider({ children }: { readonly children: ReactNode }) {
@@ -18,6 +21,9 @@ export function ClerkAppProvider({ children }: { readonly children: ReactNode })
       signInUrl={localizeHref('/sign-in')}
       signInFallbackRedirectUrl={localizeHref('/notes')}
     >
+      <Suspense fallback={null}>
+        <LazyClerkAuthSyncBridge />
+      </Suspense>
       {children}
     </ClerkProvider>
   );

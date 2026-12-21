@@ -13,7 +13,7 @@ interface SignInPageProps {
 
 /** Renders Clerk's `<SignIn />` in Clerk mode, or the local dev-token sign-in form in dev mode. */
 export function SignInPage({ redirectTo, defaultDevOwnerId = 'dev-owner' }: SignInPageProps) {
-  const { auth } = useRouteContext({ from: '__root__' });
+  const { auth, authSync } = useRouteContext({ from: '__root__' });
   const router = useRouter();
   const queryClient = useQueryClient();
   const returnPath = safeReturnPath(redirectTo);
@@ -37,6 +37,7 @@ export function SignInPage({ redirectTo, defaultDevOwnerId = 'dev-owner' }: Sign
       onSubmit={async (ownerId) => {
         await auth.signInDev(ownerId);
         queryClient.clear();
+        authSync.notifySignedIn();
         await router.invalidate();
         await router.navigate({ href: localizedReturn, replace: true });
       }}
