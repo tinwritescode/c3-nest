@@ -5,6 +5,14 @@ coverage/
 .DS_Store
 apps/api/src/generated/
 apps/docs/.astro/
+apps/web/src/generated/
+.output/
+.nitro/
+.tanstack/
+.vitest-attachments/
+test-results/
+playwright-report/
+stack-logs/
 *.log
 .vercel
 .nx/cache

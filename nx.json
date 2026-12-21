@@ -2,6 +2,7 @@
   "$schema": "./node_modules/nx/schemas/nx-schema.json",
   "defaultBase": "main",
   "neverConnectToCloud": true,
+  "parallel": 2,
   "namedInputs": {
     "default": ["{projectRoot}/**/*", "sharedGlobals"],
     "sharedGlobals": [
@@ -11,7 +12,7 @@
     ],
     "production": [
       "default",
-      "!{projectRoot}/**/*.spec.ts",
+      "!{projectRoot}/**/*.spec.{ts,tsx}",
       "!{projectRoot}/src/test/**/*",
       "!{projectRoot}/scripts/**/*"
     ],
