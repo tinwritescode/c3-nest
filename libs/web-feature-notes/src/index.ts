@@ -1,3 +1,4 @@
+export { CreateNoteForm, type CreateNoteFormProps } from './create-note/create-note-form';
 export { NoteDetail, NoteDetailPending, type NoteDetailProps } from './note-detail/note-detail';
 export { NoteList, NoteListPending, type NoteListProps } from './note-list/note-list';
 export {

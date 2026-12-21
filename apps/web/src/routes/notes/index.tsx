@@ -2,6 +2,7 @@ import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
 import { FeatureFlag } from '@c3/web-data-access/feature-flags';
 import { NoteExport } from '@c3/web-feature-export';
 import {
+  CreateNoteForm,
   DEFAULT_NOTES_SEARCH,
   NoteList,
   notesSearchSchema,
@@ -49,6 +50,7 @@ function NotesPage() {
         </FeatureFlag>
       </div>
       <NoteExport />
+      <CreateNoteForm />
       <NoteList
         search={search}
         onSearchChange={(next) => {
