@@ -4,6 +4,7 @@ import { expect } from 'vitest';
 import { z } from 'zod';
 
 import { createAppRouter } from '../app-router';
+import { createTestAuthSession } from '../testing/render-app';
 
 import { notePreview } from './page-head';
 
@@ -18,29 +19,63 @@ const headResultSchema = z.object({
   meta: z.array(metaTagSchema.optional()).optional(),
 });
 
-const routeWithOptionsSchema = z.object({
+const headFnSchema = z.function({ input: [z.unknown()], output: z.unknown() });
+type HeadFn = z.infer<typeof headFnSchema>;
+
+const routeNodeSchema = z.object({
+  id: z.string().optional(),
+  children: z.unknown().optional(),
+  parentRoute: z.unknown().optional(),
   options: z
     .object({
       component: z.unknown().optional(),
-      head: z.function({ input: [z.unknown()], output: z.unknown() }).optional(),
+      head: headFnSchema.optional(),
     })
     .optional(),
 });
 
+function hasChildRoutes(children: unknown): boolean {
+  if (Array.isArray(children)) {
+    return children.length > 0;
+  }
+  return typeof children === 'object' && children !== null && Object.keys(children).length > 0;
+}
+
+/** Walks up from a leaf route to its nearest non-root route defining `head()`. */
+function findHeadForLeaf(route: unknown): HeadFn | undefined {
+  let current: unknown = route;
+  while (current !== undefined && current !== null) {
+    const parsed = routeNodeSchema.safeParse(current).data;
+    if (!parsed || parsed.id === '__root__') {
+      return undefined;
+    }
+    if (parsed.options?.head !== undefined) {
+      return parsed.options.head;
+    }
+    current = parsed.parentRoute;
+  }
+  return undefined;
+}
+
 test('every page route sets a title and preview metadata', () => {
   setTestLocale('en');
-  const { routesByPath } = createAppRouter(createTestClients());
+  const { routesByPath } = createAppRouter({
+    ...createTestClients(),
+    auth: createTestAuthSession(),
+  });
   const entries: ReadonlyArray<readonly [string, unknown]> = Object.entries(routesByPath);
-  const pageRoutes = entries
-    .map(([path, route]) => [path, routeWithOptionsSchema.safeParse(route).data?.options] as const)
-    .filter(([, options]) => options?.component !== undefined);
+  const leafPages = entries.filter(([, route]) => {
+    const parsed = routeNodeSchema.safeParse(route).data;
+    return parsed?.options?.component !== undefined && !hasChildRoutes(parsed.children);
+  });
 
-  expect(pageRoutes.length).toBeGreaterThan(0);
+  expect(leafPages.length).toBeGreaterThan(0);
 
-  for (const [path, options] of pageRoutes) {
-    expect(options?.head, `${path} must define head()`).toBeTypeOf('function');
+  for (const [path, route] of leafPages) {
+    const head = findHeadForLeaf(route);
+    expect(head, `${path} must define head()`).toBeTypeOf('function');
     const parsed = headResultSchema.parse(
-      options?.head?.({
+      head?.({
         loaderData: undefined,
         match: { search: {} },
       }),
