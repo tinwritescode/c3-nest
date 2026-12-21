@@ -205,8 +205,8 @@ test('removing an Attachment preserves Note Version and deletes its MinIO object
     { name: 'keep-until-note-delete.txt', mimeType: 'text/plain', buffer: Buffer.from('bye!') },
   ]);
 
-  await expect(page.getByText('pixel.png')).toBeVisible();
-  await expect(page.getByText('keep-until-note-delete.txt')).toBeVisible();
+  await expect(page.getByText('pixel.png', { exact: true })).toBeVisible();
+  await expect(page.getByText('keep-until-note-delete.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('2 of 10')).toBeVisible();
 
   // Capture valid presigned GET URLs for both objects before deletion so we can prove MinIO deletes them.
@@ -259,8 +259,8 @@ test('removing an Attachment preserves Note Version and deletes its MinIO object
 
   // Reload to prove removal persisted in Postgres.
   await page.reload();
-  await expect(page.getByText('pixel.png')).toBeHidden();
-  await expect(page.getByText('keep-until-note-delete.txt')).toBeVisible();
+  await expect(page.getByText('pixel.png', { exact: true })).toBeHidden();
+  await expect(page.getByText('keep-until-note-delete.txt', { exact: true })).toBeVisible();
 
   // Delete the Note -> Note disappears and the remaining Attachment's MinIO object is deleted in background.
   await page.getByRole('button', { name: 'Delete', exact: true }).click();
