@@ -4,7 +4,7 @@ import { type AnyRouter, redirect } from '@tanstack/react-router';
 
 import type { RouterContext } from '../app-router';
 
-import type { AuthTabSync } from './auth-tab-sync';
+import type { AuthTabSync } from './auth-tab-sync-types';
 import { isSignInPathname, safeReturnPath } from './return-path';
 import type { AuthSession } from './session-types';
 

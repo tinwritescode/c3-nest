@@ -4,8 +4,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { z } from 'zod';
 
+import { type AuthTabSync, NOOP_AUTH_TAB_SYNC } from './auth-tab-sync-types';
 import { isSignInPathname, safeReturnPath } from './return-path';
 import type { AuthSession } from './session-types';
+
+export { type AuthTabSync, NOOP_AUTH_TAB_SYNC };
 
 export const AUTH_SYNC_CHANNEL = 'c3-auth-sync';
 
@@ -22,13 +25,6 @@ const authSyncMessageSchema = z.discriminatedUnion('type', [
 
 export type AuthSyncMessage = z.infer<typeof authSyncMessageSchema>;
 
-/** Propagates sign-in and sign-out transitions across same-origin browser tabs. */
-export interface AuthTabSync {
-  readonly notifySignedIn: () => void;
-  readonly notifySignedOut: () => void;
-  readonly dispose: () => void;
-}
-
 export interface AuthTabSyncTarget {
   readonly router: AnyRouter;
   readonly queryClient: QueryClient;
@@ -44,12 +40,6 @@ export interface CreateAuthTabSyncOptions {
   readonly channelName?: string;
   readonly channel?: TabBroadcastChannel;
 }
-
-export const NOOP_AUTH_TAB_SYNC: AuthTabSync = {
-  notifySignedIn: () => {},
-  notifySignedOut: () => {},
-  dispose: () => {},
-};
 
 /**
  * Broadcasts auth state transitions (`signed-in` / `signed-out`) across tabs over

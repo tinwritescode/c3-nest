@@ -6,7 +6,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
 
-import { type AuthTabSync, NOOP_AUTH_TAB_SYNC } from './auth/auth-tab-sync';
+import { type AuthTabSync, NOOP_AUTH_TAB_SYNC } from './auth/auth-tab-sync-types';
 import type { AuthSession } from './auth/session-types';
 import { NotFound } from './errors/not-found';
 import { routeTree } from './generated/route-tree.gen';

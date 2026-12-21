@@ -2,7 +2,6 @@ import { createApiClient } from '@c3/web-data-access/api-client';
 import { apiFailure } from '@c3/web-data-access/errors';
 import type { QueryCachePersistence } from '@c3/web-data-access/persister';
 import { createQueryClient } from '@c3/web-data-access/query-client';
-import { attachQueryCacheTabSync } from '@c3/web-data-access/tab-sync';
 import type { AnyRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { getGlobalStartContext } from '@tanstack/react-start';
@@ -11,7 +10,7 @@ import { serverApiConfig } from './api/server-config';
 import { createAppRouter } from './app-router';
 import { accessToken } from './auth/access-token';
 import { authMode, receiveAuthMode } from './auth/auth-mode';
-import { createAuthTabSync, NOOP_AUTH_TAB_SYNC } from './auth/auth-tab-sync';
+import { type AuthTabSync, NOOP_AUTH_TAB_SYNC } from './auth/auth-tab-sync-types';
 import { handleUnauthorizedSession } from './auth/route-guard';
 import { createAppAuthSession } from './auth/session';
 import { publicEnv, receivePublicEnv } from './env/public-env';
@@ -57,8 +56,31 @@ export function createConfiguredRouter({
     flags.setProvider(createAppFeatureFlagsProvider(publicEnv()));
   }
   let router: ReturnType<typeof createAppRouter> | undefined;
-  const authSyncController = import.meta.env.SSR ? undefined : createAuthTabSync();
-  const authSync = authSyncController ?? NOOP_AUTH_TAB_SYNC;
+  let activeAuthSync: AuthTabSync | undefined;
+  let pendingAuthNotification: 'signed-in' | 'signed-out' | undefined;
+  let authSyncDisposed = false;
+  const authSync: AuthTabSync = import.meta.env.SSR
+    ? NOOP_AUTH_TAB_SYNC
+    : {
+        notifySignedIn: () => {
+          if (activeAuthSync !== undefined) {
+            activeAuthSync.notifySignedIn();
+          } else {
+            pendingAuthNotification = 'signed-in';
+          }
+        },
+        notifySignedOut: () => {
+          if (activeAuthSync !== undefined) {
+            activeAuthSync.notifySignedOut();
+          } else {
+            pendingAuthNotification = 'signed-out';
+          }
+        },
+        dispose: () => {
+          authSyncDisposed = true;
+          activeAuthSync?.dispose();
+        },
+      };
   const queryClient = createQueryClient({
     reportError,
     onUnauthorized: () => {
@@ -70,9 +92,28 @@ export function createConfiguredRouter({
   });
   router = createAppRouter({ api, queryClient, auth, flags, authSync, reportError });
 
-  if (authSyncController !== undefined) {
-    authSyncController.attach({ router, queryClient, auth });
-    attachQueryCacheTabSync({ queryClient });
+  if (!import.meta.env.SSR) {
+    const activeRouter = router;
+    // Load cross-tab auth and query cache sync outside the initial route entry chunk to stay under budgets.
+    void (async () => {
+      const [{ createAuthTabSync }, { attachQueryCacheTabSync }] = await Promise.all([
+        import('./auth/auth-tab-sync'),
+        import('@c3/web-data-access/tab-sync'),
+      ]);
+      if (authSyncDisposed) {
+        return;
+      }
+      const controller = createAuthTabSync();
+      controller.attach({ router: activeRouter, queryClient, auth });
+      activeAuthSync = controller;
+      if (pendingAuthNotification === 'signed-in') {
+        controller.notifySignedIn();
+      } else if (pendingAuthNotification === 'signed-out') {
+        controller.notifySignedOut();
+      }
+      pendingAuthNotification = undefined;
+      attachQueryCacheTabSync({ queryClient });
+    })();
   }
 
   // Load IndexedDB persistence outside the initial route entry chunk to stay under route budgets.
