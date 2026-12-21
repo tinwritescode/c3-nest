@@ -93,3 +93,93 @@ Link `/manifest.webmanifest` from `apps/web/src/routes/__root.tsx` with `name`, 
   ]
 }
 ```
+
+## offline-mutations-in-order
+
+Pause Note creates, edits and deletes while offline in TanStack Query's persisted `MutationCache` under one shared `scope` (`OFFLINE_NOTE_MUTATION_SCOPE`) so they replay strictly in FIFO order on reconnect, reusing the original `Idempotency-Key` on creates and treating `404 Not Found` on offline deletes as success.
+
+**Reason:** Replaying mutations out of order or rotating `Idempotency-Key` across reconnects creates duplicate Notes or breaks dependent changes; failing an offline delete on `404` surfaces a false error for a Note already removed on another device.
+
+**Enforcer:** `test:libs/web-data-access/src/offline-mutations/offline-mutations.browser.spec.ts#pauses offline mutations in IndexedDB and resumes them in FIFO order reusing their Idempotency-Key`, `test:libs/web-data-access/src/offline-mutations/offline-mutations.browser.spec.ts#treats 404 as success when replaying a queued offline delete`, `test:apps/web-e2e/src/offline/offline-mutations.spec.ts#offline creates, edits and deletes pause across reload and resume in order reusing their Idempotency-Key`, `test:apps/web-e2e/src/offline/offline-mutations.spec.ts#an offline delete treats 404 as success when the Note was already deleted on another device`
+
+**Bad**
+
+```ts
+// Generates a new key on reconnect and runs deletes without handling 404.
+await createNote({ client, body, headers: { 'Idempotency-Key': crypto.randomUUID() } });
+await deleteNote({ client, path: { id }, throwOnError: true });
+```
+
+**Good**
+
+```ts
+queryClient.setMutationDefaults(CREATE_NOTE_MUTATION_KEY, {
+  scope: OFFLINE_NOTE_MUTATION_SCOPE,
+  mutationFn: async (variables) => {
+    const latest = resolveLatestCreateVariables(queryClient, variables);
+    const { data } = await createNote({
+      client,
+      body: { title: latest.title, body: latest.body },
+      headers: { 'Idempotency-Key': latest.idempotencyKey },
+      throwOnError: true,
+    });
+    return data;
+  },
+});
+```
+
+## unsynced-note-temp-id
+
+Assign every Unsynced Note a device-local temporary id (`temp-<uuid>`, never sent to the API as a Note id) with a visible label, merge edits made before sync into its pending create mutation, and update the detail route URL in place with `replace: true` once the API returns the real UUID.
+
+**Reason:** Sending client-chosen ids would break C3 Core API compatibility with Go C3 (ADR 0011); queuing a separate `PATCH` against a temporary id fails on reconnect, and kicking the Owner off the Note page on sync interrupts reading or editing.
+
+**Enforcer:** `test:libs/web-data-access/src/offline-mutations/offline-mutations.browser.spec.ts#merges edits made to an Unsynced Note into its pending create across IndexedDB reload`, `test:libs/web-feature-notes/src/offline-sync/offline-mutations.spec.tsx#creates an Unsynced Note offline with a temporary id and visible label, merges pre-sync edits into the pending create, and swaps to the API id on reconnect`, `test:apps/web/src/notes/notes-routing.spec.tsx#an Unsynced Note route loads from cache and updates the URL in place when synced`, `test:apps/web-e2e/src/offline/offline-mutations.spec.ts#an Owner creates an Unsynced Note offline, edits it before sync, and stays on its page as the URL updates in place on reconnect`
+
+**Bad**
+
+```ts
+// Queues a PATCH against a temporary id instead of merging into the pending create.
+await updateNote({ client, path: { id: tempId }, body, headers: { 'If-Match': '"1"' } });
+```
+
+**Good**
+
+```ts
+if (isTemporaryNoteId(note.id)) {
+  mergeEditIntoPendingCreate(queryClient, client, {
+    tempId: note.id,
+    title: nextTitle,
+    body: nextBody,
+  });
+  return;
+}
+```
+
+## offline-edit-conflict-resolution
+
+Replay queued offline edits with the `If-Match` strong ETag of the Note Version they started from, and when reconnect returns `412` or `409`, open the existing Edit Conflict dialog (never auto-merging) whether the Owner is on the Note page or elsewhere in `/notes`.
+
+**Reason:** Silently overwriting or auto-merging prose discards changes saved from another device; surfacing queued conflicts through the same Edit Conflict choices lets the Owner inspect the newest Version beside their offline Draft or explicitly confirm an Overwrite.
+
+**Enforcer:** `test:libs/web-feature-notes/src/offline-sync/offline-mutations.spec.tsx#replays an offline edit with the Note Version it started from and opens the Edit Conflict dialog on 412`, `test:libs/web-feature-notes/src/offline-sync/offline-mutations.spec.tsx#surfaces an offline Edit Conflict through OfflineSyncConflictHost when away from the Note page`, `test:apps/web-e2e/src/offline/offline-mutations.spec.ts#an offline edit replays with its starting Note Version and opens the Edit Conflict dialog on reconnect`
+
+**Bad**
+
+```ts
+// Replays offline edits with If-Match: * and silently overwrites newer Versions.
+await updateNote({ client, path: { id }, body, headers: { 'If-Match': '*' } });
+```
+
+**Good**
+
+```ts
+updateNote.mutate({
+  id: note.id,
+  title: nextTitle,
+  body: nextBody,
+  baseVersion: baseVersionRef.current,
+  ifMatch: formatNoteEtag(baseVersionRef.current),
+  queuedOffline: true,
+});
+```
