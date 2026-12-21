@@ -1,0 +1,5 @@
+@import '@c3/web-ui/theme.css';
+
+/* Every folder whose class names the app uses; theme.css turns automatic scanning off. */
+@source '../';
+@source '../../../../libs/web-*/src/**/*.{ts,tsx}';

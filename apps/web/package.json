@@ -1,0 +1,94 @@
+{
+  "name": "@c3/web",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Notes web app: TanStack Start, rendered on the server by Nitro.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "node .output/server/index.mjs",
+    "generate:routes": "node scripts/generate-routes.ts",
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
+    "lint:eslint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@c3/api-contract": "workspace:*",
+    "@c3/web-data-access": "workspace:*",
+    "@c3/web-feature-notes": "workspace:*",
+    "@c3/web-ui": "workspace:*",
+    "@c3/web-util": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@tanstack/react-router": "^1.171.0",
+    "@tanstack/react-router-ssr-query": "^1.167.3",
+    "@tanstack/react-start": "1.170.1",
+    "nitro": "3.0.261211-rc",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "msw": "^3.0.13",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "vitest-browser-react": "^2.3.0"
+  },
+  "nx": {
+    "name": "web",
+    "tags": [
+      "scope:web",
+      "type:app"
+    ],
+    "targets": {
+      "generate:routes": {
+        "cache": true,
+        "inputs": [
+          "{projectRoot}/src/routes/**/*",
+          "{projectRoot}/vite.config.ts",
+          "{projectRoot}/scripts/generate-routes.ts",
+          "sharedGlobals"
+        ],
+        "outputs": [
+          "{projectRoot}/src/generated"
+        ]
+      },
+      "build": {
+        "outputs": [
+          "{projectRoot}/.output"
+        ]
+      },
+      "lint": {
+        "dependsOn": [
+          "generate:routes"
+        ]
+      },
+      "lint:eslint": {
+        "dependsOn": [
+          "generate:routes"
+        ]
+      },
+      "typecheck": {
+        "dependsOn": [
+          "generate:routes"
+        ]
+      },
+      "typecheck:tsgo": {
+        "dependsOn": [
+          "generate:routes"
+        ]
+      },
+      "test": {
+        "dependsOn": [
+          "generate:routes"
+        ]
+      }
+    }
+  }
+}
