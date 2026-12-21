@@ -1,16 +1,9 @@
-import type { CursorNotePageResponseDto, NoteResponseDto } from '@c3/api-contract';
+import type { NoteResponseDto } from '@c3/api-contract';
 import { createNoteMutation, listNotesQueryKey } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
-import {
-  type InfiniteData,
-  type QueryKey,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
 
-type NoteListCache =
-  | CursorNotePageResponseDto
-  | InfiniteData<CursorNotePageResponseDto, string | undefined>;
+import { type NoteListCache, prependNoteToList, replaceOptimisticNoteInList } from '../note-cache';
 
 interface OptimisticContext {
   readonly previous: readonly (readonly [QueryKey, NoteListCache | undefined])[];
@@ -49,7 +42,7 @@ export function useCreateNote() {
       };
 
       queryClient.setQueriesData<NoteListCache>({ queryKey: listKey }, (current) =>
-        prependNote(current, optimisticNote),
+        prependNoteToList(current, optimisticNote),
       );
 
       return { previous, optimisticId };
@@ -62,63 +55,9 @@ export function useCreateNote() {
     onSuccess: (created, _variables, context) => {
       const listKey = listNotesQueryKey({ client });
       queryClient.setQueriesData<NoteListCache>({ queryKey: listKey }, (current) =>
-        replaceNote(current, context.optimisticId, created),
+        replaceOptimisticNoteInList(current, context.optimisticId, created),
       );
       void queryClient.invalidateQueries({ queryKey: listKey });
     },
   });
-}
-
-function isInfiniteNotePages(
-  value: NoteListCache,
-): value is InfiniteData<CursorNotePageResponseDto, string | undefined> {
-  return 'pages' in value;
-}
-
-function prependNote(
-  current: NoteListCache | undefined,
-  note: NoteResponseDto,
-): NoteListCache | undefined {
-  if (current === undefined) {
-    return current;
-  }
-  if (isInfiniteNotePages(current)) {
-    const [firstPage, ...restPages] = current.pages;
-    if (firstPage === undefined) {
-      return current;
-    }
-    return {
-      ...current,
-      pages: [{ ...firstPage, items: [note, ...firstPage.items] }, ...restPages],
-    };
-  }
-  return { ...current, items: [note, ...current.items] };
-}
-
-function replaceNote(
-  current: NoteListCache | undefined,
-  optimisticId: string,
-  created: NoteResponseDto,
-): NoteListCache | undefined {
-  if (current === undefined) {
-    return current;
-  }
-  const keepItem = (item: NoteResponseDto) => item.id !== optimisticId && item.id !== created.id;
-  if (isInfiniteNotePages(current)) {
-    const [firstPage, ...restPages] = current.pages;
-    if (firstPage === undefined) {
-      return current;
-    }
-    const nextPages: CursorNotePageResponseDto[] = [
-      { ...firstPage, items: [created, ...firstPage.items.filter(keepItem)] },
-    ];
-    for (const page of restPages) {
-      nextPages.push({ ...page, items: page.items.filter(keepItem) });
-    }
-    return {
-      ...current,
-      pages: nextPages,
-    };
-  }
-  return { ...current, items: [created, ...current.items.filter(keepItem)] };
 }
