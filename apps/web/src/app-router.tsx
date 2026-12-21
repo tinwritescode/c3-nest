@@ -1,12 +1,27 @@
 import { type ApiClient, ApiProvider } from '@c3/web-data-access/api-client';
 import { localeRewrite } from '@c3/web-i18n';
 import type { QueryClient } from '@tanstack/react-query';
-import { createRouter, type RouterHistory } from '@tanstack/react-router';
+import { createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 
 import type { AuthSession } from './auth/session-types';
 import { NotFound } from './errors/not-found';
-import { RouteError } from './errors/route-error';
 import { routeTree } from './generated/route-tree.gen';
+
+// Error pages are never shown on a healthy first visit; load them on demand to keep every route
+// under its bundle budget.
+const LazyRouteError = lazy(async () => {
+  const { RouteError } = await import('./errors/route-error');
+  return { default: RouteError };
+});
+
+function DeferredRouteError(props: ErrorComponentProps) {
+  return (
+    <Suspense fallback={null}>
+      <LazyRouteError {...props} />
+    </Suspense>
+  );
+}
 
 /** What every route's loader gets as `context`. */
 export interface RouterContext {
@@ -34,7 +49,7 @@ export function createAppRouter({ api, queryClient, auth, ...options }: AppRoute
     routeTree,
     rewrite: localeRewrite,
     context: { api, queryClient, auth },
-    defaultErrorComponent: RouteError,
+    defaultErrorComponent: DeferredRouteError,
     defaultNotFoundComponent: NotFound,
     defaultPendingMs: DEFAULT_PENDING_MS,
     defaultPendingMinMs: DEFAULT_PENDING_MIN_MS,

@@ -1,12 +1,12 @@
 import { type ApiFailure, apiFailure } from '../errors';
 
-const MAX_RETRIES = 3;
+export const MAX_RETRIES = 3;
 const FIRST_DELAY_MS = 1000;
 const LONGEST_DELAY_MS = 30_000;
 
 export function shouldRetry(failureCount: number, error: unknown): boolean {
   // On the server a retry would hold back the whole page. The Owner gets the error page now, and
-  // its button tries again.
+  // its button or rate-limit countdown tries again in the browser.
   if (typeof document === 'undefined') {
     return false;
   }

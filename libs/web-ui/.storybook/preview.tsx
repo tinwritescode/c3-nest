@@ -1,7 +1,7 @@
 import { WCAG_22_AA_TAGS } from '@c3/web-util/a11y';
 import type { Preview } from '@storybook/react-vite';
 
-import '../src/theme.css';
+import './storybook.css';
 
 const preview: Preview = {
   globalTypes: {

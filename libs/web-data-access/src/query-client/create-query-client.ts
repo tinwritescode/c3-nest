@@ -2,6 +2,7 @@ import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { apiFailure } from '../errors';
 
+import { trackRateLimits } from './rate-limit';
 import { retryDelay, shouldRetry } from './retry-policy';
 
 const SECOND_MS = 1000;
@@ -23,7 +24,7 @@ export function createQueryClient({ onUnauthorized }: QueryClientOptions = {}): 
     }
   };
 
-  return new QueryClient({
+  const queryClient = new QueryClient({
     queryCache: new QueryCache({ onError: handleError }),
     mutationCache: new MutationCache({ onError: handleError }),
     defaultOptions: {
@@ -36,4 +37,6 @@ export function createQueryClient({ onUnauthorized }: QueryClientOptions = {}): 
       },
     },
   });
+  trackRateLimits(queryClient);
+  return queryClient;
 }

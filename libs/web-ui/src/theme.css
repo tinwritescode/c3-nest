@@ -5,6 +5,8 @@
  */
 @import 'tailwindcss' source(none);
 @source './';
+@source not './**/*.stories.tsx';
+@source not './**/*.spec.{ts,tsx}';
 
 @custom-variant dark (&:is(.dark *));
 
