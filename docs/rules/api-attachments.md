@@ -1,6 +1,6 @@
 ---
 title: API attachments
-description: Object storage port boundaries, presign-then-confirm verification, version isolation and private expiring links.
+description: Object storage port boundaries, presign-then-confirm verification, version isolation, private expiring links, and background cleanup.
 ---
 
 Attachments are a C3 TS Extension (ADR 0007). File bytes move directly between the browser and S3-compatible object storage (ADR 0008), and Attachments never change the Note Version (ADR 0010).
@@ -53,11 +53,11 @@ if (!stored) {
 
 ## attachments-preserve-note-version
 
-Adding or confirming an Attachment must never increment the Note Version (ADR 0010).
+Adding, confirming, or removing an Attachment must never increment the Note Version (ADR 0010).
 
-**Reason:** Attaching a file on one device must not cause an Edit Conflict for someone editing the Note's text on another device.
+**Reason:** Attaching or removing a file on one device must not cause an Edit Conflict for someone editing the Note's text on another device.
 
-**Enforcer:** `test:apps/api/src/modules/attachment/presentation/attachment.controller.spec.ts#adding an Attachment does not change the Note Version`
+**Enforcer:** `test:apps/api/src/modules/attachment/presentation/attachment.controller.spec.ts#adding an Attachment does not change the Note Version`, `test:apps/api/src/modules/attachment/presentation/attachment.controller.spec.ts#removing an Attachment deletes it, schedules background object removal, and preserves Note Version`
 
 **Bad**
 
@@ -95,4 +95,49 @@ return this.storage.presignDownload({
   contentType: attachment.contentType,
   expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
 });
+```
+
+## background-object-cleanup
+
+When removing an Attachment or deleting a Note, delete the database record(s) first and remove the corresponding storage object(s) asynchronously in the background via `AttachmentObjectCleanup`, never failing the HTTP response on transient object-storage errors.
+
+**Reason:** Blocking `DELETE` requests on S3 latency slows down the Owner and causes a storage hiccup to break Note deletion, while forgetting to collect storage keys before a Note's `ON DELETE CASCADE` leaves orphaned objects in object storage.
+
+**Enforcer:** `test:apps/api/src/modules/attachment/presentation/attachment.controller.spec.ts#removing an Attachment deletes it, schedules background object removal, and preserves Note Version`, `test:apps/api/src/modules/attachment/presentation/attachment.controller.spec.ts#deleting a Note removes its Attachments and deletes their objects in the background`, `test:apps/api/src/modules/attachment/infrastructure/s3-object-storage.spec.ts#removes attachment objects on attachment delete, note delete, and 24-hour pending cleanup against real MinIO`
+
+**Bad**
+
+```ts
+// Deleting the Note without collecting storage keys first leaks objects in S3/MinIO
+await this.noteRepo.delete({ ownerId, id: noteId });
+```
+
+**Good**
+
+```ts
+const storageKeys = await this.attachmentCleanup.listStorageKeysForNote({ ownerId, noteId });
+await this.repo.delete({ ownerId, id: noteId });
+await this.attachmentCleanup.onNoteDeleted({ ownerId, noteId, storageKeys });
+```
+
+## expire-pending-attachments
+
+Reap Pending Attachments older than 24 hours together with their stored objects, deleting the stored object before deleting the `pending` row so storage failures never orphan objects and `ready` Attachments are never removed.
+
+**Reason:** Abandoned presigned uploads accumulate rows and storage bytes over time; deleting the row before the object would lose track of the storage key if S3 is temporarily unreachable.
+
+**Enforcer:** `test:apps/api/src/modules/attachment/domain/attachment.service.spec.ts#removes Pending Attachments older than 24 hours with their objects and preserves fresh or ready ones`, `test:apps/api/src/modules/attachment/domain/attachment.service.spec.ts#keeps an expired Pending Attachment row for retry when storage delete fails, and retries background deletes`, `test:apps/api/src/modules/attachment/infrastructure/s3-object-storage.spec.ts#removes attachment objects on attachment delete, note delete, and 24-hour pending cleanup against real MinIO`
+
+**Bad**
+
+```sql
+DELETE FROM attachments WHERE status = 'pending' AND created_at < NOW() - INTERVAL '24 hours';
+-- Stored objects in S3/MinIO were never removed.
+```
+
+**Good**
+
+```ts
+await this.storage.deleteObject({ key: item.storageKey, signal });
+await this.attachmentRepo.deletePendingById({ id: item.id, signal, timeoutMs });
 ```
