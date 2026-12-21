@@ -7,6 +7,7 @@
 | `@c3/api-contract`             | SDK functions, request/response types, `ApiProblem`, response header types, `responseHeader()` |
 | `@c3/api-contract/react-query` | Query and mutation options, infinite options for cursor lists, query keys                      |
 | `@c3/api-contract/zod`         | Zod schemas for request bodies (forms) and responses, `zApiProblem`                            |
+| `@c3/api-contract/msw`         | MSW handlers for tests, one per operation (`handleListNotes`), and `problemResponse()`         |
 
 After changing an endpoint or DTO in `apps/api`, run `bunx nx run api-contract:generate` and commit `src/generated`. CI runs `api-contract:generate:check` and fails when the committed code is not what the document produces. Neither needs a database.
 
