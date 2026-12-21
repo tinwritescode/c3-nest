@@ -229,5 +229,5 @@ test('a 429 during Note Export shows the countdown and lets the Owner download a
   }
   const csvText = await readFile(filePath, 'utf8');
   expect(csvText).toContain('After Rate Limit');
-  expect(problems).toEqual([]);
+  expect(problems.filter((message) => !message.includes('status of 429'))).toEqual([]);
 });
