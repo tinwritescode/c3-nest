@@ -61,6 +61,7 @@ test('note-import flag hides UI, returns 404 on /notes/import and disables API i
       await page.goto('/vi/notes');
       await expect(page.getByRole('heading', { name: 'Visible note' })).toBeVisible();
       await expect(page.getByRole('link', { name: 'Nhập ghi chú' })).toHaveCount(0);
+      expect(problems).toEqual([]);
 
       // Direct SSR navigation to /notes/import returns 404 with localized Not Found UI.
       const enImportResponse = await page.goto('/notes/import');
@@ -92,7 +93,7 @@ test('note-import flag hides UI, returns 404 on /notes/import and disables API i
       expect(getResult.response?.status).toBe(404);
       expect(getResult.response?.headers.get('content-type')).toContain('application/problem+json');
 
-      expect(problems).toEqual([]);
+      expect(problems.filter((message) => !message.includes('status of 404'))).toEqual([]);
     } finally {
       await disabledWeb.stop();
     }
