@@ -37,6 +37,18 @@ export interface NoteImportWakeNotifier {
 
 export const NOTE_IMPORT_WAKE_NOTIFIER_TOKEN = Symbol('NOTE_IMPORT_WAKE_NOTIFIER');
 
+/**
+ * Domain port for receiving out-of-process Note Import Job completions
+ * (e.g. PostgreSQL LISTEN/NOTIFY emitted by `go-engine` inside its commit transaction)
+ * and bridging them into the live Owner-scoped Note Event bus.
+ */
+export interface NoteImportEventSource {
+  start(onJobFinished: (job: NoteImportJob) => void): Promise<void>;
+  stop(): Promise<void>;
+}
+
+export const NOTE_IMPORT_EVENT_SOURCE_TOKEN = Symbol('NOTE_IMPORT_EVENT_SOURCE');
+
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) {
     throw new RequestAbortedError();

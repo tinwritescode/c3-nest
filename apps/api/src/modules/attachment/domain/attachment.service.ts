@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { type AppLogger, createSilentLogger } from '../../../platform/logger/logger';
+import type { NoteEventPublisher } from '../../note/domain/note-event.bus';
 import {
   type NoteId,
   type OperationCancellation,
@@ -77,6 +78,7 @@ export class AttachmentService {
   private readonly attachmentRepo: AttachmentRepository;
   private readonly noteRepo: NoteRepository;
   private readonly storage: ObjectStoragePort;
+  private readonly events: NoteEventPublisher | undefined;
   private readonly log: AppLogger;
   private readonly now: () => Date;
 
@@ -84,12 +86,14 @@ export class AttachmentService {
     readonly attachmentRepo: AttachmentRepository;
     readonly noteRepo: NoteRepository;
     readonly storage: ObjectStoragePort;
+    readonly events?: NoteEventPublisher | undefined;
     readonly log?: AppLogger | undefined;
     readonly now?: (() => Date) | undefined;
   }) {
     this.attachmentRepo = deps.attachmentRepo;
     this.noteRepo = deps.noteRepo;
     this.storage = deps.storage;
+    this.events = deps.events;
     this.log = deps.log ?? createSilentLogger();
     this.now = deps.now ?? (() => new Date());
   }
@@ -241,6 +245,12 @@ export class AttachmentService {
       confirmedAt: this.now(),
       signal: cmd.signal,
       timeoutMs: cmd.timeoutMs,
+    });
+
+    this.events?.publish({
+      type: 'attachment.added',
+      ownerId: confirmed.ownerId,
+      attachment: confirmed,
     });
 
     this.log.info(

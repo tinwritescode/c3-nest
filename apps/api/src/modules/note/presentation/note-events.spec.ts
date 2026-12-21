@@ -7,7 +7,19 @@ import {
   type RunningTestServer,
   startTestServer,
 } from '../../../test/http-test-helper';
+import {
+  buildAttachmentStorageKey,
+  parseAttachmentId,
+} from '../../attachment/domain/attachment.model';
+import { MemoryObjectStorage } from '../../attachment/domain/object-storage.port';
+import {
+  attachmentResponseSchema,
+  presignAttachmentResponseSchema,
+} from '../../attachment/presentation/attachment.dto';
 import { InMemoryNoteEventBus } from '../domain/note-event.bus';
+import { type NoteImportJob, parseNoteImportJobId } from '../domain/note-import.model';
+import type { NoteImportEventSource } from '../domain/note-import.repository';
+import { parseNoteId, parseOwnerId } from '../domain/note.model';
 
 import { noteEventSchema, noteResponseSchema } from './note.dto';
 
@@ -26,6 +38,9 @@ class SseTestClient {
   private readonly decoder = new TextDecoder();
   private buffer = '';
   private readonly queue: ParsedSseEvent[] = [];
+  private pendingRead:
+    | Promise<{ readonly done: boolean; readonly value?: Uint8Array | undefined }>
+    | undefined;
 
   constructor(
     readonly response: Response,
@@ -35,6 +50,16 @@ class SseTestClient {
       throw new Error('SSE response has no body stream');
     }
     this.reader = response.body.getReader();
+  }
+
+  private readChunk(): Promise<{
+    readonly done: boolean;
+    readonly value?: Uint8Array | undefined;
+  }> {
+    this.pendingRead ??= this.reader.read().finally(() => {
+      this.pendingRead = undefined;
+    });
+    return this.pendingRead;
   }
 
   async nextEvent(timeoutMs = 3_000): Promise<ParsedSseEvent> {
@@ -48,7 +73,7 @@ class SseTestClient {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
       const remaining = Math.max(1, deadline - Date.now());
-      const readPromise = this.reader.read();
+      const readPromise = this.readChunk();
       const timeoutPromise = new Promise<'timeout'>((resolve) => {
         const timer = setTimeout(() => resolve('timeout'), remaining);
         timer.unref?.();
@@ -77,22 +102,26 @@ class SseTestClient {
     if (this.queue.length > 0) {
       throw new Error(`Unexpected queued SSE event: ${JSON.stringify(this.queue[0])}`);
     }
-    const readPromise = this.reader.read().then((chunk) => {
-      if (chunk.done) {
-        return 'done' as const;
+    const deadline = Date.now() + durationMs;
+    while (Date.now() < deadline) {
+      const remaining = Math.max(1, deadline - Date.now());
+      const readPromise = this.readChunk();
+      const timerPromise = new Promise<'quiet'>((resolve) => {
+        const timer = setTimeout(() => resolve('quiet'), remaining);
+        timer.unref?.();
+      });
+      const outcome = await Promise.race([readPromise, timerPromise]);
+      if (outcome === 'quiet') {
+        return;
       }
-      this.buffer += this.decoder.decode(chunk.value, { stream: true }).replaceAll('\r\n', '\n');
+      if (outcome.done) {
+        return;
+      }
+      this.buffer += this.decoder.decode(outcome.value, { stream: true }).replaceAll('\r\n', '\n');
       this.drainBuffer();
-      return this.queue.length > 0 ? ('event' as const) : ('comment' as const);
-    });
-    const timerPromise = new Promise<'quiet'>((resolve) => {
-      const timer = setTimeout(() => resolve('quiet'), durationMs);
-      timer.unref?.();
-    });
-
-    const outcome = await Promise.race([readPromise, timerPromise]);
-    if (outcome === 'event') {
-      throw new Error(`Unexpected SSE event delivered: ${JSON.stringify(this.queue[0])}`);
+      if (this.queue.length > 0) {
+        throw new Error(`Unexpected SSE event delivered: ${JSON.stringify(this.queue[0])}`);
+      }
     }
   }
 
@@ -352,5 +381,154 @@ describe('GET /api/v1/notes/events (SSE Note Events)', () => {
     await stream.close();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(eventBus.subscriberCount()).toBe(0);
+  });
+
+  test('streams attachment.added, attachment.removed, and import.finished only to the authenticated Owner', async () => {
+    const cfg = createTestConfig();
+    const tokenManager = new LocalTokenManager({
+      secret: cfg.jwtSecret,
+      issuer: cfg.jwtIssuer,
+      ttlMs: cfg.jwtTtlMs,
+    });
+    const objectStorage = new MemoryObjectStorage();
+    const eventBus = new InMemoryNoteEventBus();
+    let emitImportFinished: ((job: NoteImportJob) => void) | undefined;
+    const fakeImportSource: NoteImportEventSource = {
+      start: async (onJobFinished) => {
+        emitImportFinished = onJobFinished;
+      },
+      stop: async () => {
+        emitImportFinished = undefined;
+      },
+    };
+    server = await startTestServer({
+      cfg,
+      tokenManager,
+      objectStorage,
+      noteEventBus: eventBus,
+      noteImportEventSource: fakeImportSource,
+    });
+
+    const ownerAToken = (await tokenManager.issue({ userId: 'owner-a' })).accessToken;
+    const ownerBToken = (await tokenManager.issue({ userId: 'owner-b' })).accessToken;
+
+    const ownerADevice = await openSse(server.baseUrl, ownerAToken);
+    const ownerBDevice = await openSse(server.baseUrl, ownerBToken);
+    openClients.push(ownerADevice, ownerBDevice);
+
+    // Owner A creates a Note (consume note.created).
+    const createRes = await fetch(`${server.baseUrl}/api/v1/notes`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ownerAToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: 'Attachment host', body: 'v1' }),
+    });
+    expect(createRes.status).toBe(201);
+    const note = await parseJsonResponse(createRes, noteResponseSchema);
+    expect((await ownerADevice.nextEvent()).event).toBe('note.created');
+
+    // Presigning a Pending Attachment must NOT emit a Note Event.
+    const presignRes = await fetch(
+      `${server.baseUrl}/api/v1/notes/${note.id}/attachments/presign`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${ownerAToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          filename: 'diagram.png',
+          content_type: 'image/png',
+          size_bytes: 4,
+        }),
+      },
+    );
+    expect(presignRes.status).toBe(201);
+    const presigned = await parseJsonResponse(presignRes, presignAttachmentResponseSchema);
+    await ownerADevice.expectNoEvent(100);
+
+    // Upload bytes and confirm -> streams attachment.added only to Owner A.
+    const storageKey = buildAttachmentStorageKey(
+      parseNoteId(note.id),
+      parseAttachmentId(presigned.attachment.id),
+    );
+    objectStorage.putObject(storageKey, {
+      body: new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+      contentType: 'image/png',
+    });
+    const confirmRes = await fetch(
+      `${server.baseUrl}/api/v1/notes/${note.id}/attachments/${presigned.attachment.id}/confirm`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${ownerAToken}` },
+      },
+    );
+    expect(confirmRes.status).toBe(200);
+    const confirmed = await parseJsonResponse(confirmRes, attachmentResponseSchema);
+
+    const addedFrame = await ownerADevice.nextEvent();
+    expect(addedFrame.event).toBe('attachment.added');
+    expect(noteEventSchema.parse(JSON.parse(addedFrame.data))).toEqual({
+      type: 'attachment.added',
+      attachment: confirmed,
+    });
+    await ownerBDevice.expectNoEvent(100);
+
+    // Confirming again is idempotent and must NOT emit a duplicate attachment.added event.
+    const confirmAgainRes = await fetch(
+      `${server.baseUrl}/api/v1/notes/${note.id}/attachments/${presigned.attachment.id}/confirm`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${ownerAToken}` },
+      },
+    );
+    expect(confirmAgainRes.status).toBe(200);
+    await ownerADevice.expectNoEvent(100);
+
+    // attachment.removed streams only to Owner A.
+    eventBus.publish({
+      type: 'attachment.removed',
+      ownerId: parseOwnerId('owner-a'),
+      noteId: parseNoteId(note.id),
+      attachmentId: parseAttachmentId(confirmed.id),
+    });
+    const removedFrame = await ownerADevice.nextEvent();
+    expect(removedFrame.event).toBe('attachment.removed');
+    expect(noteEventSchema.parse(JSON.parse(removedFrame.data))).toEqual({
+      type: 'attachment.removed',
+      note_id: note.id,
+      attachment_id: confirmed.id,
+    });
+    await ownerBDevice.expectNoEvent(100);
+
+    // import.finished bridged from NoteImportEventSource streams only to the job's Owner.
+    const finishedAt = new Date('2026-12-21T12:00:05Z');
+    const finishedJob: NoteImportJob = {
+      id: parseNoteImportJobId('770e8400-e29b-41d4-a716-446655440000'),
+      ownerId: parseOwnerId('owner-a'),
+      status: 'completed',
+      totalItems: 3,
+      importedCount: 3,
+      errorMessage: '',
+      createdAt: new Date('2026-12-21T12:00:00Z'),
+      startedAt: new Date('2026-12-21T12:00:01Z'),
+      completedAt: finishedAt,
+      updatedAt: finishedAt,
+    };
+    emitImportFinished?.(finishedJob);
+
+    const importFrame = await ownerADevice.nextEvent();
+    expect(importFrame.event).toBe('import.finished');
+    expect(noteEventSchema.parse(JSON.parse(importFrame.data))).toEqual({
+      type: 'import.finished',
+      job: {
+        id: '770e8400-e29b-41d4-a716-446655440000',
+        owner_id: 'owner-a',
+        status: 'completed',
+        total_items: 3,
+        imported_count: 3,
+        created_at: '2026-12-21T12:00:00Z',
+        started_at: '2026-12-21T12:00:01Z',
+        completed_at: '2026-12-21T12:00:05Z',
+        updated_at: '2026-12-21T12:00:05Z',
+      },
+    });
+    await ownerBDevice.expectNoEvent(100);
   });
 });

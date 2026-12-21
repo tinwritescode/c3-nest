@@ -16,6 +16,7 @@ import {
   GoEngineNoteExporter,
   GoEngineWakeNotifier,
 } from './modules/note/infrastructure/go-engine-note-exporter';
+import { PgNoteImportEventSource } from './modules/note/infrastructure/pg-note-import-event-source';
 import { PrismaNoteImportRepository } from './modules/note/infrastructure/prisma-note-import.repository';
 import { PrismaNoteRepository } from './modules/note/infrastructure/prisma-note.repository';
 import { resolveMigrationsDir, runMigrations } from './platform/database/migrator';
@@ -60,6 +61,8 @@ export async function createC3App(): Promise<C3AppContext> {
   const prismaService = new PrismaService(cfg, log.child({ module: 'database' }));
   await prismaService.connect();
 
+  let noteImportEventSource: PgNoteImportEventSource | undefined;
+
   try {
     if (cfg.dbAutoMigrate) {
       const migrationsDir = resolveMigrationsDir();
@@ -100,6 +103,11 @@ export async function createC3App(): Promise<C3AppContext> {
     const noteImportWakeNotifier = goEngineConfigured
       ? new GoEngineWakeNotifier(goEngineOpts)
       : undefined;
+    noteImportEventSource = new PgNoteImportEventSource({
+      connectionString: cfg.databaseUrl,
+      connectTimeoutMs: cfg.dbConnectTimeoutMs,
+      log: log.child({ module: 'note-import-events' }),
+    });
 
     const app = await NestFactory.create(
       AppModule.forRoot({
@@ -109,6 +117,7 @@ export async function createC3App(): Promise<C3AppContext> {
         noteExporter,
         noteImportRepository,
         noteImportWakeNotifier,
+        noteImportEventSource,
         attachmentRepository,
         objectStorage,
         idempotencyStore,
@@ -144,6 +153,7 @@ export async function createC3App(): Promise<C3AppContext> {
       requestHandler: instance,
     };
   } catch (err) {
+    await noteImportEventSource?.stop().catch(() => {});
     await prismaService.disconnect().catch(() => {});
     throw err;
   }

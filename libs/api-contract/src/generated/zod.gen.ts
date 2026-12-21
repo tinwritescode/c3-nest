@@ -51,6 +51,53 @@ export const zNoteEventDto = z.union([
     z.object({
         type: z.literal('note.deleted'),
         note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    z.object({
+        type: z.literal('attachment.added'),
+        attachment: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            filename: z.string(),
+            content_type: z.enum([
+                'image/png',
+                'image/jpeg',
+                'image/webp',
+                'image/gif',
+                'application/pdf',
+                'text/plain'
+            ]),
+            size_bytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+            status: z.enum(['pending', 'ready']),
+            created_at: z.string(),
+            confirmed_at: z.string().nullable(),
+            updated_at: z.string()
+        })
+    }),
+    z.object({
+        type: z.literal('attachment.removed'),
+        note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        attachment_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/)
+    }),
+    z.object({
+        type: z.literal('import.finished'),
+        job: z.object({
+            id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+            owner_id: z.string(),
+            status: z.enum([
+                'pending',
+                'processing',
+                'completed',
+                'failed'
+            ]),
+            total_items: z.int().gte(-9007199254740991).lte(9007199254740991),
+            imported_count: z.int().gte(-9007199254740991).lte(9007199254740991),
+            error_message: z.string().optional(),
+            created_at: z.string(),
+            started_at: z.string().nullable(),
+            completed_at: z.string().nullable(),
+            updated_at: z.string()
+        })
     })
 ]);
 

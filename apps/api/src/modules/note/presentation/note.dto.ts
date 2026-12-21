@@ -2,6 +2,10 @@ import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
 import {
+  ALLOWED_ATTACHMENT_CONTENT_TYPES,
+  ATTACHMENT_STATUSES,
+} from '../../attachment/domain/attachment.model';
+import {
   isNoteImportJobId,
   MAX_NOTE_IMPORT_ITEMS,
   NOTE_IMPORT_JOB_STATUSES,
@@ -237,10 +241,87 @@ export const noteDeletedEventSchema = z.object({
   }),
 });
 
+export const noteEventAttachmentSchema = z.object({
+  id: z.uuid().meta({
+    description: 'Unique attachment UUID',
+    example: '660e8400-e29b-41d4-a716-446655440000',
+  }),
+  note_id: z.uuid().meta({
+    description: 'UUID of the Note this Attachment belongs to',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  }),
+  owner_id: z.string().meta({
+    description: 'Authenticated owner subject identifier',
+    example: 'demo',
+  }),
+  filename: z.string().meta({
+    description: 'Original filename of the attachment',
+    example: 'diagram.png',
+  }),
+  content_type: z.enum(ALLOWED_ATTACHMENT_CONTENT_TYPES).meta({
+    description: 'Verified MIME type of the attachment',
+    example: 'image/png',
+  }),
+  size_bytes: z.number().int().meta({
+    description: 'Verified size in bytes',
+    example: 24576,
+  }),
+  status: z.enum(ATTACHMENT_STATUSES).meta({
+    description: 'Attachment lifecycle state (ready when emitted)',
+    example: 'ready',
+  }),
+  created_at: z.string().meta({
+    description: 'UTC timestamp when the upload was presigned',
+    example: '2026-12-21T12:00:00Z',
+  }),
+  confirmed_at: z.string().nullable().meta({
+    description: 'UTC timestamp when the stored object was verified and marked ready',
+    example: '2026-12-21T12:00:02Z',
+  }),
+  updated_at: z.string().meta({
+    description: 'UTC last update timestamp',
+    example: '2026-12-21T12:00:02Z',
+  }),
+});
+
+export const attachmentAddedEventSchema = z.object({
+  type: z.literal('attachment.added').meta({
+    description: 'Note Event emitted when an Attachment is verified and confirmed ready',
+    example: 'attachment.added',
+  }),
+  attachment: noteEventAttachmentSchema,
+});
+
+export const attachmentRemovedEventSchema = z.object({
+  type: z.literal('attachment.removed').meta({
+    description: 'Note Event emitted when an Attachment is removed from a Note',
+    example: 'attachment.removed',
+  }),
+  note_id: z.uuid().meta({
+    description: 'UUID of the Note the removed Attachment belonged to',
+    example: '550e8400-e29b-41d4-a716-446655440000',
+  }),
+  attachment_id: z.uuid().meta({
+    description: 'UUID of the removed Attachment',
+    example: '660e8400-e29b-41d4-a716-446655440000',
+  }),
+});
+
+export const importFinishedEventSchema = z.object({
+  type: z.literal('import.finished').meta({
+    description: 'Note Event emitted when a background Note Import Job completes or fails',
+    example: 'import.finished',
+  }),
+  job: noteImportJobResponseSchema,
+});
+
 export const noteEventSchema = z.discriminatedUnion('type', [
   noteCreatedEventSchema,
   noteUpdatedEventSchema,
   noteDeletedEventSchema,
+  attachmentAddedEventSchema,
+  attachmentRemovedEventSchema,
+  importFinishedEventSchema,
 ]);
 
 export const NoteEventDto = createZodDto(noteEventSchema);
