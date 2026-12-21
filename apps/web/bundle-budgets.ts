@@ -24,5 +24,10 @@ export default {
   },
 
   // A route that needs more than `base`, by route id: '/notes/$noteId': 230. Say why.
-  routes: {},
+  routes: {
+    // Composes the infinite NoteList (search/sort) and CreateNoteForm (@tanstack/react-form plus
+    // its helper packages @tanstack/pacer-lite and @tanstack/devtools-event-client outside
+    // @tanstack/form-core).
+    '/notes/': 200,
+  },
 } satisfies Budgets;

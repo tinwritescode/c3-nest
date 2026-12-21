@@ -1,5 +1,6 @@
 import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
 import {
+  CreateNoteForm,
   DEFAULT_NOTES_SEARCH,
   NoteList,
   notesSearchSchema,
@@ -44,6 +45,7 @@ function NotesPage() {
           <Link to="/notes/import">{m.notes_page_import_link()}</Link>
         </Button>
       </div>
+      <CreateNoteForm />
       <NoteList
         search={search}
         onSearchChange={(next) => {
