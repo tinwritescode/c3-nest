@@ -3,7 +3,9 @@
   "compilerOptions": {
     // TanStack Start advises against it: a type-only import can pull server code into the browser.
     "verbatimModuleSyntax": false,
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    // For vite.config.ts: Node loads it without a bundler and needs the extension.
+    "allowImportingTsExtensions": true
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "nitro/**/*.ts", "scripts/**/*.ts", "*.config.ts"]
 }
