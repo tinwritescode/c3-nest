@@ -29,5 +29,8 @@ export default {
     // its helper packages @tanstack/pacer-lite and @tanstack/devtools-event-client outside
     // @tanstack/form-core).
     '/notes/': 200,
+    // Bundles the CSV/JSON import parser on top of the shared entry (including offline shell
+    // registration and IndexedDB persistence hooks).
+    '/notes/import': 195,
   },
 } satisfies Budgets;

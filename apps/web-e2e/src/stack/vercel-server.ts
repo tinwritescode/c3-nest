@@ -14,6 +14,9 @@ const CONTENT_TYPES = new Map([
   ['js', 'text/javascript'],
   ['css', 'text/css'],
   ['svg', 'image/svg+xml'],
+  ['png', 'image/png'],
+  ['html', 'text/html; charset=utf-8'],
+  ['webmanifest', 'application/manifest+json'],
 ]);
 
 type FetchHandler = (request: Request) => Promise<Response>;

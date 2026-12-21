@@ -1,5 +1,5 @@
-import { getNoteOptions } from '@c3/api-contract/react-query';
 import { apiFailure } from '@c3/web-data-access/errors';
+import { loadNoteDetail } from '@c3/web-data-access/offline-query';
 import { NoteDetail, NoteDetailPending } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
@@ -16,10 +16,7 @@ export const Route = createFileRoute('/notes/$noteId')({
       throw notFound();
     }
     try {
-      return await queryClient.query({
-        ...getNoteOptions({ client: api, path: { id: noteId } }),
-        staleTime: 'static',
-      });
+      return await loadNoteDetail(queryClient, api, noteId);
     } catch (error) {
       const failure = apiFailure(error);
       if (failure?.kind === 'not-found' || failure?.kind === 'invalid') {
