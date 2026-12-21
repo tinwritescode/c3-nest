@@ -4,7 +4,8 @@ import { type AnyRouter, redirect } from '@tanstack/react-router';
 
 import type { RouterContext } from '../app-router';
 
-import { safeReturnPath } from './return-path';
+import type { AuthTabSync } from './auth-tab-sync';
+import { isSignInPathname, safeReturnPath } from './return-path';
 import type { AuthSession } from './session-types';
 
 interface GuardArgs {
@@ -42,15 +43,22 @@ interface UnauthorizedArgs {
   readonly router: AnyRouter;
   readonly queryClient: QueryClient;
   readonly auth: AuthSession;
+  readonly authSync?: AuthTabSync;
 }
 
-/** Clears cached private data and sends the Owner to `/sign-in` with a return path after a 401. */
-export function handleUnauthorizedSession({ router, queryClient, auth }: UnauthorizedArgs): void {
+/** Clears cached private data, notifies other tabs, and sends the Owner to `/sign-in` after a 401. */
+export function handleUnauthorizedSession({
+  router,
+  queryClient,
+  auth,
+  authSync,
+}: UnauthorizedArgs): void {
   const { pathname, href } = router.state.location;
-  if (pathname === '/sign-in' || pathname.startsWith('/sign-in/')) {
+  if (isSignInPathname(pathname)) {
     return;
   }
   auth.clearLocalSession();
+  authSync?.notifySignedOut();
   queryClient.clear();
   void router.navigate({
     to: '/sign-in',

@@ -2,6 +2,7 @@ import { createApiClient } from '@c3/web-data-access/api-client';
 import { apiFailure } from '@c3/web-data-access/errors';
 import type { QueryCachePersistence } from '@c3/web-data-access/persister';
 import { createQueryClient } from '@c3/web-data-access/query-client';
+import { attachQueryCacheTabSync } from '@c3/web-data-access/tab-sync';
 import type { AnyRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { getGlobalStartContext } from '@tanstack/react-start';
@@ -10,6 +11,7 @@ import { serverApiConfig } from './api/server-config';
 import { createAppRouter } from './app-router';
 import { accessToken } from './auth/access-token';
 import { authMode, receiveAuthMode } from './auth/auth-mode';
+import { createAuthTabSync, NOOP_AUTH_TAB_SYNC } from './auth/auth-tab-sync';
 import { handleUnauthorizedSession } from './auth/route-guard';
 import { createAppAuthSession } from './auth/session';
 import { publicEnv, receivePublicEnv } from './env/public-env';
@@ -55,16 +57,23 @@ export function createConfiguredRouter({
     flags.setProvider(createAppFeatureFlagsProvider(publicEnv()));
   }
   let router: ReturnType<typeof createAppRouter> | undefined;
+  const authSyncController = import.meta.env.SSR ? undefined : createAuthTabSync();
+  const authSync = authSyncController ?? NOOP_AUTH_TAB_SYNC;
   const queryClient = createQueryClient({
     reportError,
     onUnauthorized: () => {
       if (import.meta.env.SSR || router === undefined) {
         return;
       }
-      handleUnauthorizedSession({ router, queryClient, auth });
+      handleUnauthorizedSession({ router, queryClient, auth, authSync });
     },
   });
-  router = createAppRouter({ api, queryClient, auth, flags, reportError });
+  router = createAppRouter({ api, queryClient, auth, flags, authSync, reportError });
+
+  if (authSyncController !== undefined) {
+    authSyncController.attach({ router, queryClient, auth });
+    attachQueryCacheTabSync({ queryClient });
+  }
 
   // Load IndexedDB persistence outside the initial route entry chunk to stay under route budgets.
   const persistenceReady: Promise<QueryCachePersistence | undefined> = import.meta.env.SSR

@@ -113,7 +113,7 @@ function buttonLabel(isRetrying: boolean, isCountingDown: boolean, seconds: numb
 }
 
 function UnauthorizedFallback() {
-  const { auth } = useRouteContext({ from: '__root__' });
+  const { auth, authSync } = useRouteContext({ from: '__root__' });
   const router = useRouter();
   const queryClient = useQueryClient();
   const returnPath = useRouterState({
@@ -122,13 +122,14 @@ function UnauthorizedFallback() {
 
   useEffect(() => {
     auth.clearLocalSession();
+    authSync.notifySignedOut();
     queryClient.clear();
     void router.navigate({
       to: '/sign-in',
       search: { redirect: returnPath },
       replace: true,
     });
-  }, [auth, queryClient, returnPath, router]);
+  }, [auth, authSync, queryClient, returnPath, router]);
 
   return (
     <ErrorPage

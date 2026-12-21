@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 /** Header account control: Clerk's `<UserButton />` in Clerk mode, or a Sign out button in dev mode. */
 export function AuthControls() {
-  const { auth, signedIn } = useRouteContext({ from: '__root__' });
+  const { auth, authSync, signedIn } = useRouteContext({ from: '__root__' });
   const router = useRouter();
   const queryClient = useQueryClient();
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -24,8 +24,13 @@ export function AuthControls() {
     setIsSigningOut(true);
     try {
       await auth.signOut();
-      queryClient.clear();
-      await router.navigate({ to: '/sign-in', replace: true });
+      authSync.notifySignedOut();
+      await queryClient.cancelQueries();
+      try {
+        await router.navigate({ to: '/sign-in', replace: true });
+      } finally {
+        queryClient.clear();
+      }
     } finally {
       setIsSigningOut(false);
     }
