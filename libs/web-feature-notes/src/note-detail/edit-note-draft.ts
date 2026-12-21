@@ -89,6 +89,19 @@ export function clearEditNoteDraft(noteId: string): void {
   notifyListeners();
 }
 
+/** Moves any unsaved edit Draft from an Unsynced Note's temporary id to its real API id. */
+export function migrateEditNoteDraft(fromNoteId: string, toNoteId: string): void {
+  if (fromNoteId === toNoteId) {
+    return;
+  }
+  const existing = loadEditNoteDraft(fromNoteId);
+  if (existing === undefined) {
+    return;
+  }
+  saveEditNoteDraft(toNoteId, existing);
+  clearEditNoteDraft(fromNoteId);
+}
+
 function getServerSnapshot(): null {
   return null;
 }

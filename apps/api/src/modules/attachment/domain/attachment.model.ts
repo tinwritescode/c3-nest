@@ -9,6 +9,10 @@ export const MAX_ATTACHMENT_FILENAME_RUNES = 255;
 export const UPLOAD_URL_TTL_SECONDS = 300;
 export const DOWNLOAD_URL_TTL_SECONDS = 300;
 
+export const PENDING_ATTACHMENT_TTL_MS = 24 * 60 * 60 * 1000;
+export const DEFAULT_ATTACHMENT_CLEANUP_INTERVAL_MS = 60 * 60 * 1000;
+export const DEFAULT_PENDING_CLEANUP_BATCH_SIZE = 100;
+
 export const ALLOWED_ATTACHMENT_CONTENT_TYPES = [
   'image/png',
   'image/jpeg',

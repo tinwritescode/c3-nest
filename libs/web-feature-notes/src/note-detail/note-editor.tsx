@@ -3,6 +3,15 @@ import { getNoteOptions, getNoteQueryKey, listNotesQueryKey } from '@c3/api-cont
 import { zCreateNoteBody, zUpdateNoteBody } from '@c3/api-contract/zod';
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure, mapFieldErrors } from '@c3/web-data-access/errors';
+import {
+  createTemporaryNoteId,
+  isTemporaryNoteId,
+  mergeEditIntoPendingCreate,
+  mergeEditIntoPendingUpdate,
+  type OfflineNoteResolution,
+  type PreservedOfflineDraft,
+  registerOfflineNoteMutations,
+} from '@c3/web-data-access/offline-mutations';
 import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
@@ -10,7 +19,7 @@ import { Input } from '@c3/web-ui/input';
 import { Label } from '@c3/web-ui/label';
 import { Textarea } from '@c3/web-ui/textarea';
 import { revalidateLogic, useForm } from '@tanstack/react-form';
-import { useQueryClient } from '@tanstack/react-query';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 
@@ -57,6 +66,9 @@ const zodIssueSchema = z.object({
 export interface NoteEditorProps {
   readonly note: NoteResponseDto;
   readonly initialDraft: EditNoteDraft | undefined;
+  readonly pendingResolution?: OfflineNoteResolution | undefined;
+  readonly initialPreservedDraft?: PreservedOfflineDraft | undefined;
+  readonly onClearResolution?: ((options?: { readonly keepEditing?: boolean }) => void) | undefined;
   readonly onFinishEditing: () => void;
   readonly onDeleted?: (() => void | Promise<void>) | undefined;
   readonly onSavedAsNewNote?: ((created: NoteResponseDto) => void | Promise<void>) | undefined;
@@ -64,28 +76,40 @@ export interface NoteEditorProps {
 
 /**
  * Lazy-loaded Note editor form with `If-Match` optimistic locking, Edit Conflict resolution
- * (load newest with Draft kept alongside, or confirmed Overwrite), and 404 Draft recovery.
+ * (load newest with Draft kept alongside, or confirmed Overwrite), offline mutation merging, and
+ * 404 Draft recovery.
  */
 export default function NoteEditor({
   note,
   initialDraft,
+  pendingResolution,
+  initialPreservedDraft,
+  onClearResolution,
   onFinishEditing,
   onDeleted,
   onSavedAsNewNote,
 }: NoteEditorProps) {
   const client = useApiClient();
   const queryClient = useQueryClient();
+  registerOfflineNoteMutations(queryClient, client);
   const updateNote = useUpdateNote();
   const createNote = useCreateNote();
+  const isSaving = updateNote.isPending && !updateNote.isPaused;
+  const isCreating = createNote.isPending && !createNote.isPaused;
 
-  const initialTitle = initialDraft?.title ?? note.title;
-  const initialBody = initialDraft?.body ?? note.body;
-  const initialBaseVersion = initialDraft?.baseVersion ?? note.version;
+  const initialTitle = pendingResolution?.title ?? initialDraft?.title ?? note.title;
+  const initialBody = pendingResolution?.body ?? initialDraft?.body ?? note.body;
+  const initialBaseVersion =
+    pendingResolution?.baseVersion ?? initialDraft?.baseVersion ?? note.version;
 
   const [baseVersion, setBaseVersion] = useState(initialBaseVersion);
-  const [activeDialog, setActiveDialog] = useState<EditorDialog | null>(null);
+  const [activeDialog, setActiveDialog] = useState<EditorDialog | null>(
+    pendingResolution?.kind ?? null,
+  );
   const [conflictSession, setConflictSession] = useState(0);
-  const [preservedDraft, setPreservedDraft] = useState<PreservedDraft | null>(null);
+  const [preservedDraft, setPreservedDraft] = useState<PreservedDraft | null>(
+    initialPreservedDraft ?? null,
+  );
   const [isLoadingNewest, setIsLoadingNewest] = useState(false);
   const [isOverwriting, setIsOverwriting] = useState(false);
   const [submissionError, setSubmissionError] = useState<SubmissionError | undefined>(undefined);
@@ -100,12 +124,26 @@ export default function NoteEditor({
 
   const baseVersionRef = useRef(baseVersion);
   const trackedValuesRef = useRef<EditNoteValues>({ title: initialTitle, body: initialBody });
-  const saveAsNewKeyRef = useRef<string | undefined>(undefined);
+  const saveAsNewKeyRef = useRef<string | undefined>(
+    pendingResolution?.kind === 'deleted-elsewhere' ? crypto.randomUUID() : undefined,
+  );
   const inFlightRef = useRef(false);
 
   useEffect(() => {
     baseVersionRef.current = baseVersion;
   }, [baseVersion]);
+
+  useEffect(() => {
+    if (pendingResolution === undefined) {
+      return;
+    }
+    // Persist the conflicting offline Draft to localStorage so a reload never loses the Owner's edits.
+    saveEditNoteDraft(note.id, {
+      title: pendingResolution.title,
+      body: pendingResolution.body,
+      baseVersion: pendingResolution.baseVersion,
+    });
+  }, [note.id, pendingResolution]);
 
   const applySaveError = (error: unknown): void => {
     const failure = apiFailure(error);
@@ -168,7 +206,7 @@ export default function NoteEditor({
       },
     },
     onSubmit: async ({ value }) => {
-      if (inFlightRef.current || updateNote.isPending) {
+      if (inFlightRef.current || isSaving) {
         return;
       }
       inFlightRef.current = true;
@@ -181,15 +219,64 @@ export default function NoteEditor({
         }));
       }
 
-      try {
-        const parsed = zUpdateNoteBody.parse(value);
-        const updated = await updateNote.mutateAsync({
-          id: note.id,
-          title: parsed.title ?? value.title ?? '',
-          body: parsed.body ?? value.body ?? '',
-          ifMatch: formatNoteEtag(baseVersionRef.current),
+      const parsed = zUpdateNoteBody.parse(value);
+      const nextTitle = parsed.title ?? value.title ?? '';
+      const nextBody = parsed.body ?? value.body ?? '';
+
+      // Edits to an Unsynced Note merge into its pending create so reconnect sends one POST.
+      if (isTemporaryNoteId(note.id)) {
+        mergeEditIntoPendingCreate(queryClient, client, {
+          tempId: note.id,
+          title: nextTitle,
+          body: nextBody,
         });
         clearEditNoteDraft(note.id);
+        trackedValuesRef.current = { title: nextTitle.trim(), body: nextBody.trim() };
+        setPreservedDraft(null);
+        setActiveDialog(null);
+        onFinishEditing();
+        inFlightRef.current = false;
+        return;
+      }
+
+      // While offline, queue (or coalesce) the edit with the Note Version it started from.
+      if (!onlineManager.isOnline()) {
+        const merged = mergeEditIntoPendingUpdate(queryClient, client, {
+          id: note.id,
+          title: nextTitle,
+          body: nextBody,
+        });
+        if (!merged) {
+          updateNote.mutate({
+            id: note.id,
+            title: nextTitle,
+            body: nextBody,
+            baseVersion: baseVersionRef.current,
+            ifMatch: formatNoteEtag(baseVersionRef.current),
+            queuedOffline: true,
+          });
+          updateNote.reset();
+        }
+        clearEditNoteDraft(note.id);
+        trackedValuesRef.current = { title: nextTitle.trim(), body: nextBody.trim() };
+        setPreservedDraft(null);
+        setActiveDialog(null);
+        onFinishEditing();
+        inFlightRef.current = false;
+        return;
+      }
+
+      try {
+        const updated = await updateNote.mutateAsync({
+          id: note.id,
+          title: nextTitle,
+          body: nextBody,
+          baseVersion: baseVersionRef.current,
+          ifMatch: formatNoteEtag(baseVersionRef.current),
+          queuedOffline: false,
+        });
+        clearEditNoteDraft(note.id);
+        onClearResolution?.();
         baseVersionRef.current = updated.version;
         setBaseVersion(updated.version);
         trackedValuesRef.current = { title: updated.title, body: updated.body };
@@ -206,6 +293,7 @@ export default function NoteEditor({
 
   const handleCancelEdit = () => {
     clearEditNoteDraft(note.id);
+    onClearResolution?.();
     setPreservedDraft(null);
     setSubmissionError(undefined);
     setActiveDialog(null);
@@ -230,6 +318,7 @@ export default function NoteEditor({
         staleTime: 0,
       });
       clearEditNoteDraft(note.id);
+      onClearResolution?.({ keepEditing: true });
       baseVersionRef.current = newest.version;
       setBaseVersion(newest.version);
       trackedValuesRef.current = { title: newest.title, body: newest.body };
@@ -252,7 +341,7 @@ export default function NoteEditor({
   };
 
   const handleConfirmOverwrite = async (): Promise<void> => {
-    if (isOverwriting || updateNote.isPending) {
+    if (isOverwriting || isSaving) {
       return;
     }
     setIsOverwriting(true);
@@ -265,9 +354,12 @@ export default function NoteEditor({
         id: note.id,
         title: parsed.title ?? value.title ?? '',
         body: parsed.body ?? value.body ?? '',
+        baseVersion: baseVersionRef.current,
         ifMatch: '*',
+        queuedOffline: false,
       });
       clearEditNoteDraft(note.id);
+      onClearResolution?.();
       baseVersionRef.current = updated.version;
       setBaseVersion(updated.version);
       trackedValuesRef.current = { title: updated.title, body: updated.body };
@@ -283,7 +375,7 @@ export default function NoteEditor({
   };
 
   const handleSaveDraftAsNewNote = async (): Promise<void> => {
-    if (createNote.isPending) {
+    if (isCreating) {
       return;
     }
     setSaveAsNewFailure(undefined);
@@ -296,11 +388,16 @@ export default function NoteEditor({
         body: form.state.values.body ?? '',
       });
       const created = await createNote.mutateAsync({
-        body: parsed,
-        headers: { 'Idempotency-Key': idempotencyKey },
+        tempId: createTemporaryNoteId(),
+        title: parsed.title,
+        body: parsed.body ?? '',
+        idempotencyKey,
+        createdAt: new Date().toISOString(),
+        queuedOffline: false,
       });
 
       clearEditNoteDraft(note.id);
+      onClearResolution?.();
       const listKey = listNotesQueryKey({ client });
       queryClient.setQueriesData<NoteListCache>({ queryKey: listKey }, (current) =>
         removeNoteFromList(current, note.id),
@@ -329,6 +426,7 @@ export default function NoteEditor({
 
   const handleDiscardDeletedDraft = async (): Promise<void> => {
     clearEditNoteDraft(note.id);
+    onClearResolution?.();
     const listKey = listNotesQueryKey({ client });
     queryClient.setQueriesData<NoteListCache>({ queryKey: listKey }, (current) =>
       removeNoteFromList(current, note.id),
@@ -486,15 +584,15 @@ export default function NoteEditor({
                     <Button
                       type="button"
                       variant="ghost"
-                      disabled={updateNote.isPending}
+                      disabled={isSaving}
                       onClick={handleCancelEdit}
                     >
                       {hasUnsavedChanges
                         ? m.note_detail_discard_draft()
                         : m.note_detail_cancel_edit()}
                     </Button>
-                    <Button type="submit" disabled={updateNote.isPending}>
-                      {updateNote.isPending ? m.note_detail_saving() : m.note_detail_save_button()}
+                    <Button type="submit" disabled={isSaving}>
+                      {isSaving ? m.note_detail_saving() : m.note_detail_save_button()}
                     </Button>
                   </div>
                 );
@@ -565,13 +663,14 @@ export default function NoteEditor({
           void handleConfirmOverwrite();
         }}
         onCancel={() => {
+          onClearResolution?.({ keepEditing: true });
           setActiveDialog(null);
         }}
       />
 
       <DeletedNoteDialog
         open={activeDialog === 'deleted-elsewhere'}
-        isSavingAsNew={createNote.isPending}
+        isSavingAsNew={isCreating}
         errorMessage={saveAsNewErrorInfo?.description}
         requestId={saveAsNewErrorInfo?.showRequestId ? saveAsNewFailure?.requestId : undefined}
         onSaveAsNew={() => {
@@ -581,6 +680,7 @@ export default function NoteEditor({
           void handleDiscardDeletedDraft();
         }}
         onCancel={() => {
+          onClearResolution?.({ keepEditing: true });
           setActiveDialog(null);
         }}
       />

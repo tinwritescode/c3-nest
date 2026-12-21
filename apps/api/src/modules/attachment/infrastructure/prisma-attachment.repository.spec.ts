@@ -7,14 +7,19 @@ import { createSilentLogger } from '../../../platform/logger/logger';
 import { parseOwnerId } from '../../note/domain/note.model';
 import { NoteService } from '../../note/domain/note.service';
 import { PrismaNoteRepository } from '../../note/infrastructure/prisma-note.repository';
-import { AttachmentLimitExceededError, MAX_ATTACHMENTS_PER_NOTE } from '../domain/attachment.model';
-import { AttachmentService } from '../domain/attachment.service';
+import {
+  AttachmentLimitExceededError,
+  MAX_ATTACHMENTS_PER_NOTE,
+  PENDING_ATTACHMENT_TTL_MS,
+} from '../domain/attachment.model';
+import { AttachmentService, createNoteAttachmentCleanup } from '../domain/attachment.service';
+import { AttachmentObjectCleanup } from '../domain/object-cleanup-queue';
 import { MemoryObjectStorage } from '../domain/object-storage.port';
 
 import { PrismaAttachmentRepository } from './prisma-attachment.repository';
 
 describe('PrismaAttachmentRepository PostgreSQL integration', () => {
-  test('persists pending/ready lifecycle, enforces atomic 10-per-Note cap, cascades on Note delete, and preserves Note Version', async () => {
+  test('persists pending/ready lifecycle, enforces atomic 10-per-Note cap, cascades on Note delete, cleans up expired Pending Attachments, and preserves Note Version', async () => {
     const dbUrl = process.env['TEST_DATABASE_URL'];
     if (!dbUrl) {
       return;
@@ -35,13 +40,19 @@ describe('PrismaAttachmentRepository PostgreSQL integration', () => {
       await runMigrations({ pool: prisma.pool, migrationsDir });
 
       const noteRepo = new PrismaNoteRepository(prisma);
-      const noteService = new NoteService({ repo: noteRepo, log: createSilentLogger() });
       const attachmentRepo = new PrismaAttachmentRepository(prisma);
       const storage = new MemoryObjectStorage();
+      const objectCleanup = new AttachmentObjectCleanup({ storage, retryBaseDelayMs: 1 });
+      const noteService = new NoteService({
+        repo: noteRepo,
+        attachmentCleanup: createNoteAttachmentCleanup({ attachmentRepo, objectCleanup }),
+        log: createSilentLogger(),
+      });
       const attachmentService = new AttachmentService({
         attachmentRepo,
         noteRepo,
         storage,
+        objectCleanup,
         log: createSilentLogger(),
       });
 
@@ -96,13 +107,55 @@ describe('PrismaAttachmentRepository PostgreSQL integration', () => {
         const noteAfter = await noteService.get({ ownerId: owner, id: note.id });
         expect(noteAfter.version).toBe(1);
 
-        // Deleting the Note via C3 Core API cascades its Attachment rows cleanly.
+        // Removing one ready Attachment deletes its row and object without changing Note Version.
+        const toRemove = readyList[0];
+        if (!toRemove) {
+          throw new Error('expected at least one ready attachment');
+        }
+        await attachmentService.remove({
+          ownerId: owner,
+          noteId: note.id,
+          attachmentId: toRemove.id,
+        });
+        await attachmentService.drainBackgroundCleanup();
+        expect(storage.getObject(toRemove.storageKey)).toBeUndefined();
+        expect((await noteService.get({ ownerId: owner, id: note.id })).version).toBe(1);
+
+        // Backdate the remaining unconfirmed Pending Attachment > 24 hours and verify cleanup reaps it.
+        const leftoverPending = presigned.find(
+          (att) => !readyList.some((ready) => ready.id === att.id),
+        );
+        if (!leftoverPending) {
+          throw new Error('expected one leftover pending attachment');
+        }
+        const expiredAt = new Date(Date.now() - PENDING_ATTACHMENT_TTL_MS - 60_000);
+        await prisma.pool.query('UPDATE attachments SET created_at = $1 WHERE id = $2::uuid', [
+          expiredAt,
+          leftoverPending.id,
+        ]);
+
+        const cleanupResult = await attachmentService.cleanupExpiredPending();
+        expect(cleanupResult.removedCount).toBeGreaterThanOrEqual(1);
+        expect(storage.getObject(leftoverPending.storageKey)).toBeUndefined();
+
+        const remainingReady = await attachmentService.listReady({
+          ownerId: owner,
+          noteId: note.id,
+        });
+        expect(remainingReady).toHaveLength(MAX_ATTACHMENTS_PER_NOTE - 1);
+
+        // Deleting the Note via C3 Core API cascades its Attachment rows AND removes their objects.
         await noteService.delete({ ownerId: owner, id: note.id });
+        await attachmentService.drainBackgroundCleanup();
+
         const remaining = await prisma.pool.query<{ count: string }>(
           'SELECT COUNT(*)::text AS count FROM attachments WHERE note_id = $1::uuid',
           [note.id],
         );
         expect(Number(remaining.rows[0]?.count ?? '-1')).toBe(0);
+        for (const ready of remainingReady) {
+          expect(storage.getObject(ready.storageKey)).toBeUndefined();
+        }
       } finally {
         await prisma.pool.query('DELETE FROM notes WHERE owner_id = $1', [owner]);
       }

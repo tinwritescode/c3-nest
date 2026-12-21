@@ -2,8 +2,16 @@ import { type DynamicModule, Global, Module, type Provider } from '@nestjs/commo
 
 import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
 import { AttachmentModule } from './modules/attachment/attachment.module';
-import type { AttachmentRepository } from './modules/attachment/domain/attachment.repository';
-import type { ObjectStoragePort } from './modules/attachment/domain/object-storage.port';
+import {
+  type AttachmentRepository,
+  MemoryAttachmentRepository,
+} from './modules/attachment/domain/attachment.repository';
+import { createNoteAttachmentCleanup } from './modules/attachment/domain/attachment.service';
+import { AttachmentObjectCleanup } from './modules/attachment/domain/object-cleanup-queue';
+import {
+  MemoryObjectStorage,
+  type ObjectStoragePort,
+} from './modules/attachment/domain/object-storage.port';
 import { InMemoryNoteEventBus, type NoteEventBus } from './modules/note/domain/note-event.bus';
 import type { NoteCsvExporter } from './modules/note/domain/note-export.port';
 import type {
@@ -83,6 +91,17 @@ export class AppModule {
     }
 
     const noteEventBus = options.noteEventBus ?? new InMemoryNoteEventBus();
+    const attachmentRepository = options.attachmentRepository ?? new MemoryAttachmentRepository();
+    const objectStorage = options.objectStorage ?? new MemoryObjectStorage();
+    const objectCleanup = new AttachmentObjectCleanup({
+      storage: objectStorage,
+      log: options.log.child({ module: 'attachment-cleanup' }),
+    });
+    const noteAttachmentCleanup = createNoteAttachmentCleanup({
+      attachmentRepo: attachmentRepository,
+      objectCleanup,
+      log: options.log.child({ module: 'attachment' }),
+    });
 
     return {
       module: AppModule,
@@ -100,13 +119,17 @@ export class AppModule {
           importRepository: options.noteImportRepository,
           importWakeNotifier: options.noteImportWakeNotifier,
           importEventSource: options.noteImportEventSource,
+          attachmentCleanup: noteAttachmentCleanup,
           eventBus: noteEventBus,
         }),
         AttachmentModule.register({
           noteRepository: options.noteRepository,
-          attachmentRepository: options.attachmentRepository,
-          objectStorage: options.objectStorage,
+          attachmentRepository,
+          objectStorage,
           eventBus: noteEventBus,
+          objectCleanup,
+          pendingTtlMs: options.cfg.attachmentPendingTtlMs,
+          cleanupIntervalMs: options.cfg.attachmentCleanupIntervalMs,
         }),
       ],
       controllers: [HealthController],

@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, ServerSentEventsResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AuthMeData, AuthMeErrors, AuthMeResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses } from './types.gen';
+import type { AuthMeData, AuthMeErrors, AuthMeResponses, ConfirmNoteAttachmentData, ConfirmNoteAttachmentErrors, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteErrors, CreateNoteResponses, DeleteNoteAttachmentData, DeleteNoteAttachmentErrors, DeleteNoteAttachmentResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportErrors, EnqueueNoteImportResponses, ExportNotesCsvData, ExportNotesCsvErrors, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlErrors, GetNoteAttachmentDownloadUrlResponses, GetNoteData, GetNoteErrors, GetNoteImportJobData, GetNoteImportJobErrors, GetNoteImportJobResponses, GetNoteResponses, HealthCheckData, HealthCheckErrors, HealthCheckResponses, IssueTokenData, IssueTokenErrors, IssueTokenResponses, ListNoteAttachmentsData, ListNoteAttachmentsErrors, ListNoteAttachmentsResponses, ListNotesData, ListNotesErrors, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentErrors, PresignNoteAttachmentResponses, StreamNoteEventsData, StreamNoteEventsErrors, StreamNoteEventsResponse, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -206,5 +206,16 @@ export const confirmNoteAttachment = <ThrowOnError extends boolean = false>(opti
 export const getNoteAttachmentDownloadUrl = <ThrowOnError extends boolean = false>(options: Options<GetNoteAttachmentDownloadUrlData, ThrowOnError>): RequestResult<GetNoteAttachmentDownloadUrlResponses, GetNoteAttachmentDownloadUrlErrors, ThrowOnError> => (options.client ?? client).get<GetNoteAttachmentDownloadUrlResponses, GetNoteAttachmentDownloadUrlErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
     url: '/api/v1/notes/{noteId}/attachments/{attachmentId}/download-url',
+    ...options
+});
+
+/**
+ * Remove an Attachment from a Note
+ *
+ * Removes an Attachment owned by the authenticated principal without changing the Note Version, and deletes the stored object in the background.
+ */
+export const deleteNoteAttachment = <ThrowOnError extends boolean = false>(options: Options<DeleteNoteAttachmentData, ThrowOnError>): RequestResult<DeleteNoteAttachmentResponses, DeleteNoteAttachmentErrors, ThrowOnError> => (options.client ?? client).delete<DeleteNoteAttachmentResponses, DeleteNoteAttachmentErrors, ThrowOnError>({
+    security: [{ scheme: 'bearer', type: 'http' }],
+    url: '/api/v1/notes/{noteId}/attachments/{attachmentId}',
     ...options
 });

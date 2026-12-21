@@ -12,3 +12,7 @@ export {
   notesSearchSchema,
   toNotesSearchParams,
 } from './note-list/notes-search';
+export {
+  OfflineSyncConflictHost,
+  type OfflineSyncConflictHostProps,
+} from './offline-sync/offline-sync-conflict-host';

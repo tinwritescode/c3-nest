@@ -1,6 +1,8 @@
 import type { NoteResponseDto } from '@c3/api-contract';
 import { zCreateNoteBody } from '@c3/api-contract/zod';
+import { useApiClient } from '@c3/web-data-access/api-client';
 import { type ApiFailure, apiFailure, mapFieldErrors } from '@c3/web-data-access/errors';
+import { CREATE_NOTE_MUTATION_KEY, createTemporaryNoteId } from '@c3/web-data-access/offline-sync';
 import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
 import { Button } from '@c3/web-ui/button';
@@ -8,6 +10,7 @@ import { Input } from '@c3/web-ui/input';
 import { Label } from '@c3/web-ui/label';
 import { Textarea } from '@c3/web-ui/textarea';
 import { revalidateLogic, useForm } from '@tanstack/react-form';
+import { onlineManager, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { z } from 'zod';
 
@@ -62,7 +65,10 @@ export function CreateNoteForm({
   draftKey = NEW_NOTE_DRAFT_KEY,
   renderAttachments,
 }: CreateNoteFormProps) {
+  const client = useApiClient();
+  const queryClient = useQueryClient();
   const createNote = useCreateNote();
+  const isSaving = createNote.isPending && !createNote.isPaused;
   const [submissionError, setSubmissionError] = useState<SubmissionError | undefined>(undefined);
 
   const headingId = useId();
@@ -99,7 +105,7 @@ export function CreateNoteForm({
       },
     },
     onSubmit: async ({ value, meta }) => {
-      if (inFlightRef.current || createNote.isPending) {
+      if (inFlightRef.current || isSaving) {
         return;
       }
       inFlightRef.current = true;
@@ -115,11 +121,36 @@ export function CreateNoteForm({
         }));
       }
 
+      if (queryClient.getMutationDefaults(CREATE_NOTE_MUTATION_KEY).mutationFn === undefined) {
+        const { registerOfflineNoteMutations } =
+          await import('@c3/web-data-access/offline-mutations');
+        registerOfflineNoteMutations(queryClient, client);
+      }
+
+      const parsed = zCreateNoteBody.parse(value);
+      const variables = {
+        tempId: createTemporaryNoteId(),
+        title: parsed.title,
+        body: parsed.body ?? '',
+        idempotencyKey,
+        createdAt: new Date().toISOString(),
+      };
+
+      // When offline, enqueue the paused create mutation immediately and reset the form so the
+      // Owner can keep creating or editing Unsynced Notes without blocking on reconnect.
+      if (!onlineManager.isOnline()) {
+        createNote.mutate({ ...variables, queuedOffline: true });
+        createNote.reset();
+        clearNoteDraft(draftKey);
+        trackedValuesRef.current = EMPTY_VALUES;
+        idempotencyKeyRef.current = undefined;
+        form.reset(EMPTY_VALUES);
+        inFlightRef.current = false;
+        return;
+      }
+
       try {
-        const created = await createNote.mutateAsync({
-          body: zCreateNoteBody.parse(value),
-          headers: { 'Idempotency-Key': idempotencyKey },
-        });
+        const created = await createNote.mutateAsync({ ...variables, queuedOffline: false });
         meta.onCreated?.(created);
         clearNoteDraft(draftKey);
         trackedValuesRef.current = EMPTY_VALUES;
@@ -308,7 +339,7 @@ export function CreateNoteForm({
         </form.Field>
 
         {renderAttachments !== undefined
-          ? renderAttachments({ saveNoteFirst, isSavingNote: createNote.isPending })
+          ? renderAttachments({ saveNoteFirst, isSavingNote: isSaving })
           : null}
 
         <form.Subscribe selector={(state) => state.values}>
@@ -317,17 +348,12 @@ export function CreateNoteForm({
             return (
               <div className="flex items-center justify-end gap-2">
                 {hasDraft ? (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    disabled={createNote.isPending}
-                    onClick={handleDiscard}
-                  >
+                  <Button type="button" variant="ghost" disabled={isSaving} onClick={handleDiscard}>
                     {m.create_note_discard_draft()}
                   </Button>
                 ) : null}
-                <Button type="submit" disabled={createNote.isPending}>
-                  {createNote.isPending ? m.create_note_saving() : m.create_note_submit()}
+                <Button type="submit" disabled={isSaving}>
+                  {isSaving ? m.create_note_saving() : m.create_note_submit()}
                 </Button>
               </div>
             );

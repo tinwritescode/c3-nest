@@ -31,11 +31,28 @@ import {
 } from './note.model';
 import type { NoteRepository } from './note.repository';
 
+export interface NoteAttachmentCleanupPort {
+  /** Collects Attachment storage keys for a Note before it is deleted. */
+  listStorageKeysForNote(
+    params: OperationCancellation & {
+      readonly ownerId: OwnerId;
+      readonly noteId: NoteId;
+    },
+  ): Promise<readonly string[]>;
+  /** Cleans up any residual Attachment rows and schedules background object deletion. */
+  onNoteDeleted(params: {
+    readonly ownerId: OwnerId;
+    readonly noteId: NoteId;
+    readonly storageKeys: readonly string[];
+  }): Promise<void>;
+}
+
 export interface NoteServiceOptions {
   readonly repo: NoteRepository;
+  readonly attachmentCleanup?: NoteAttachmentCleanupPort | undefined;
   readonly events?: NoteEventPublisher | undefined;
   readonly log?: AppLogger | undefined;
-  readonly now?: () => Date;
+  readonly now?: (() => Date) | undefined;
 }
 
 export interface CreateNoteCommand extends CreateNoteInput, OperationCancellation {}
@@ -64,12 +81,14 @@ export interface DeleteNoteCommand extends OperationCancellation {
  */
 export class NoteService {
   private readonly repo: NoteRepository;
+  private readonly attachmentCleanup: NoteAttachmentCleanupPort | undefined;
   private readonly events: NoteEventPublisher | undefined;
   private readonly log: AppLogger | undefined;
   private readonly now: () => Date;
 
   constructor(options: NoteServiceOptions) {
     this.repo = options.repo;
+    this.attachmentCleanup = options.attachmentCleanup;
     this.events = options.events;
     this.log = options.log;
     this.now = options.now ?? (() => new Date());
@@ -192,12 +211,27 @@ export class NoteService {
 
   async delete(command: DeleteNoteCommand): Promise<void> {
     const ownerId = parseOwnerId(command.ownerId);
+    const storageKeys = this.attachmentCleanup
+      ? await this.attachmentCleanup.listStorageKeysForNote({
+          ownerId,
+          noteId: command.id,
+          signal: command.signal,
+          timeoutMs: command.timeoutMs,
+        })
+      : [];
     await this.repo.delete({
       ownerId,
       id: command.id,
       signal: command.signal,
       timeoutMs: command.timeoutMs,
     });
+    if (this.attachmentCleanup) {
+      await this.attachmentCleanup.onNoteDeleted({
+        ownerId,
+        noteId: command.id,
+        storageKeys,
+      });
+    }
     this.events?.publish({ type: 'note.deleted', ownerId, noteId: command.id });
     this.log?.info({ note_id: command.id, owner_id: ownerId }, 'note deleted');
   }

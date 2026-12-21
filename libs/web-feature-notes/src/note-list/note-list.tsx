@@ -1,7 +1,9 @@
 import type { NoteResponseDto } from '@c3/api-contract';
 import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
+import { isTemporaryNoteId, usePendingOfflineUpdateIds } from '@c3/web-data-access/offline-sync';
 import { getLocale, m } from '@c3/web-i18n';
+import { Badge } from '@c3/web-ui/badge';
 import { Button } from '@c3/web-ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@c3/web-ui/empty';
 import { Input } from '@c3/web-ui/input';
@@ -53,6 +55,7 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage } = useSuspenseInfiniteQuery(
     listNotesInfiniteOptions({ client }),
   );
+  const pendingUpdateIds = usePendingOfflineUpdateIds();
 
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
@@ -179,10 +182,19 @@ export function NoteList({ search, onSearchChange, renderNoteLink }: NoteListPro
         <ItemGroup className="gap-3">
           {visibleNotes.map((note) => {
             const formattedDate = formatTimestamp(note.created_at, dateFormatter);
+            const isUnsynced = isTemporaryNoteId(note.id);
+            const hasPendingUpdate = !isUnsynced && pendingUpdateIds.has(note.id);
             const content = (
               <ItemContent>
                 <div className="flex items-baseline justify-between gap-3">
-                  <h2 className="text-sm font-medium">{note.title}</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-sm font-medium">{note.title}</h2>
+                    {isUnsynced ? (
+                      <Badge variant="secondary">{m.note_list_unsynced_label()}</Badge>
+                    ) : hasPendingUpdate ? (
+                      <Badge variant="outline">{m.note_list_pending_sync_label()}</Badge>
+                    ) : null}
+                  </div>
                   {formattedDate ? (
                     <time
                       dateTime={note.created_at}

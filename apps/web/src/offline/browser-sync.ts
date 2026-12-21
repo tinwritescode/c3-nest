@@ -1,3 +1,5 @@
+import type { ApiClient } from '@c3/web-data-access/api-client';
+import { registerOfflineNoteMutations } from '@c3/web-data-access/offline-mutations';
 import {
   attachQueryCachePersistence,
   createIndexedDbPersister,
@@ -8,16 +10,24 @@ import { attachQueryCacheTabSync } from '@c3/web-data-access/tab-sync';
 import { type AuthTabSyncTarget, createAuthTabSync } from '../auth/auth-tab-sync';
 import type { AuthTabSync } from '../auth/auth-tab-sync-types';
 
+export interface BrowserSyncTarget extends AuthTabSyncTarget {
+  readonly api: ApiClient;
+}
+
 export interface BrowserSyncHandles {
   readonly persistence: QueryCachePersistence;
   readonly authSync: AuthTabSync;
 }
 
-/** Attaches IndexedDB persistence and cross-tab auth/query sync in a single lazy browser chunk. */
+/**
+ * Attaches offline Note mutation defaults, IndexedDB persistence, and cross-tab auth/query sync
+ * in a single lazy browser chunk. Registers mutation defaults before hydrating paused mutations.
+ */
 export function attachBrowserSync(
-  target: AuthTabSyncTarget,
+  target: BrowserSyncTarget,
   pending?: 'signed-in' | 'signed-out',
 ): BrowserSyncHandles {
+  registerOfflineNoteMutations(target.queryClient, target.api);
   const persistence = attachQueryCachePersistence({
     queryClient: target.queryClient,
     persister: createIndexedDbPersister(),

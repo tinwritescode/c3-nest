@@ -7,6 +7,7 @@ import {
   DEFAULT_NOTES_SEARCH,
   NoteList,
   notesSearchSchema,
+  OfflineSyncConflictHost,
   toNotesSearchParams,
 } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
@@ -73,6 +74,11 @@ function NotesPage() {
             {children}
           </Link>
         )}
+      />
+      <OfflineSyncConflictHost
+        onOpenNote={async (noteId) => {
+          await navigate({ to: '/notes/$noteId', params: { noteId } });
+        }}
       />
     </main>
   );

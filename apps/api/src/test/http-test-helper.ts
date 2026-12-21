@@ -76,6 +76,8 @@ export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig 
     s3AccessKey: '',
     s3SecretKey: '',
     s3ForcePathStyle: false,
+    attachmentPendingTtlMs: 24 * 60 * 60 * 1000,
+    attachmentCleanupIntervalMs: 0,
 
     featureFlags: {},
     ...overrides,

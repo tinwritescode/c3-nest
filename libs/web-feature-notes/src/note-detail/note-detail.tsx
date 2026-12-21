@@ -1,16 +1,36 @@
 import type { NoteResponseDto } from '@c3/api-contract';
-import { getNoteOptions, getNoteQueryKey } from '@c3/api-contract/react-query';
+import {
+  getNoteOptions,
+  getNoteQueryKey,
+  listNoteAttachmentsQueryKey,
+} from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
-import { type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
+import { ApiError, type ApiFailure, apiFailure } from '@c3/web-data-access/errors';
 import { useNoteEventListener } from '@c3/web-data-access/note-events';
+import {
+  claimOfflineNoteView,
+  clearOfflineNoteResolution,
+  consumePreservedOfflineDraft,
+  DELETE_NOTE_MUTATION_KEY,
+  isTemporaryNoteId,
+  type PreservedOfflineDraft,
+  useOfflineNoteResolution,
+  usePendingOfflineUpdateIds,
+  useSyncedNoteId,
+} from '@c3/web-data-access/offline-sync';
 import { getLocale, m } from '@c3/web-i18n';
 import { Alert, AlertDescription, AlertTitle } from '@c3/web-ui/alert';
+import { Badge } from '@c3/web-ui/badge';
 import { Button } from '@c3/web-ui/button';
 import { Skeleton } from '@c3/web-ui/skeleton';
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { onlineManager, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 
-import { clearEditNoteDraft, useStoredEditNoteDraft } from './edit-note-draft';
+import {
+  clearEditNoteDraft,
+  migrateEditNoteDraft,
+  useStoredEditNoteDraft,
+} from './edit-note-draft';
 import { useDeleteNote } from './use-delete-note';
 
 // Keep form and dialog code out of the initial /notes/$noteId read bundle until needed.
@@ -23,21 +43,58 @@ export interface NoteDetailProps {
   readonly onDeleted?: () => void | Promise<void>;
   /** Called after a 404 Draft is saved as a brand-new Note. */
   readonly onSavedAsNewNote?: (created: NoteResponseDto) => void | Promise<void>;
+  /** Called when an Unsynced Note receives its real API UUID so the route URL updates in place. */
+  readonly onSyncedNoteId?: (realId: string) => void | Promise<void>;
 }
 
 /**
  * Displays a single Note with lazy-loaded editing (`If-Match` optimistic locking, Edit Conflict
- * resolution, deleted-elsewhere Draft recovery) and confirmed deletion.
+ * resolution, deleted-elsewhere Draft recovery), offline mutation queueing, and confirmed deletion.
  */
-export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailProps) {
+export function NoteDetail({
+  noteId,
+  onDeleted,
+  onSavedAsNewNote,
+  onSyncedNoteId,
+}: NoteDetailProps) {
   const client = useApiClient();
   const queryClient = useQueryClient();
   const locale = getLocale();
-  const { data: note } = useSuspenseQuery(getNoteOptions({ client, path: { id: noteId } }));
+  const isUnsynced = isTemporaryNoteId(noteId);
+
+  const noteQueryOptions = getNoteOptions({ client, path: { id: noteId } });
+  const { data: note } = useSuspenseQuery(
+    isUnsynced
+      ? {
+          ...noteQueryOptions,
+          // Unsynced Notes exist only in local cache until their queued create succeeds.
+          staleTime: Number.POSITIVE_INFINITY,
+          refetchOnMount: false,
+          refetchOnReconnect: false,
+          refetchOnWindowFocus: false,
+          retry: false,
+          queryFn: () => {
+            const cached = queryClient.getQueryData<NoteResponseDto>(noteQueryOptions.queryKey);
+            if (cached !== undefined) {
+              return cached;
+            }
+            throw new ApiError({ kind: 'not-found', requestId: '' });
+          },
+        }
+      : noteQueryOptions,
+  );
 
   const deleteNote = useDeleteNote();
+  const isDeleting = deleteNote.isPending && !deleteNote.isPaused;
   const storedDraft = useStoredEditNoteDraft(noteId);
+  const syncedNoteId = useSyncedNoteId(noteId);
+  const pendingResolution = useOfflineNoteResolution(noteId);
+  const pendingUpdateIds = usePendingOfflineUpdateIds();
+  const hasPendingUpdate = !isUnsynced && pendingUpdateIds.has(noteId);
 
+  const [handedOffDraft, setHandedOffDraft] = useState<PreservedOfflineDraft | undefined>(() =>
+    consumePreservedOfflineDraft(queryClient, noteId),
+  );
   const [editModeOverride, setEditModeOverride] = useState<boolean | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleteFailure, setDeleteFailure] = useState<ApiFailure | undefined>(undefined);
@@ -65,15 +122,64 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
     [client, noteId, queryClient],
   );
 
-  const isEditing = editModeOverride ?? storedDraft !== undefined;
+  useEffect(() => claimOfflineNoteView(queryClient, noteId), [queryClient, noteId]);
+
+  useEffect(() => {
+    if (syncedNoteId === undefined || onSyncedNoteId === undefined) {
+      return;
+    }
+    migrateEditNoteDraft(noteId, syncedNoteId);
+    void (async () => {
+      await onSyncedNoteId(syncedNoteId);
+      queryClient.removeQueries({ queryKey: getNoteQueryKey({ client, path: { id: noteId } }) });
+    })();
+  }, [client, noteId, onSyncedNoteId, queryClient, syncedNoteId]);
+
+  const isEditing =
+    pendingResolution !== undefined ||
+    handedOffDraft !== undefined ||
+    (editModeOverride ?? storedDraft !== undefined);
 
   const handleConfirmDelete = async (): Promise<void> => {
-    if (deleteNote.isPending) {
+    if (isDeleting) {
       return;
     }
     setDeleteFailure(undefined);
+
+    if (isUnsynced) {
+      const { cancelPendingCreate } = await import('@c3/web-data-access/offline-mutations');
+      cancelPendingCreate(queryClient, client, noteId);
+      clearEditNoteDraft(noteId);
+      setDeleteDialogOpen(false);
+      setEditModeOverride(false);
+      await onDeleted?.();
+      return;
+    }
+
+    if (queryClient.getMutationDefaults(DELETE_NOTE_MUTATION_KEY).mutationFn === undefined) {
+      const { registerOfflineNoteMutations } =
+        await import('@c3/web-data-access/offline-mutations');
+      registerOfflineNoteMutations(queryClient, client);
+    }
+
+    if (!onlineManager.isOnline()) {
+      const { cancelPendingUpdatesForNote } = await import('@c3/web-data-access/offline-mutations');
+      cancelPendingUpdatesForNote(queryClient, noteId);
+      deleteNote.mutate({ id: noteId, queuedOffline: true });
+      deleteNote.reset();
+      clearEditNoteDraft(noteId);
+      clearOfflineNoteResolution(queryClient, noteId);
+      setDeleteDialogOpen(false);
+      setEditModeOverride(false);
+      await onDeleted?.();
+      if (onDeleted !== undefined) {
+        queryClient.removeQueries({ queryKey: getNoteQueryKey({ client, path: { id: noteId } }) });
+      }
+      return;
+    }
+
     try {
-      await deleteNote.mutateAsync({ path: { id: noteId } });
+      await deleteNote.mutateAsync({ id: noteId, queuedOffline: false });
     } catch (error: unknown) {
       const failure = apiFailure(error);
       if (failure?.kind !== 'not-found') {
@@ -82,11 +188,15 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
       }
     }
     clearEditNoteDraft(noteId);
+    clearOfflineNoteResolution(queryClient, noteId);
     setDeleteDialogOpen(false);
     setEditModeOverride(false);
     await onDeleted?.();
     if (onDeleted !== undefined) {
       queryClient.removeQueries({ queryKey: getNoteQueryKey({ client, path: { id: noteId } }) });
+      queryClient.removeQueries({
+        queryKey: listNoteAttachmentsQueryKey({ client, path: { noteId } }),
+      });
     }
   };
 
@@ -104,7 +214,14 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
     <article className="flex flex-col gap-6">
       <header className="flex flex-col gap-3 border-b pb-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">{note.title}</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-semibold tracking-tight">{note.title}</h1>
+            {isUnsynced ? (
+              <Badge variant="secondary">{m.note_detail_unsynced_label()}</Badge>
+            ) : hasPendingUpdate ? (
+              <Badge variant="outline">{m.note_detail_pending_sync_label()}</Badge>
+            ) : null}
+          </div>
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span>{m.note_detail_version({ version: note.version })}</span>
             {updatedText ? (
@@ -133,7 +250,7 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
               type="button"
               variant="destructive"
               size="sm"
-              disabled={deleteNote.isPending}
+              disabled={isDeleting}
               onClick={() => {
                 setDeleteFailure(undefined);
                 setDeleteDialogOpen(true);
@@ -157,7 +274,17 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
           <NoteEditor
             note={note}
             initialDraft={storedDraft}
+            pendingResolution={pendingResolution}
+            initialPreservedDraft={handedOffDraft}
+            onClearResolution={(options) => {
+              clearOfflineNoteResolution(queryClient, noteId);
+              setHandedOffDraft(undefined);
+              if (options?.keepEditing === true) {
+                setEditModeOverride(true);
+              }
+            }}
             onFinishEditing={() => {
+              setHandedOffDraft(undefined);
               setEditModeOverride(false);
             }}
             onDeleted={onDeleted}
@@ -175,7 +302,7 @@ export function NoteDetail({ noteId, onDeleted, onSavedAsNewNote }: NoteDetailPr
           <DeleteNoteDialog
             open={deleteDialogOpen}
             noteTitle={note.title}
-            isDeleting={deleteNote.isPending}
+            isDeleting={isDeleting}
             errorMessage={deleteErrorInfo?.description}
             requestId={deleteErrorInfo?.showRequestId ? deleteFailure?.requestId : undefined}
             onConfirm={() => {

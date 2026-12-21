@@ -223,6 +223,8 @@ export const rawEnvSchema = z.object({
   S3_ACCESS_KEY: z.string().optional().default(''),
   S3_SECRET_KEY: z.string().optional().default(''),
   S3_FORCE_PATH_STYLE: boolEnv(false),
+  ATTACHMENT_PENDING_TTL: durationEnv('24h'),
+  ATTACHMENT_CLEANUP_INTERVAL: durationEnv('1h'),
 
   FEATURE_FLAGS: z
     .string()
@@ -285,6 +287,8 @@ export interface AppConfig {
   readonly s3AccessKey: string;
   readonly s3SecretKey: string;
   readonly s3ForcePathStyle: boolean;
+  readonly attachmentPendingTtlMs: number;
+  readonly attachmentCleanupIntervalMs: number;
 
   readonly featureFlags: FeatureFlagOverrides;
 }
@@ -474,6 +478,8 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     s3AccessKey,
     s3SecretKey,
     s3ForcePathStyle: parsed.S3_FORCE_PATH_STYLE,
+    attachmentPendingTtlMs: parsed.ATTACHMENT_PENDING_TTL,
+    attachmentCleanupIntervalMs: parsed.ATTACHMENT_CLEANUP_INTERVAL,
 
     featureFlags: parsed.FEATURE_FLAGS,
   };

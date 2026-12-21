@@ -9,6 +9,8 @@
   "note_attachments_confirming": "Đang xác nhận {filename}…",
   "note_attachments_progress_label": "Tiến độ tải lên cho {filename}",
   "note_attachments_view": "Xem",
+  "note_attachments_remove": "Gỡ",
+  "note_attachments_remove_label": "Gỡ {filename}",
   "note_attachments_loading_link": "Đang tạo liên kết…",
   "note_attachments_open_link": "Mở {filename}",
   "note_attachments_refresh_link": "Làm mới liên kết",

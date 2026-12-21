@@ -39,6 +39,8 @@
   "note_detail_draft_aside_body_label": "Draft body",
   "note_detail_draft_aside_empty_body": "No body in Draft.",
   "note_detail_draft_aside_dismiss": "Dismiss Draft",
+  "note_detail_unsynced_label": "Unsynced Note",
+  "note_detail_pending_sync_label": "Pending sync",
   "note_detail_deleted_remotely_title": "This Note was deleted",
   "note_detail_deleted_remotely_description": "This Note was deleted on another device."
 }

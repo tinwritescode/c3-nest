@@ -37,12 +37,17 @@ function getApp(): Promise<C3AppContext> {
 }
 
 export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const { requestHandler, observability } = await getApp();
+  const { requestHandler, observability, drainBackgroundWork } = await getApp();
   keepFunctionAliveUntil(
     new Promise<void>((resolve) => {
       res.once('close', () => {
         // The request's own 'close' listeners run first: one of them ends its span.
-        setImmediate(() => void observability.flush(FLUSH_TIMEOUT_MS).then(resolve));
+        setImmediate(() => {
+          void Promise.allSettled([
+            drainBackgroundWork(),
+            observability.flush(FLUSH_TIMEOUT_MS),
+          ]).then(() => resolve());
+        });
       });
     }),
   );

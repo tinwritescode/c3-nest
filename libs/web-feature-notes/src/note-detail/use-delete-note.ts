@@ -1,50 +1,17 @@
-import { deleteNoteMutation, listNotesQueryKey } from '@c3/api-contract/react-query';
-import { useApiClient } from '@c3/web-data-access/api-client';
-import { apiFailure } from '@c3/web-data-access/errors';
-import { type QueryKey, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  DELETE_NOTE_MUTATION_KEY,
+  type DeleteNoteMutationVariables,
+} from '@c3/web-data-access/offline-sync';
+import { useMutation } from '@tanstack/react-query';
 
-import { type NoteListCache, removeNoteFromList } from '../note-cache';
-
-interface DeleteOptimisticContext {
-  readonly previousLists: readonly (readonly [QueryKey, NoteListCache | undefined])[];
-}
+export type DeleteNoteVariables = DeleteNoteMutationVariables;
 
 /**
- * Deletes a Note and removes it optimistically from cached Note lists, rolling back if the
- * server rejects the request (unless the Note was already deleted elsewhere with 404).
+ * Deletes a Note and removes it optimistically from cached Note lists. Pauses while offline and
+ * resumes in FIFO order when back online, treating `404 Not Found` as idempotent success.
  */
 export function useDeleteNote() {
-  const client = useApiClient();
-  const queryClient = useQueryClient();
-
-  return useMutation({
-    ...deleteNoteMutation({ client }),
-    onMutate: async (variables): Promise<DeleteOptimisticContext> => {
-      const listKey = listNotesQueryKey({ client });
-      await queryClient.cancelQueries({ queryKey: listKey });
-
-      const previousLists = queryClient.getQueriesData<NoteListCache>({ queryKey: listKey });
-
-      queryClient.setQueriesData<NoteListCache>({ queryKey: listKey }, (current) =>
-        removeNoteFromList(current, variables.path.id),
-      );
-
-      return { previousLists };
-    },
-    onError: (error, _variables, context) => {
-      const listKey = listNotesQueryKey({ client });
-      // If the Note is already gone on the server (404), keep it removed from cached lists.
-      if (apiFailure(error)?.kind === 'not-found') {
-        void queryClient.invalidateQueries({ queryKey: listKey });
-        return;
-      }
-      for (const [queryKey, data] of context?.previousLists ?? []) {
-        queryClient.setQueryData(queryKey, data);
-      }
-    },
-    onSuccess: () => {
-      const listKey = listNotesQueryKey({ client });
-      void queryClient.invalidateQueries({ queryKey: listKey });
-    },
+  return useMutation<void, Error, DeleteNoteVariables>({
+    mutationKey: DELETE_NOTE_MUTATION_KEY,
   });
 }

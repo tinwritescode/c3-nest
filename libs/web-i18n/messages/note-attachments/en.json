@@ -9,6 +9,8 @@
   "note_attachments_confirming": "Confirming {filename}…",
   "note_attachments_progress_label": "Upload progress for {filename}",
   "note_attachments_view": "View",
+  "note_attachments_remove": "Remove",
+  "note_attachments_remove_label": "Remove {filename}",
   "note_attachments_loading_link": "Preparing link…",
   "note_attachments_open_link": "Open {filename}",
   "note_attachments_refresh_link": "Refresh link",

@@ -3,7 +3,7 @@
 
 import { http, type HttpHandler, HttpResponse, type HttpResponseResolver, type RequestHandlerOptions as RequestHandlerOptions2 } from 'msw';
 
-import type { AuthMeResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListNoteAttachmentsResponses, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteResponses } from './types.gen';
+import type { AuthMeResponses, ClientOptions, ConfirmNoteAttachmentResponses, CreateNoteData, CreateNoteResponses, DeleteNoteAttachmentResponses, DeleteNoteResponses, EnqueueNoteImportData, EnqueueNoteImportResponses, ExportNotesCsvResponses, GetNoteAttachmentDownloadUrlResponses, GetNoteImportJobResponses, GetNoteResponses, HealthCheckResponses, IssueTokenData, IssueTokenResponses, ListNoteAttachmentsResponses, ListNotesResponses, PresignNoteAttachmentData, PresignNoteAttachmentResponses, StreamNoteEventsResponses, UpdateNoteData, UpdateNoteResponses } from './types.gen';
 
 export type RequestHandlerOptions = RequestHandlerOptions2 & {
     baseUrl?: ClientOptions['baseUrl'];
@@ -478,6 +478,39 @@ export function handleGetNoteAttachmentDownloadUrl(response?: HandleGetNoteAttac
     }, options);
 }
 
+export type HandleDeleteNoteAttachmentResponse = {
+    body: DeleteNoteAttachmentResponses[204];
+    status?: 204;
+};
+
+/**
+ * Handler for the `DELETE /api/v1/notes/{noteId}/attachments/{attachmentId}` operation.
+ */
+export function handleDeleteNoteAttachment(response?: HandleDeleteNoteAttachmentResponse | HttpResponseResolver<{
+    noteId: string;
+    attachmentId: string;
+}, never>, options?: RequestHandlerOptions): HttpHandler {
+    return http.delete<{
+        noteId: string;
+        attachmentId: string;
+    }, never>(`${options?.baseUrl ?? '*'}/api/v1/notes/:noteId/attachments/:attachmentId`, info => {
+        if (typeof response === 'function') {
+            return response(info);
+        }
+        const body = response?.body;
+        if (body !== undefined) {
+            return new HttpResponse(body, { status: response?.status ?? 204 });
+        }
+        if (options?.responseFallback === 'passthrough') {
+            return;
+        }
+        return new Response('Not Implemented', {
+            status: 501,
+            statusText: 'Not Implemented'
+        });
+    }, options);
+}
+
 export type MswHandlerFactories = {
     /**
      * Handler for the `GET /healthz` operation.
@@ -543,6 +576,10 @@ export type MswHandlerFactories = {
      * Handler for the `GET /api/v1/notes/{noteId}/attachments/{attachmentId}/download-url` operation.
      */
     getNoteAttachmentDownloadUrl: typeof handleGetNoteAttachmentDownloadUrl;
+    /**
+     * Handler for the `DELETE /api/v1/notes/{noteId}/attachments/{attachmentId}` operation.
+     */
+    deleteNoteAttachment: typeof handleDeleteNoteAttachment;
 };
 
 export type CreateMswHandlersResult = {
@@ -575,7 +612,8 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
         listNoteAttachments: wrap(handleListNoteAttachments),
         presignNoteAttachment: wrap(handlePresignNoteAttachment),
         confirmNoteAttachment: wrap(handleConfirmNoteAttachment),
-        getNoteAttachmentDownloadUrl: wrap(handleGetNoteAttachmentDownloadUrl)
+        getNoteAttachmentDownloadUrl: wrap(handleGetNoteAttachmentDownloadUrl),
+        deleteNoteAttachment: wrap(handleDeleteNoteAttachment)
     };
     const all: CreateMswHandlersResult['all'] = (options = {}) => {
         type OverrideValue<R> = R | [
@@ -590,6 +628,7 @@ export function createMswHandlers(config: RequestHandlerOptions = {}): CreateMsw
             invoke(pick.confirmNoteAttachment, overrides.confirmNoteAttachment),
             invoke(pick.getNoteAttachmentDownloadUrl, overrides.getNoteAttachmentDownloadUrl),
             invoke(pick.presignNoteAttachment, overrides.presignNoteAttachment),
+            invoke(pick.deleteNoteAttachment, overrides.deleteNoteAttachment),
             invoke(pick.getNoteImportJob, overrides.getNoteImportJob),
             invoke(pick.listNoteAttachments, overrides.listNoteAttachments),
             invoke(pick.issueToken, overrides.issueToken),
