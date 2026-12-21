@@ -118,3 +118,53 @@ const [jobId, setJobId] = useState<string | null>(() => localStorage.getItem('jo
 const storedJobId = useStoredImportJobId();
 const activeJobId = initialJobId ?? storedJobId;
 ```
+
+## stream-exports-without-buffering
+
+Stream bulk exports with `parseAs: 'stream'` and write each chunk as it arrives to a disk-backed Origin Private File System sink (`FileSystemWritableFileStream`), falling back to a `Blob` only when OPFS is unavailable. Never buffer the full CSV in memory with `parseAs: 'text'` or `parseAs: 'blob'`.
+
+**Reason:** Buffering a large Note Export in JavaScript memory spikes tab RAM and withholds progress until the entire file has finished downloading.
+
+**Enforcer:** `test:libs/web-feature-export/src/note-export/stream-note-export.browser.spec.ts#streams chunks to the sink incrementally without buffering the whole CSV`, `test:libs/web-feature-export/src/note-export/note-export.spec.tsx#streams chunks with live progress and triggers a CSV download`
+
+**Bad**
+
+```ts
+const { data } = await exportNotesCsv({ client, parseAs: 'text', throwOnError: true });
+triggerFileDownload(new Blob([data], { type: 'text/csv' }), 'notes.csv');
+```
+
+**Good**
+
+```ts
+const { response } = await exportNotesCsv({
+  client,
+  parseAs: 'stream',
+  signal,
+  throwOnError: true,
+});
+const sink = await openExportFileSink();
+```
+
+## abort-cancelled-streams
+
+Pass an `AbortSignal` into every streaming request and wire its `abort` event to cancel the active `ReadableStreamDefaultReader`, abort and delete any partial file on disk, and skip triggering a download.
+
+**Reason:** Ignoring cancellation leaves the API and Go engine streaming rows after the Owner clicked Cancel and risks leaking partial temporary files in OPFS or saving a truncated CSV.
+
+**Enforcer:** `test:libs/web-feature-export/src/note-export/note-export.spec.tsx#cancelling an in-flight export aborts the request and downloads nothing`
+
+**Bad**
+
+```ts
+const { response } = await exportNotesCsv({ client, parseAs: 'stream', throwOnError: true });
+// No AbortSignal passed; cancelling the UI leaves the HTTP stream running.
+```
+
+**Good**
+
+```ts
+const controller = new AbortController();
+const result = await streamNoteExport({ client, signal: controller.signal });
+// Clicking Cancel calls controller.abort(), which aborts fetch and deletes the partial OPFS file.
+```

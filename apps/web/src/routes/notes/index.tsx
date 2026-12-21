@@ -1,4 +1,5 @@
 import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
+import { NoteExport } from '@c3/web-feature-export';
 import {
   DEFAULT_NOTES_SEARCH,
   NoteList,
@@ -44,6 +45,7 @@ function NotesPage() {
           <Link to="/notes/import">{m.notes_page_import_link()}</Link>
         </Button>
       </div>
+      <NoteExport />
       <NoteList
         search={search}
         onSearchChange={(next) => {
