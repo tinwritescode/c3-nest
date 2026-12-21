@@ -1,12 +1,28 @@
 import { type ApiClient, ApiProvider } from '@c3/web-data-access/api-client';
+import { apiFailure } from '@c3/web-data-access/errors';
 import { localeRewrite } from '@c3/web-i18n';
 import type { QueryClient } from '@tanstack/react-query';
-import { createRouter, type RouterHistory } from '@tanstack/react-router';
+import { createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router';
+import { lazy, Suspense } from 'react';
 
 import type { AuthSession } from './auth/session-types';
 import { NotFound } from './errors/not-found';
-import { RouteError } from './errors/route-error';
 import { routeTree } from './generated/route-tree.gen';
+
+// Error pages are never shown on a healthy first visit; load them on demand to keep every route
+// under its bundle budget.
+const LazyRouteError = lazy(async () => {
+  const { RouteError } = await import('./errors/route-error');
+  return { default: RouteError };
+});
+
+function DeferredRouteError(props: ErrorComponentProps) {
+  return (
+    <Suspense fallback={null}>
+      <LazyRouteError {...props} />
+    </Suspense>
+  );
+}
 
 /** What every route's loader gets as `context`. */
 export interface RouterContext {
@@ -16,6 +32,8 @@ export interface RouterContext {
 }
 
 interface AppRouterOptions extends RouterContext {
+  /** Gets the errors a component threw. A failed request is reported where it fails, by Query. */
+  readonly reportError?: (error: unknown) => void;
   /** Tests pass a memory history; the app uses the address bar. */
   readonly history?: RouterHistory;
 }
@@ -28,14 +46,25 @@ export const DEFAULT_PENDING_MS = 200;
 export const DEFAULT_PENDING_MIN_MS = 300;
 
 /** The routes with the app's defaults. `router.tsx` adds what only a running server provides. */
-export function createAppRouter({ api, queryClient, auth, ...options }: AppRouterOptions) {
+export function createAppRouter({
+  api,
+  queryClient,
+  auth,
+  reportError = () => {},
+  ...options
+}: AppRouterOptions) {
   return createRouter({
     ...options,
     routeTree,
     rewrite: localeRewrite,
     context: { api, queryClient, auth },
-    defaultErrorComponent: RouteError,
+    defaultErrorComponent: DeferredRouteError,
     defaultNotFoundComponent: NotFound,
+    defaultOnCatch: (error: unknown) => {
+      if (apiFailure(error) === undefined) {
+        reportError(error);
+      }
+    },
     defaultPendingMs: DEFAULT_PENDING_MS,
     defaultPendingMinMs: DEFAULT_PENDING_MIN_MS,
     defaultPreload: 'intent',
@@ -45,3 +74,5 @@ export function createAppRouter({ api, queryClient, auth, ...options }: AppRoute
     Wrap: ({ children }) => <ApiProvider client={api}>{children}</ApiProvider>,
   });
 }
+
+export type AppRouter = ReturnType<typeof createAppRouter>;

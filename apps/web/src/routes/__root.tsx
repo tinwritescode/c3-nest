@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import type { RouterContext } from '../app-router';
 import { AuthControls } from '../auth/auth-controls';
 import { AuthProvider } from '../auth/auth-provider';
+import { RateLimitBanner } from '../errors/rate-limit-banner';
 import { LanguageSwitcher } from '../i18n/language-switcher';
 import { OfflineBanner } from '../offline/offline-banner';
 import { pageHead } from '../seo/page-head';
@@ -45,6 +46,7 @@ function Layout() {
         <AuthControls />
         <LanguageSwitcher />
       </header>
+      <RateLimitBanner />
       <Outlet />
     </AuthProvider>
   );

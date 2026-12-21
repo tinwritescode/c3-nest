@@ -40,7 +40,7 @@ export default defineConfig({
     // Relative to src/. The route tree is generated, so it is never committed.
     tanstackStart({ router: { generatedRouteTree: 'generated/route-tree.gen.ts' } }),
     nitro({
-      plugins: ['./nitro/validate-env.ts'],
+      plugins: ['./nitro/validate-env.ts', './nitro/observability.ts'],
       routeRules: {
         '/**': { headers: SECURITY_HEADERS },
         '/sw.js': { headers: { ...SECURITY_HEADERS, 'Cache-Control': 'no-cache' } },
