@@ -147,3 +147,81 @@ useEffect(() => {
   }
 }, [draftKey, form]);
 ```
+
+## conditional-updates
+
+Every Note update sends an `If-Match` header carrying the strong ETag (`"<version>"`) of the Note Version the edit started from. Handle `412` and `409` (`failure.kind === 'conflict'`) with the Edit Conflict dialog — never auto-merge — and treat `428` (`failure.kind === 'precondition-required'`) as a client bug reported to Sentry, never as a user error.
+
+**Reason:** Without `If-Match`, editing from two devices silently overwrites the newer Note Version. Auto-merging prose invents text the Owner never wrote, and surfacing `428` as a user error blames the Owner for a missing header only our code controls.
+
+**Enforcer:** `test:libs/web-feature-notes/src/note-detail/note-detail.spec.tsx#sends If-Match with the Note Version's strong ETag when saving an edit`, `test:libs/web-feature-notes/src/note-detail/note-detail.spec.tsx#412 opens the Edit Conflict dialog and loads the newest Version with the Draft kept alongside`, `test:libs/web-feature-notes/src/note-detail/note-detail.spec.tsx#a 428 is reported through reportError and never shown as a user error`, `test:apps/web-e2e/src/notes/edit-delete-note.spec.ts#two devices resolve an Edit Conflict by loading the newest Version with the Draft kept alongside`
+
+**Bad**
+
+```ts
+await updateNote({
+  client,
+  path: { id },
+  body: { title, body },
+  throwOnError: true,
+});
+```
+
+**Good**
+
+```ts
+await updateNote({
+  client,
+  path: { id },
+  body: { title, body },
+  headers: { 'If-Match': formatNoteEtag(baseVersion) },
+  throwOnError: true,
+});
+```
+
+## confirm-destructive-actions
+
+Require an explicit confirmation dialog before sending `DELETE /api/v1/notes/:id` or an Overwrite (`PATCH` with `If-Match: "*"`). Never send `If-Match: "*"` on the first click of an Edit Conflict dialog.
+
+**Reason:** Deleting a Note and Overwriting newer changes from another device both discard data permanently; a single misclick must never trigger either request.
+
+**Enforcer:** `test:libs/web-feature-notes/src/note-detail/note-detail.spec.tsx#409 opens the Edit Conflict dialog and sends If-Match: * only after explicit Overwrite confirmation`, `test:libs/web-feature-notes/src/note-detail/note-detail.spec.tsx#deleting a Note requires confirmation before sending DELETE`, `test:apps/web-e2e/src/notes/edit-delete-note.spec.ts#two devices resolve an Edit Conflict with an explicitly confirmed Overwrite`
+
+**Bad**
+
+```tsx
+<Button onClick={() => updateNote.mutate({ id, title, body, ifMatch: '*' })}>
+  {m.edit_conflict_dialog_overwrite()}
+</Button>
+```
+
+**Good**
+
+```tsx
+<Button onClick={() => setConfirmingOverwrite(true)}>{m.edit_conflict_dialog_overwrite()}</Button>
+```
+
+## recover-deleted-note-draft
+
+When saving an edited Note returns `404 Not Found` (`failure.kind === 'not-found'`), keep the Owner's Draft intact and offer two explicit choices: save the Draft as a new Note (with an `Idempotency-Key`) or discard it.
+
+**Reason:** Navigating straight to a not-found error page throws away everything the Owner typed while the Note was deleted on another device.
+
+**Enforcer:** `test:libs/web-feature-notes/src/note-detail/note-detail.spec.tsx#a 404 while saving lets the Owner save the Draft as a new Note`, `test:libs/web-feature-notes/src/note-detail/note-detail.spec.tsx#a 404 while saving lets the Owner discard the Draft`, `test:apps/web-e2e/src/notes/edit-delete-note.spec.ts#saving a Note deleted on another device lets the Owner save the Draft as a new Note or discard it`
+
+**Bad**
+
+```ts
+if (failure?.kind === 'not-found') {
+  await navigate({ to: '/notes' });
+}
+```
+
+**Good**
+
+```ts
+if (failure?.kind === 'not-found') {
+  saveAsNewKeyRef.current = crypto.randomUUID();
+  setActiveDialog('deleted-elsewhere');
+}
+```
