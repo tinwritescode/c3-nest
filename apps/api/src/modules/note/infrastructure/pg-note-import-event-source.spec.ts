@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 
 import { Pool } from 'pg';
 
-import type { NoteImportJob } from '../domain/note-import.model';
+import { type NoteImportJob, parseNoteImportJobId } from '../domain/note-import.model';
+import { parseOwnerId } from '../domain/note.model';
 
 import {
   NOTE_IMPORT_FINISHED_PG_CHANNEL,
@@ -29,8 +30,8 @@ describe('parsePgImportFinishedPayload', () => {
       }),
     );
     expect(completed).toBeDefined();
-    expect(completed?.id).toBe(jobId);
-    expect(completed?.ownerId).toBe('owner-a');
+    expect(completed?.id).toBe(parseNoteImportJobId(jobId));
+    expect(completed?.ownerId).toBe(parseOwnerId('owner-a'));
     expect(completed?.status).toBe('completed');
     expect(completed?.importedCount).toBe(3);
 
@@ -140,8 +141,8 @@ describe('PgNoteImportEventSource (PostgreSQL LISTEN/NOTIFY)', () => {
     await pool.query('SELECT pg_notify($1, $2)', [channel, payload]);
 
     const delivered = await nextPromise;
-    expect(delivered.id).toBe(jobId);
-    expect(delivered.ownerId).toBe('pg-notify-owner');
+    expect(delivered.id).toBe(parseNoteImportJobId(jobId));
+    expect(delivered.ownerId).toBe(parseOwnerId('pg-notify-owner'));
     expect(delivered.status).toBe('completed');
     expect(delivered.importedCount).toBe(4);
     expect(received).toHaveLength(1);
