@@ -1,0 +1,44 @@
+{
+  "name": "@c3/web-ui",
+  "version": "1.0.0",
+  "private": true,
+  "description": "shadcn/ui components and the theme: neutral with an amber accent.",
+  "type": "module",
+  "imports": {
+    "#components/*": "./src/components/*.tsx",
+    "#lib/*": "./src/lib/*.ts",
+    "#hooks/*": "./src/hooks/*.ts"
+  },
+  "exports": {
+    "./theme.css": "./src/theme.css",
+    "./*": "./src/components/*.tsx"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "typecheck:tsgo": "tsgo --noEmit",
+    "lint:eslint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "radix-ui": "^1.9.1",
+    "react": "^19.3.1"
+  },
+  "devDependencies": {
+    "@c3/web-util": "workspace:*",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "vitest": "^5.1.2",
+    "vitest-browser-react": "^2.3.0"
+  },
+  "nx": {
+    "name": "web-ui",
+    "tags": [
+      "scope:web",
+      "type:ui"
+    ]
+  }
+}
