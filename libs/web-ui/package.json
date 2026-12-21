@@ -11,9 +11,12 @@
   },
   "exports": {
     "./theme.css": "./src/theme.css",
+    "./theme": "./src/theme/index.ts",
     "./*": "./src/components/*.tsx"
   },
   "scripts": {
+    "storybook": "storybook dev -p 6006",
+    "build": "storybook build --output-dir dist/storybook",
     "typecheck": "tsc --noEmit",
     "typecheck:tsgo": "tsgo --noEmit",
     "lint:eslint": "eslint .",
@@ -28,10 +31,19 @@
   },
   "devDependencies": {
     "@c3/web-util": "workspace:*",
+    "@storybook/addon-a11y": "^11.0.7",
+    "@storybook/addon-docs": "^11.0.7",
+    "@storybook/addon-vitest": "^11.0.7",
+    "@storybook/react-vite": "^11.0.7",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitest/browser-playwright": "^5.1.2",
     "react-dom": "^19.3.1",
+    "storybook": "^11.0.7",
     "tailwindcss": "^4.3.5",
+    "vite": "^8.4.4",
     "vitest": "^5.1.2",
     "vitest-browser-react": "^2.3.0"
   },
@@ -40,6 +52,13 @@
     "tags": [
       "scope:web",
       "type:ui"
-    ]
+    ],
+    "targets": {
+      "build": {
+        "outputs": [
+          "{projectRoot}/dist"
+        ]
+      }
+    }
   }
 }

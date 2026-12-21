@@ -1,5 +1,13 @@
 import { getLocale, m } from '@c3/web-i18n';
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import { THEME_INIT_SCRIPT, ThemeProvider } from '@c3/web-ui/theme';
+import { ThemeSwitcher } from '@c3/web-ui/theme-switcher';
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  ScriptOnce,
+  Scripts,
+} from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
 import type { RouterContext } from '../app-router';
@@ -40,23 +48,27 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 function Layout() {
   const { auth } = Route.useRouteContext();
   return (
-    <AuthProvider auth={auth}>
-      <OfflineBanner />
-      <header className="flex items-center justify-end gap-2 px-6 py-3">
-        <AuthControls />
-        <LanguageSwitcher />
-      </header>
-      <RateLimitBanner />
-      <Outlet />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider auth={auth}>
+        <OfflineBanner />
+        <header className="flex items-center justify-end gap-2 px-6 py-3">
+          <AuthControls />
+          <ThemeSwitcher />
+          <LanguageSwitcher />
+        </header>
+        <RateLimitBanner />
+        <Outlet />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
 
 function Document({ children }: { readonly children: ReactNode }) {
   return (
-    <html lang={getLocale()}>
+    <html lang={getLocale()} suppressHydrationWarning>
       <head>
         <HeadContent />
+        <ScriptOnce>{THEME_INIT_SCRIPT}</ScriptOnce>
       </head>
       <body>
         {children}
