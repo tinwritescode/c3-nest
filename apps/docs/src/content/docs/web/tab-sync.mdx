@@ -28,7 +28,9 @@ Opening C3 in several browser tabs keeps authentication and Note data aligned au
     - auth-controls.tsx broadcasts sign-out and wipes cached Notes
     - sign-in-page.tsx broadcasts sign-in after establishing a session
     - route-guard.ts broadcasts sign-out on `401 Unauthorized`
-    - clerk/ui.tsx `ClerkAuthSyncBridge` observes Clerk `useAuth()` transitions
+    - clerk/auth-sync-bridge.tsx lazy-loaded Clerk `useAuth()` transition bridge
+  - offline
+    - browser-sync.ts single lazy browser chunk attaching IndexedDB persistence and tab sync
   - errors
     - route-error.tsx notifies other tabs on `UnauthorizedFallback`
 - apps/web-e2e/src/tab-sync

@@ -56,29 +56,30 @@ export function createConfiguredRouter({
     flags.setProvider(createAppFeatureFlagsProvider(publicEnv()));
   }
   let router: ReturnType<typeof createAppRouter> | undefined;
-  let activeAuthSync: AuthTabSync | undefined;
-  let pendingAuthNotification: 'signed-in' | 'signed-out' | undefined;
-  let authSyncDisposed = false;
+  let activeSync: AuthTabSync | undefined;
+  let pending: 'signed-in' | 'signed-out' | undefined;
+  const emitAuth = (kind: 'signed-in' | 'signed-out') => {
+    if (activeSync) {
+      if (kind === 'signed-in') {
+        activeSync.notifySignedIn();
+      } else {
+        activeSync.notifySignedOut();
+      }
+    } else {
+      pending = kind;
+    }
+  };
   const authSync: AuthTabSync = import.meta.env.SSR
     ? NOOP_AUTH_TAB_SYNC
     : {
         notifySignedIn: () => {
-          if (activeAuthSync !== undefined) {
-            activeAuthSync.notifySignedIn();
-          } else {
-            pendingAuthNotification = 'signed-in';
-          }
+          emitAuth('signed-in');
         },
         notifySignedOut: () => {
-          if (activeAuthSync !== undefined) {
-            activeAuthSync.notifySignedOut();
-          } else {
-            pendingAuthNotification = 'signed-out';
-          }
+          emitAuth('signed-out');
         },
         dispose: () => {
-          authSyncDisposed = true;
-          activeAuthSync?.dispose();
+          activeSync?.dispose();
         },
       };
   const queryClient = createQueryClient({
@@ -92,40 +93,16 @@ export function createConfiguredRouter({
   });
   router = createAppRouter({ api, queryClient, auth, flags, authSync, reportError });
 
-  if (!import.meta.env.SSR) {
-    const activeRouter = router;
-    // Load cross-tab auth and query cache sync outside the initial route entry chunk to stay under budgets.
-    void (async () => {
-      const [{ createAuthTabSync }, { attachQueryCacheTabSync }] = await Promise.all([
-        import('./auth/auth-tab-sync'),
-        import('@c3/web-data-access/tab-sync'),
-      ]);
-      if (authSyncDisposed) {
-        return;
-      }
-      const controller = createAuthTabSync();
-      controller.attach({ router: activeRouter, queryClient, auth });
-      activeAuthSync = controller;
-      if (pendingAuthNotification === 'signed-in') {
-        controller.notifySignedIn();
-      } else if (pendingAuthNotification === 'signed-out') {
-        controller.notifySignedOut();
-      }
-      pendingAuthNotification = undefined;
-      attachQueryCacheTabSync({ queryClient });
-    })();
-  }
-
-  // Load IndexedDB persistence outside the initial route entry chunk to stay under route budgets.
+  // Load IndexedDB persistence and cross-tab sync in one lazy chunk outside the initial entry.
+  const activeRouter = router;
   const persistenceReady: Promise<QueryCachePersistence | undefined> = import.meta.env.SSR
     ? Promise.resolve(undefined)
-    : import('@c3/web-data-access/persister').then(
-        ({ attachQueryCachePersistence, createIndexedDbPersister }) =>
-          attachQueryCachePersistence({
-            queryClient,
-            persister: createIndexedDbPersister(),
-          }),
-      );
+    : import('./offline/browser-sync').then(({ attachBrowserSync }) => {
+        const handles = attachBrowserSync({ router: activeRouter, queryClient, auth }, pending);
+        activeSync = handles.authSync;
+        pending = undefined;
+        return handles.persistence;
+      });
 
   if (import.meta.env.SSR) {
     api.setConfig(serverApiConfig());
