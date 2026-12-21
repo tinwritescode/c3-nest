@@ -1,11 +1,6 @@
-import { describe, it } from 'bun:test';
-
-import { RuleTester } from 'oxlint/plugins-dev';
+import { RuleTester } from '../../test/rule-tester.ts';
 
 import { requireDisableReason } from './require-disable-reason.ts';
-
-RuleTester.describe = describe;
-RuleTester.it = it;
 
 new RuleTester().run('require-disable-reason', requireDisableReason, {
   valid: [

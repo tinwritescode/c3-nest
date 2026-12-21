@@ -1,11 +1,6 @@
-import { describe, it } from 'bun:test';
-
-import { RuleTester } from 'oxlint/plugins-dev';
+import { RuleTester } from '../../test/rule-tester.ts';
 
 import { noHandWrittenContract } from './no-hand-written-contract.ts';
-
-RuleTester.describe = describe;
-RuleTester.it = it;
 
 const tester = new RuleTester({ languageOptions: { parserOptions: { lang: 'tsx' } } });
 
