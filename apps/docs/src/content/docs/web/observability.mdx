@@ -57,7 +57,7 @@ Both apps set `defaultIntegrations: false`, enable only an explicit list of inte
 | Variable                           | App | Default       | Purpose                                                       |
 | ---------------------------------- | --- | ------------- | ------------------------------------------------------------- |
 | `SENTRY_DSN`                       | API | `""` (off)    | Sentry DSN; leave empty to skip loading `@sentry/bun`         |
-| `SENTRY_ENVIRONMENT`               | API | `development` | Environment label in Sentry                                   |
+| `APP_ENV`                          | API | `development` | Environment label in Sentry (`cfg.appEnv`)                    |
 | `SENTRY_TRACES_SAMPLE_RATE`        | API | `0.1`         | Share of API requests traced (`0` to `1`)                     |
 | `PUBLIC_SENTRY_DSN`                | Web | `""` (off)    | Public browser/SSR DSN; leave empty to disable Sentry & CSP   |
 | `PUBLIC_SENTRY_ENVIRONMENT`        | Web | `development` | Environment label in Sentry                                   |
