@@ -88,12 +88,39 @@
     // Local rules
     "c3/no-hand-written-contract": "error",
     "c3/require-disable-reason": "error",
+    "c3/slice-layers": "error",
 
     // JS plugins. @tanstack/query/no-void-query-fn and @tanstack/router/prefer-structural-sharing
     // need type information, so they run in eslint.config.mjs.
+    // The matrix and its reasons: docs/rules/workspace.md#module-boundaries.
     "@nx/enforce-module-boundaries": [
       "error",
-      { "depConstraints": [{ "sourceTag": "*", "onlyDependOnLibsWithTags": ["*"] }] },
+      {
+        "depConstraints": [
+          { "sourceTag": "scope:web", "onlyDependOnLibsWithTags": ["scope:web", "scope:shared"] },
+          { "sourceTag": "scope:api", "onlyDependOnLibsWithTags": ["scope:api", "scope:shared"] },
+          { "sourceTag": "scope:shared", "onlyDependOnLibsWithTags": ["scope:shared"] },
+          {
+            "sourceTag": "type:app",
+            "onlyDependOnLibsWithTags": [
+              "type:feature",
+              "type:data-access",
+              "type:ui",
+              "type:util",
+            ],
+          },
+          {
+            "sourceTag": "type:feature",
+            "onlyDependOnLibsWithTags": ["type:data-access", "type:ui", "type:util"],
+          },
+          {
+            "sourceTag": "type:data-access",
+            "onlyDependOnLibsWithTags": ["type:data-access", "type:util"],
+          },
+          { "sourceTag": "type:ui", "onlyDependOnLibsWithTags": ["type:ui", "type:util"] },
+          { "sourceTag": "type:util", "onlyDependOnLibsWithTags": ["type:util"] },
+        ],
+      },
     ],
     "@tanstack/query/exhaustive-deps": "error",
     "@tanstack/query/stable-query-client": "error",

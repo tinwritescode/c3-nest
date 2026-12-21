@@ -29,6 +29,11 @@
       "build": {
         "outputs": [
           "{projectRoot}/dist"
+        ],
+        "inputs": [
+          "production",
+          "^production",
+          "{workspaceRoot}/docs/rules/**/*"
         ]
       },
       "docker-build": {
@@ -43,7 +48,8 @@
         "inputs": [
           "{projectRoot}/src/content.config.ts",
           "{projectRoot}/astro.config.mjs",
-          "{projectRoot}/src/content/**/*"
+          "{projectRoot}/src/content/**/*",
+          "{workspaceRoot}/docs/rules/**/*"
         ],
         "outputs": [
           "{projectRoot}/.astro"
@@ -57,6 +63,13 @@
       "lint": {
         "dependsOn": [
           "sync"
+        ]
+      },
+      "typecheck": {
+        "inputs": [
+          "default",
+          "^production",
+          "{workspaceRoot}/docs/rules/**/*"
         ]
       }
     }

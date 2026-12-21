@@ -59,6 +59,7 @@ describe('repo oxlint config', () => {
     ],
     ['local rules', 'disable-without-reason.ts', 'c3(require-disable-reason)'],
     ['local rules', 'hand-written-contract.ts', 'c3(no-hand-written-contract)'],
+    ['local rules', 'domain-imports-nest.ts', 'c3(slice-layers)'],
     ['Nx module boundaries', 'module-boundaries.ts', '@nx(enforce-module-boundaries)'],
   ])('%s report %s as %s', (_name, fixture, rule) => {
     const reported = diagnostics.filter(({ filename }) => basename(filename) === fixture);

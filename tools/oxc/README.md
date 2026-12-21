@@ -23,6 +23,7 @@ bunx nx run oxc:test           # local rules and config tests
 3. Register it in `src/index.ts`.
 4. Turn it on as `c3/<rule-name>` in `.oxlintrc.jsonc`. To limit it to some files, use `overrides`.
 5. Add a row with a fixture to `test/lint-config.spec.ts`, so a config change cannot silently turn it off.
+6. Describe it in `docs/rules/`, with `oxlint:c3/<rule-name>` as its enforcer; see [`docs/rules/README.md`](../../docs/rules/README.md).
 
 oxlint loads these files with Node's type stripping: import with the `.ts` extension, and use no enums, namespaces or parameter properties. A rule sees syntax and scopes, not types. A rule that needs types goes in the ESLint fallback.
 

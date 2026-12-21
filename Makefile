@@ -74,4 +74,5 @@ affected:
 	$(NX) affected -t generate:check lint lint:eslint typecheck test build
 
 ci: fmt-check prisma-check
+	$(NX) run rules:check
 	$(NX) run-many -t generate:check lint lint:eslint typecheck test build

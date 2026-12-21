@@ -16,6 +16,9 @@ const siteUrl = readBaseUrl(process.env.PUBLIC_SITE_URL, 'https://c3.tinwritesco
 const apiBaseUrl = readBaseUrl(process.env.PUBLIC_API_URL, 'http://localhost:8080');
 const apiDocsUrl = `${apiBaseUrl}/docs`;
 
+/** The repo's rule files, relative to this project. src/content.config.ts loads them. */
+const RULES_DIR = '../../docs/rules';
+
 export default defineConfig({
   site: siteUrl,
   prefetch: {
@@ -52,6 +55,8 @@ export default defineConfig({
         },
       ],
       customCss: ['./src/styles/custom.css'],
+      // Outside src/content/docs, so Starlight must be told to style its headings and asides.
+      markdown: { processedDirs: [RULES_DIR] },
       tableOfContents: {
         minHeadingLevel: 2,
         maxHeadingLevel: 3,
@@ -94,6 +99,9 @@ export default defineConfig({
             },
           ],
         },
+        // Lists every file in docs/rules, so a new topic appears by itself. Starlight matches the
+        // directory against file paths, not page URLs.
+        { label: 'Rules', items: [{ autogenerate: { directory: RULES_DIR } }] },
         {
           label: 'Engineering Guides',
           items: [

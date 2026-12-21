@@ -29,6 +29,7 @@ import { Steps, Aside, Badge } from '@astrojs/starlight/components';
    Every PR runs Nx with a local cache only (no Nx Cloud), on the projects the change affects:
    - `bun run fmt:check` (oxfmt), `nx run api:prisma:validate`, `docker compose config -q`
    - `nx affected -t lint typecheck test build`: oxlint with `typescript/no-explicit-any`, `tsc --noEmit` strict mode, `bun test` (including the Safe-Drop migration guard) and Go race tests against a PostgreSQL 16 service container, the API bundle, the Go binary and the Starlight docs build
+   - `nx run rules:check`: fails when a [rule](/rules/) names a lint rule, test or CI step that does not exist
    - `nx affected -t generate:check`: fails when the committed API contract (`libs/api-contract`) is not what the OpenAPI document produces
    - `nx affected -t docker-build`: the API, Go engine and docs images
 

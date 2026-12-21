@@ -59,6 +59,10 @@ jobs:
       - name: Check formatting (oxfmt)
         run: bun run fmt:check
 
+      # Always, not only when affected: an enforcer can disappear from any project.
+      - name: Check every rule names a real enforcer
+        run: bunx nx run rules:check
+
       - name: Check commit messages (commitlint)
         if: github.event_name == 'pull_request'
         env:

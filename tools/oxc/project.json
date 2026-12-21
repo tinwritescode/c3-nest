@@ -22,7 +22,12 @@
       "options": {
         "cwd": "{projectRoot}"
       },
-      "inputs": ["default", "lintConfig", "{workspaceRoot}/.oxfmtrc.jsonc"]
+      "inputs": [
+        "default",
+        "lintConfig",
+        "{workspaceRoot}/.oxfmtrc.jsonc",
+        "{workspaceRoot}/docs/rules/workspace.md"
+      ]
     }
   }
 }

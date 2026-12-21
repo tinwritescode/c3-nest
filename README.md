@@ -98,6 +98,7 @@ An [Nx 24](https://nx.dev) monorepo on Bun workspaces. Applications live under `
 | `go-engine`    | `apps/go-engine`    | `scope:api`, `type:app`            | `build`, `serve`, `test` (race), `lint` (`go vet`), `tidy`, `docker-build`                                                            |
 | `api-contract` | `libs/api-contract` | `scope:shared`, `type:data-access` | `generate`, `generate:check`, `test`, `typecheck`                                                                                     |
 | `oxc`          | `tools/oxc`         | `scope:shared`, `type:util`        | `lint`, `typecheck`, `test`                                                                                                           |
+| `rules`        | `tools/rules`       | `scope:shared`, `type:util`        | `check`, `lint`, `typecheck`, `test`                                                                                                  |
 | `docs`         | `apps/docs`         | `scope:shared`, `type:app`         | `dev`, `build`, `preview`, `docker-build`                                                                                             |
 
 ```text
@@ -111,6 +112,8 @@ c3-nest/
 ├── lefthook.yml, .commitlintrc.json          # Git hooks and commit message rules
 ├── mise.toml                                 # Bun, Node and Go versions
 ├── api/index.ts                              # Vercel serverless entrypoint (re-exports apps/api/src/serverless.ts)
+├── docs/rules/                               # Every convention, one file per topic, with its enforcer (rendered by apps/docs)
+├── tools/rules/                              # CI gate: every rule names an enforcer that exists
 ├── tools/oxc/                                # Local oxlint rules and tests of the lint and format configs
 ├── renovate.json                             # Weekly grouped dependency updates
 ├── vercel.json / .vercelignore               # Vercel deployment of the API (project root = repo root)
@@ -229,6 +232,9 @@ curl -i -X POST "$BASE/api/v1/notes/imports" \
 ```bash
 # Run all CI checks locally (oxfmt format, Prisma validate, then lint, typecheck, test, build of every project)
 make ci
+
+# Check that every rule in docs/rules names a lint rule, test or CI step that exists
+bunx nx run rules:check
 
 # What CI runs: only projects affected since main
 bunx nx affected -t lint lint:eslint typecheck test build
