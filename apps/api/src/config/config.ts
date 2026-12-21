@@ -216,6 +216,14 @@ export const rawEnvSchema = z.object({
   GO_ENGINE_INTERNAL_SECRET: z.string().optional().default(DEFAULT_GO_ENGINE_INTERNAL_SECRET),
   GO_ENGINE_TIMEOUT: durationEnv('30s'),
 
+  S3_ENDPOINT: z.string().optional().default(''),
+  S3_PUBLIC_ENDPOINT: z.string().optional().default(''),
+  S3_REGION: z.string().optional().default('us-east-1'),
+  S3_BUCKET: z.string().optional().default(''),
+  S3_ACCESS_KEY: z.string().optional().default(''),
+  S3_SECRET_KEY: z.string().optional().default(''),
+  S3_FORCE_PATH_STYLE: boolEnv(false),
+
   FEATURE_FLAGS: z
     .string()
     .optional()
@@ -269,6 +277,14 @@ export interface AppConfig {
   readonly goEngineUrl: string;
   readonly goEngineInternalSecret: string;
   readonly goEngineTimeoutMs: number;
+
+  readonly s3Endpoint: string;
+  readonly s3PublicEndpoint: string;
+  readonly s3Region: string;
+  readonly s3Bucket: string;
+  readonly s3AccessKey: string;
+  readonly s3SecretKey: string;
+  readonly s3ForcePathStyle: boolean;
 
   readonly featureFlags: FeatureFlagOverrides;
 }
@@ -369,6 +385,42 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     }
   }
 
+  const s3Endpoint = parsed.S3_ENDPOINT.trim().replace(/\/+$/, '');
+  const s3PublicEndpoint = parsed.S3_PUBLIC_ENDPOINT.trim().replace(/\/+$/, '');
+  const s3Region = parsed.S3_REGION.trim() || 'us-east-1';
+  const s3Bucket = parsed.S3_BUCKET.trim();
+  const s3AccessKey = parsed.S3_ACCESS_KEY.trim();
+  const s3SecretKey = parsed.S3_SECRET_KEY.trim();
+
+  for (const [name, value] of [
+    ['S3_ENDPOINT', s3Endpoint],
+    ['S3_PUBLIC_ENDPOINT', s3PublicEndpoint],
+  ] as const) {
+    if (value !== '') {
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(value);
+      } catch {
+        throw new Error(`${name} must be a valid http(s) URL (got "${value}")`);
+      }
+      if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
+        throw new Error(`${name} must use http or https protocol (got "${parsedUrl.protocol}")`);
+      }
+    }
+  }
+
+  const s3Configured =
+    s3Endpoint !== '' ||
+    s3PublicEndpoint !== '' ||
+    s3Bucket !== '' ||
+    s3AccessKey !== '' ||
+    s3SecretKey !== '';
+  if (s3Configured && (s3Bucket === '' || s3AccessKey === '' || s3SecretKey === '')) {
+    throw new Error(
+      'S3 object storage configuration requires S3_BUCKET, S3_ACCESS_KEY, and S3_SECRET_KEY',
+    );
+  }
+
   return {
     appEnv: parsed.APP_ENV,
     sentryDsn: parsed.SENTRY_DSN,
@@ -414,6 +466,14 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     goEngineUrl,
     goEngineInternalSecret: parsed.GO_ENGINE_INTERNAL_SECRET,
     goEngineTimeoutMs: parsed.GO_ENGINE_TIMEOUT,
+
+    s3Endpoint,
+    s3PublicEndpoint,
+    s3Region,
+    s3Bucket,
+    s3AccessKey,
+    s3SecretKey,
+    s3ForcePathStyle: parsed.S3_FORCE_PATH_STYLE,
 
     featureFlags: parsed.FEATURE_FLAGS,
   };

@@ -60,6 +60,16 @@ test('a Sentry DSN opens connect-src for its origin only, without credentials or
   });
 });
 
+test('a storage URL opens connect-src and img-src for its origin only', () => {
+  expect(
+    directives({ ...API, PUBLIC_STORAGE_URL: 'https://storage.example.com/c3-attachments' }),
+  ).toEqual({
+    ...directives(API),
+    'connect-src': "'self' https://api.example.com https://storage.example.com",
+    'img-src': "'self' https://storage.example.com",
+  });
+});
+
 test('inline styles lose the nonce, or browsers would ignore the permission', () => {
   expect(directives({ ...API, ...CLERK })['style-src']).toBe("'self' 'unsafe-inline'");
 });

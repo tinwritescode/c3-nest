@@ -19,6 +19,8 @@
     "prove:parity": "bun scripts/prove-parity.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1194.0",
+    "@aws-sdk/s3-request-presigner": "^3.1194.0",
     "@nestjs/common": "^11.2.14",
     "@nestjs/core": "^11.2.14",
     "@nestjs/platform-express": "^11.2.14",
@@ -104,6 +106,21 @@
           "^production",
           {
             "env": "TEST_DATABASE_URL"
+          },
+          {
+            "env": "TEST_S3_ENDPOINT"
+          },
+          {
+            "env": "TEST_S3_ACCESS_KEY"
+          },
+          {
+            "env": "TEST_S3_SECRET_KEY"
+          },
+          {
+            "env": "TEST_S3_BUCKET"
+          },
+          {
+            "env": "TEST_S3_REGION"
           },
           "{workspaceRoot}/.env.example",
           "{workspaceRoot}/docker-compose.yml"

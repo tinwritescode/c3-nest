@@ -58,6 +58,24 @@ model NoteImportJob {
   @@map("note_import_jobs")
 }
 
+model Attachment {
+  id          String    @id @db.Uuid
+  noteId      String    @map("note_id") @db.Uuid
+  ownerId     String    @map("owner_id") @db.Text
+  storageKey  String    @unique @map("storage_key") @db.Text
+  filename    String    @db.Text
+  contentType String    @map("content_type") @db.Text
+  sizeBytes   Int       @map("size_bytes")
+  status      String    @default("pending") @db.Text
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  confirmedAt DateTime? @map("confirmed_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@index([noteId, status, createdAt, id], map: "idx_attachments_note_status_created")
+  @@index([ownerId, noteId], map: "idx_attachments_owner_note")
+  @@map("attachments")
+}
+
 // ---------------------------------------------------------------------------
 // Phase 1 Deprecated Tables (Expand–Contract / Deprecate-before-Drop Policy)
 //

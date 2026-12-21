@@ -2221,6 +2221,939 @@
           "C3 Core API"
         ]
       }
+    },
+    "/api/v1/notes/{noteId}/attachments": {
+      "get": {
+        "description": "Returns all ready Attachments belonging to the Note owned by the authenticated principal. Pending Attachments are omitted.",
+        "operationId": "list-note-attachments",
+        "parameters": [
+          {
+            "name": "noteId",
+            "required": true,
+            "in": "path",
+            "description": "Note UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentListResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "List ready Attachments for a Note",
+        "tags": [
+          "Attachments",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/notes/{noteId}/attachments/presign": {
+      "post": {
+        "description": "Validates filename, MIME type (png/jpeg/webp/gif/pdf/txt), size (up to 10 MB), and per-Note count (up to 10), creates a Pending Attachment, and returns a short-lived presigned PUT URL for direct browser upload.",
+        "operationId": "presign-note-attachment",
+        "parameters": [
+          {
+            "name": "noteId",
+            "required": true,
+            "in": "path",
+            "description": "Note UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Optional idempotency key so retried presign requests return the same Pending Attachment",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "example": "9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresignAttachmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PresignAttachmentResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Idempotency-Replayed": {
+                "description": "Present when the response is a replay of an earlier request with the same key",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadRequestProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload Too Large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayloadTooLargeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnsupportedMediaTypeProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadGatewayProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Presign a direct upload URL for a Note Attachment",
+        "tags": [
+          "Attachments",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/notes/{noteId}/attachments/{attachmentId}/confirm": {
+      "post": {
+        "description": "Checks the stored object in object storage against declared size, allowed MIME type, and per-Note limit, then marks the Attachment ready without changing the Note Version.",
+        "operationId": "confirm-note-attachment",
+        "parameters": [
+          {
+            "name": "noteId",
+            "required": true,
+            "in": "path",
+            "description": "Note UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "in": "path",
+            "description": "Attachment UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentResponseDto"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConflictProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadGatewayProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Verify uploaded object and mark Attachment ready",
+        "tags": [
+          "Attachments",
+          "C3 TS Extension"
+        ]
+      }
+    },
+    "/api/v1/notes/{noteId}/attachments/{attachmentId}/download-url": {
+      "get": {
+        "description": "Issues a short-lived presigned GET URL valid for 5 minutes for a ready Attachment owned by the authenticated principal. Objects are never public.",
+        "operationId": "get-note-attachment-download-url",
+        "parameters": [
+          {
+            "name": "noteId",
+            "required": true,
+            "in": "path",
+            "description": "Note UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "in": "path",
+            "description": "Attachment UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "description": "Prevents caching of short-lived presigned URLs",
+                "schema": {
+                  "type": "string",
+                  "example": "no-store"
+                }
+              },
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentDownloadUrlResponseDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Bad Gateway",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BadGatewayProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Issue a 5-minute presigned download URL for a ready Attachment",
+        "tags": [
+          "Attachments",
+          "C3 TS Extension"
+        ]
+      }
     }
   },
   "info": {
@@ -2637,6 +3570,398 @@
           }
         },
         "additionalProperties": false
+      },
+      "AttachmentListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "Unique attachment UUID",
+                  "example": "660e8400-e29b-41d4-a716-446655440000"
+                },
+                "note_id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                  "description": "UUID of the Note this Attachment belongs to",
+                  "example": "550e8400-e29b-41d4-a716-446655440000"
+                },
+                "owner_id": {
+                  "type": "string",
+                  "description": "Authenticated owner subject identifier",
+                  "example": "demo"
+                },
+                "filename": {
+                  "type": "string",
+                  "description": "Original filename of the attachment",
+                  "example": "diagram.png"
+                },
+                "content_type": {
+                  "type": "string",
+                  "enum": [
+                    "image/png",
+                    "image/jpeg",
+                    "image/webp",
+                    "image/gif",
+                    "application/pdf",
+                    "text/plain"
+                  ],
+                  "description": "Verified MIME type of the attachment",
+                  "example": "image/png"
+                },
+                "size_bytes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "Verified size in bytes",
+                  "example": 24576
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "ready"
+                  ],
+                  "description": "Attachment lifecycle state (pending until confirmed, then ready)",
+                  "example": "ready"
+                },
+                "created_at": {
+                  "type": "string",
+                  "description": "UTC timestamp when the upload was presigned",
+                  "example": "2026-12-21T12:00:00Z"
+                },
+                "confirmed_at": {
+                  "description": "UTC timestamp when the stored object was verified and marked ready",
+                  "example": "2026-12-21T12:00:02Z",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "updated_at": {
+                  "type": "string",
+                  "description": "UTC last update timestamp",
+                  "example": "2026-12-21T12:00:02Z"
+                }
+              },
+              "required": [
+                "id",
+                "note_id",
+                "owner_id",
+                "filename",
+                "content_type",
+                "size_bytes",
+                "status",
+                "created_at",
+                "confirmed_at",
+                "updated_at"
+              ]
+            },
+            "description": "Ready Attachments belonging to the Note, oldest first"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "PresignAttachmentDto": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "type": "string",
+            "description": "Original filename of the attachment",
+            "example": "diagram.png",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "image/gif",
+              "application/pdf",
+              "text/plain"
+            ],
+            "description": "Allowed MIME type for the attachment",
+            "example": "image/png"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10485760,
+            "description": "Declared file size in bytes (1 to 10485760)",
+            "example": 24576
+          }
+        },
+        "required": [
+          "filename",
+          "content_type",
+          "size_bytes"
+        ],
+        "additionalProperties": false
+      },
+      "PresignAttachmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "attachment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "Unique attachment UUID",
+                "example": "660e8400-e29b-41d4-a716-446655440000"
+              },
+              "note_id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                "description": "UUID of the Note this Attachment belongs to",
+                "example": "550e8400-e29b-41d4-a716-446655440000"
+              },
+              "owner_id": {
+                "type": "string",
+                "description": "Authenticated owner subject identifier",
+                "example": "demo"
+              },
+              "filename": {
+                "type": "string",
+                "description": "Original filename of the attachment",
+                "example": "diagram.png"
+              },
+              "content_type": {
+                "type": "string",
+                "enum": [
+                  "image/png",
+                  "image/jpeg",
+                  "image/webp",
+                  "image/gif",
+                  "application/pdf",
+                  "text/plain"
+                ],
+                "description": "Verified MIME type of the attachment",
+                "example": "image/png"
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991,
+                "description": "Verified size in bytes",
+                "example": 24576
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "ready"
+                ],
+                "description": "Attachment lifecycle state (pending until confirmed, then ready)",
+                "example": "ready"
+              },
+              "created_at": {
+                "type": "string",
+                "description": "UTC timestamp when the upload was presigned",
+                "example": "2026-12-21T12:00:00Z"
+              },
+              "confirmed_at": {
+                "description": "UTC timestamp when the stored object was verified and marked ready",
+                "example": "2026-12-21T12:00:02Z",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "updated_at": {
+                "type": "string",
+                "description": "UTC last update timestamp",
+                "example": "2026-12-21T12:00:02Z"
+              }
+            },
+            "required": [
+              "id",
+              "note_id",
+              "owner_id",
+              "filename",
+              "content_type",
+              "size_bytes",
+              "status",
+              "created_at",
+              "confirmed_at",
+              "updated_at"
+            ]
+          },
+          "upload": {
+            "type": "object",
+            "properties": {
+              "url": {
+                "type": "string",
+                "format": "uri",
+                "description": "Short-lived presigned PUT URL for uploading file bytes directly to storage",
+                "example": "http://localhost:9000/c3-attachments/attachments/note/att?X-Amz-Signature=..."
+              },
+              "method": {
+                "type": "string",
+                "const": "PUT",
+                "description": "HTTP method to use when uploading bytes directly to storage",
+                "example": "PUT"
+              },
+              "headers": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "HTTP headers the browser must send with the PUT request",
+                "example": {
+                  "Content-Type": "image/png"
+                }
+              },
+              "expires_at": {
+                "type": "string",
+                "description": "UTC timestamp when the presigned upload URL expires",
+                "example": "2026-12-21T12:05:00Z"
+              }
+            },
+            "required": [
+              "url",
+              "method",
+              "headers",
+              "expires_at"
+            ]
+          }
+        },
+        "required": [
+          "attachment",
+          "upload"
+        ]
+      },
+      "AttachmentResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "Unique attachment UUID",
+            "example": "660e8400-e29b-41d4-a716-446655440000"
+          },
+          "note_id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "UUID of the Note this Attachment belongs to",
+            "example": "550e8400-e29b-41d4-a716-446655440000"
+          },
+          "owner_id": {
+            "type": "string",
+            "description": "Authenticated owner subject identifier",
+            "example": "demo"
+          },
+          "filename": {
+            "type": "string",
+            "description": "Original filename of the attachment",
+            "example": "diagram.png"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "image/png",
+              "image/jpeg",
+              "image/webp",
+              "image/gif",
+              "application/pdf",
+              "text/plain"
+            ],
+            "description": "Verified MIME type of the attachment",
+            "example": "image/png"
+          },
+          "size_bytes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Verified size in bytes",
+            "example": 24576
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "ready"
+            ],
+            "description": "Attachment lifecycle state (pending until confirmed, then ready)",
+            "example": "ready"
+          },
+          "created_at": {
+            "type": "string",
+            "description": "UTC timestamp when the upload was presigned",
+            "example": "2026-12-21T12:00:00Z"
+          },
+          "confirmed_at": {
+            "description": "UTC timestamp when the stored object was verified and marked ready",
+            "example": "2026-12-21T12:00:02Z",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updated_at": {
+            "type": "string",
+            "description": "UTC last update timestamp",
+            "example": "2026-12-21T12:00:02Z"
+          }
+        },
+        "required": [
+          "id",
+          "note_id",
+          "owner_id",
+          "filename",
+          "content_type",
+          "size_bytes",
+          "status",
+          "created_at",
+          "confirmed_at",
+          "updated_at"
+        ]
+      },
+      "AttachmentDownloadUrlResponseDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "Short-lived presigned GET URL valid for 5 minutes",
+            "example": "http://localhost:9000/c3-attachments/attachments/note/att?X-Amz-Signature=..."
+          },
+          "expires_at": {
+            "type": "string",
+            "description": "UTC timestamp when the presigned download URL expires",
+            "example": "2026-12-21T12:05:00Z"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Lifetime of the presigned download URL in seconds",
+            "example": 300
+          }
+        },
+        "required": [
+          "url",
+          "expires_at",
+          "expires_in_seconds"
+        ]
       },
       "BadRequestProblem": {
         "type": "object",

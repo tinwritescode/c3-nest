@@ -1,5 +1,6 @@
 import { apiFailure } from '@c3/web-data-access/errors';
-import { loadNoteDetail } from '@c3/web-data-access/offline-query';
+import { loadNoteAttachments, loadNoteDetail } from '@c3/web-data-access/offline-query';
+import { NoteAttachments } from '@c3/web-feature-attachments';
 import { NoteDetail, NoteDetailPending } from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
@@ -16,7 +17,9 @@ export const Route = createFileRoute('/notes/$noteId')({
       throw notFound();
     }
     try {
-      return await loadNoteDetail(queryClient, api, noteId);
+      const note = await loadNoteDetail(queryClient, api, noteId);
+      await loadNoteAttachments(queryClient, api, noteId);
+      return note;
     } catch (error) {
       const failure = apiFailure(error);
       if (failure?.kind === 'not-found' || failure?.kind === 'invalid') {
@@ -62,6 +65,7 @@ function NotePage() {
           });
         }}
       />
+      <NoteAttachments key={`attachments-${noteId}`} noteId={noteId} />
     </main>
   );
 }

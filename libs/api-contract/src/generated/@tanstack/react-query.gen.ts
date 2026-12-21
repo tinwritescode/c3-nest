@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { authMe, createNote, deleteNote, enqueueNoteImport, exportNotesCsv, getNote, getNoteImportJob, healthCheck, issueToken, listNotes, type Options, updateNote } from '../sdk.gen';
-import type { AuthMeData, AuthMeError, AuthMeResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListNotesData, ListNotesError, ListNotesResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse } from '../types.gen';
+import { authMe, confirmNoteAttachment, createNote, deleteNote, enqueueNoteImport, exportNotesCsv, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, healthCheck, issueToken, listNoteAttachments, listNotes, type Options, presignNoteAttachment, updateNote } from '../sdk.gen';
+import type { AuthMeData, AuthMeError, AuthMeResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -253,3 +253,81 @@ export const updateNoteMutation = (options?: Partial<Options<UpdateNoteData>>): 
     };
     return mutationOptions;
 };
+
+export const listNoteAttachmentsQueryKey = (options: Options<ListNoteAttachmentsData>) => createQueryKey('listNoteAttachments', options);
+
+/**
+ * List ready Attachments for a Note
+ *
+ * Returns all ready Attachments belonging to the Note owned by the authenticated principal. Pending Attachments are omitted.
+ */
+export const listNoteAttachmentsOptions = (options: Options<ListNoteAttachmentsData>) => queryOptions<ListNoteAttachmentsResponse, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ReturnType<typeof listNoteAttachmentsQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await listNoteAttachments({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: listNoteAttachmentsQueryKey(options)
+});
+
+/**
+ * Presign a direct upload URL for a Note Attachment
+ *
+ * Validates filename, MIME type (png/jpeg/webp/gif/pdf/txt), size (up to 10 MB), and per-Note count (up to 10), creates a Pending Attachment, and returns a short-lived presigned PUT URL for direct browser upload.
+ */
+export const presignNoteAttachmentMutation = (options?: Partial<Options<PresignNoteAttachmentData>>): UseMutationOptions<PresignNoteAttachmentResponse, PresignNoteAttachmentError, Options<PresignNoteAttachmentData>> => {
+    const mutationOptions: UseMutationOptions<PresignNoteAttachmentResponse, PresignNoteAttachmentError, Options<PresignNoteAttachmentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await presignNoteAttachment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+/**
+ * Verify uploaded object and mark Attachment ready
+ *
+ * Checks the stored object in object storage against declared size, allowed MIME type, and per-Note limit, then marks the Attachment ready without changing the Note Version.
+ */
+export const confirmNoteAttachmentMutation = (options?: Partial<Options<ConfirmNoteAttachmentData>>): UseMutationOptions<ConfirmNoteAttachmentResponse, ConfirmNoteAttachmentError, Options<ConfirmNoteAttachmentData>> => {
+    const mutationOptions: UseMutationOptions<ConfirmNoteAttachmentResponse, ConfirmNoteAttachmentError, Options<ConfirmNoteAttachmentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await confirmNoteAttachment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};
+
+export const getNoteAttachmentDownloadUrlQueryKey = (options: Options<GetNoteAttachmentDownloadUrlData>) => createQueryKey('getNoteAttachmentDownloadUrl', options);
+
+/**
+ * Issue a 5-minute presigned download URL for a ready Attachment
+ *
+ * Issues a short-lived presigned GET URL valid for 5 minutes for a ready Attachment owned by the authenticated principal. Objects are never public.
+ */
+export const getNoteAttachmentDownloadUrlOptions = (options: Options<GetNoteAttachmentDownloadUrlData>) => queryOptions<GetNoteAttachmentDownloadUrlResponse, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, ReturnType<typeof getNoteAttachmentDownloadUrlQueryKey>>({
+    queryFn: async ({ queryKey, signal }) => {
+        const { data } = await getNoteAttachmentDownloadUrl({
+            ...options,
+            ...queryKey[0],
+            signal,
+            throwOnError: true
+        });
+        return data;
+    },
+    queryKey: getNoteAttachmentDownloadUrlQueryKey(options)
+});

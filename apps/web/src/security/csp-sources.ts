@@ -26,12 +26,21 @@ export type CspSources = Readonly<
  * The app's own origin is always allowed, which covers its service worker and web manifest.
  */
 export function cspSourcesOf(env: PublicEnv): readonly CspSources[] {
-  return [apiSources(env), sentrySources(env), clerkCspSources(env)];
+  return [apiSources(env), storageSources(env), sentrySources(env), clerkCspSources(env)];
 }
 
 /** Requests, and the event stream: `connect-src` covers both. */
 function apiSources({ PUBLIC_API_URL }: PublicEnv): CspSources {
   return { 'connect-src': [new URL(PUBLIC_API_URL).origin] };
+}
+
+/** Direct Attachment uploads (`PUT`) and inline image previews (`<img>`) talk to object storage. */
+function storageSources({ PUBLIC_STORAGE_URL }: PublicEnv): CspSources {
+  if (PUBLIC_STORAGE_URL === '') {
+    return {};
+  }
+  const { origin } = new URL(PUBLIC_STORAGE_URL);
+  return { 'connect-src': [origin], 'img-src': [origin] };
 }
 
 /** Browser errors, traces and Web Vitals go to the Sentry DSN's origin. */

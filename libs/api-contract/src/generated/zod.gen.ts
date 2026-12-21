@@ -84,6 +84,95 @@ export const zUpdateNoteDto = z.object({
     version: z.int().gte(1).lte(2147483647).optional()
 });
 
+export const zAttachmentListResponseDto = z.object({
+    items: z.array(z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        filename: z.string(),
+        content_type: z.enum([
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+            'application/pdf',
+            'text/plain'
+        ]),
+        size_bytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+        status: z.enum(['pending', 'ready']),
+        created_at: z.string(),
+        confirmed_at: z.string().nullable(),
+        updated_at: z.string()
+    }))
+});
+
+export const zPresignAttachmentDto = z.object({
+    filename: z.string().min(1).check(maxCodePoints(255)),
+    content_type: z.enum([
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+        'application/pdf',
+        'text/plain'
+    ]),
+    size_bytes: z.int().gte(1).lte(10485760)
+});
+
+export const zPresignAttachmentResponseDto = z.object({
+    attachment: z.object({
+        id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+        owner_id: z.string(),
+        filename: z.string(),
+        content_type: z.enum([
+            'image/png',
+            'image/jpeg',
+            'image/webp',
+            'image/gif',
+            'application/pdf',
+            'text/plain'
+        ]),
+        size_bytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+        status: z.enum(['pending', 'ready']),
+        created_at: z.string(),
+        confirmed_at: z.string().nullable(),
+        updated_at: z.string()
+    }),
+    upload: z.object({
+        url: z.url(),
+        method: z.literal('PUT'),
+        headers: z.record(z.string(), z.string()),
+        expires_at: z.string()
+    })
+});
+
+export const zAttachmentResponseDto = z.object({
+    id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    note_id: z.uuid().regex(/^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/),
+    owner_id: z.string(),
+    filename: z.string(),
+    content_type: z.enum([
+        'image/png',
+        'image/jpeg',
+        'image/webp',
+        'image/gif',
+        'application/pdf',
+        'text/plain'
+    ]),
+    size_bytes: z.int().gte(-9007199254740991).lte(9007199254740991),
+    status: z.enum(['pending', 'ready']),
+    created_at: z.string(),
+    confirmed_at: z.string().nullable(),
+    updated_at: z.string()
+});
+
+export const zAttachmentDownloadUrlResponseDto = z.object({
+    url: z.url(),
+    expires_at: z.string(),
+    expires_in_seconds: z.int().gte(-9007199254740991).lte(9007199254740991)
+});
+
 export const zBadRequestProblem = z.object({
     title: z.string(),
     status: z.literal(400),
@@ -295,3 +384,35 @@ export const zUpdateNotePath = z.object({
 });
 
 export const zUpdateNoteResponse = zNoteResponseDto;
+
+export const zListNoteAttachmentsPath = z.object({
+    noteId: z.uuid()
+});
+
+export const zListNoteAttachmentsResponse = zAttachmentListResponseDto;
+
+export const zPresignNoteAttachmentBody = zPresignAttachmentDto;
+
+export const zPresignNoteAttachmentHeaders = z.object({
+    'Idempotency-Key': z.string().optional()
+});
+
+export const zPresignNoteAttachmentPath = z.object({
+    noteId: z.uuid()
+});
+
+export const zPresignNoteAttachmentResponse = zPresignAttachmentResponseDto;
+
+export const zConfirmNoteAttachmentPath = z.object({
+    noteId: z.uuid(),
+    attachmentId: z.uuid()
+});
+
+export const zConfirmNoteAttachmentResponse = zAttachmentResponseDto;
+
+export const zGetNoteAttachmentDownloadUrlPath = z.object({
+    noteId: z.uuid(),
+    attachmentId: z.uuid()
+});
+
+export const zGetNoteAttachmentDownloadUrlResponse = zAttachmentDownloadUrlResponseDto;
