@@ -20,6 +20,7 @@ export function startWeb(options: WebOptions): Promise<Server> {
     cwd: WEB_DIR,
     env: {
       NODE_ENV: 'production',
+      APP_ENV: 'test',
       HOST: '127.0.0.1',
       PORT: '0',
       PUBLIC_API_URL: apiUrl,
