@@ -1,6 +1,7 @@
 import { definePlugin } from '@oxlint/plugins';
 
 import { localeAtRender } from './rules/locale-at-render.ts';
+import { noDirectFeatureFlagSdk } from './rules/no-direct-feature-flag-sdk.ts';
 import { noEnvOutsideModule } from './rules/no-env-outside-module.ts';
 import { noHandWrittenContract } from './rules/no-hand-written-contract.ts';
 import { noHardcodedStrings } from './rules/no-hardcoded-strings.ts';
@@ -14,6 +15,7 @@ export default definePlugin({
   meta: { name: 'c3' },
   rules: {
     'locale-at-render': localeAtRender,
+    'no-direct-feature-flag-sdk': noDirectFeatureFlagSdk,
     'no-env-outside-module': noEnvOutsideModule,
     'no-hand-written-contract': noHandWrittenContract,
     'no-hardcoded-strings': noHardcodedStrings,

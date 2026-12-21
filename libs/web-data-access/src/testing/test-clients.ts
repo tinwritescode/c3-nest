@@ -1,9 +1,16 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import { type ApiClient, createApiClient } from '../api-client';
+import {
+  createFeatureFlagClient,
+  type FeatureFlagClient,
+  type FeatureFlagOverrides,
+} from '../feature-flags';
 import { createQueryClient } from '../query-client';
 
 import { API_URL } from './api-test';
+
+let nextTestFlagDomain = 0;
 
 export interface TestClientOptions {
   /** `real` waits between retries as the app does. By default a test does not wait. */
@@ -14,11 +21,14 @@ export interface TestClientOptions {
   readonly accessToken?: () => Promise<string | undefined>;
   /** Called when any query or mutation fails with 401 Unauthorized. */
   readonly onUnauthorized?: () => void;
+  /** Override OpenFeature flags for this test render. */
+  readonly flags?: FeatureFlagOverrides;
 }
 
 interface TestClients {
   readonly api: ApiClient;
   readonly queryClient: QueryClient;
+  readonly flags: FeatureFlagClient;
 }
 
 /** The app's own clients, signed in and pointed at MSW. */
@@ -27,6 +37,7 @@ export function createTestClients({
   reportError = () => {},
   accessToken = () => Promise.resolve('test-token'),
   onUnauthorized,
+  flags: flagOverrides,
 }: TestClientOptions = {}): TestClients {
   const api = createApiClient({
     baseUrl: API_URL,
@@ -40,5 +51,10 @@ export function createTestClients({
     const { queries, ...defaults } = queryClient.getDefaultOptions();
     queryClient.setDefaultOptions({ ...defaults, queries: { ...queries, retryDelay: 0 } });
   }
-  return { api, queryClient };
+  nextTestFlagDomain += 1;
+  const flags = createFeatureFlagClient({
+    domain: `c3-test-${nextTestFlagDomain}`,
+    ...(flagOverrides === undefined ? {} : { flags: flagOverrides }),
+  });
+  return { api, queryClient, flags };
 }

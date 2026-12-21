@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { type FeatureFlagOverrides, parseFeatureFlagsEnv } from '../platform/feature-flags/flags';
+
 export const AUTH_PROVIDER_LOCAL = 'local' as const;
 export const AUTH_PROVIDER_CLERK = 'clerk' as const;
 
@@ -213,6 +215,12 @@ export const rawEnvSchema = z.object({
   GO_ENGINE_URL: z.string().optional().default(''),
   GO_ENGINE_INTERNAL_SECRET: z.string().optional().default(DEFAULT_GO_ENGINE_INTERNAL_SECRET),
   GO_ENGINE_TIMEOUT: durationEnv('30s'),
+
+  FEATURE_FLAGS: z
+    .string()
+    .optional()
+    .default('')
+    .transform((raw) => parseFeatureFlagsEnv(raw)),
 });
 
 export interface AppConfig {
@@ -261,6 +269,8 @@ export interface AppConfig {
   readonly goEngineUrl: string;
   readonly goEngineInternalSecret: string;
   readonly goEngineTimeoutMs: number;
+
+  readonly featureFlags: FeatureFlagOverrides;
 }
 
 export function isProduction(cfg: Pick<AppConfig, 'appEnv'>): boolean {
@@ -404,6 +414,8 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
     goEngineUrl,
     goEngineInternalSecret: parsed.GO_ENGINE_INTERNAL_SECRET,
     goEngineTimeoutMs: parsed.GO_ENGINE_TIMEOUT,
+
+    featureFlags: parsed.FEATURE_FLAGS,
   };
 }
 

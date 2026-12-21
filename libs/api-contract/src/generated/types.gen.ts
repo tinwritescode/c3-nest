@@ -913,6 +913,10 @@ export type EnqueueNoteImportErrors = {
      */
     401: UnauthorizedProblem;
     /**
+     * Not Found
+     */
+    404: NotFoundProblem;
+    /**
      * Conflict
      */
     409: ConflictProblem;

@@ -1,6 +1,8 @@
 import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
+import { FeatureFlag } from '@c3/web-data-access/feature-flags';
 import { NoteExport } from '@c3/web-feature-export';
 import {
+  CreateNoteForm,
   DEFAULT_NOTES_SEARCH,
   NoteList,
   notesSearchSchema,
@@ -41,11 +43,14 @@ function NotesPage() {
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">{m.notes_page_heading()}</h1>
-        <Button asChild variant="outline" size="sm">
-          <Link to="/notes/import">{m.notes_page_import_link()}</Link>
-        </Button>
+        <FeatureFlag flag="note-import">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/notes/import">{m.notes_page_import_link()}</Link>
+          </Button>
+        </FeatureFlag>
       </div>
       <NoteExport />
+      <CreateNoteForm />
       <NoteList
         search={search}
         onSearchChange={(next) => {

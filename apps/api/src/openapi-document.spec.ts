@@ -241,6 +241,20 @@ describe('live responses match the document', () => {
     await expectCase('list-notes', 429, await call('GET', '/api/v1/notes'));
   });
 
+  test('disabled feature flags', async () => {
+    await start({ cfg: createTestConfig({ featureFlags: { 'note-import': false } }) });
+    await expectCase(
+      'enqueue-note-import',
+      404,
+      await call('POST', '/api/v1/notes/imports', { items: [{ title: 'Disabled' }] }),
+    );
+    await expectCase(
+      'get-note-import-job',
+      404,
+      await call('GET', `/api/v1/notes/imports/${missingId}`),
+    );
+  });
+
   test('server failures and timeouts', async () => {
     class BrokenNoteRepository extends MemoryNoteRepository {
       override async list(): Promise<never> {

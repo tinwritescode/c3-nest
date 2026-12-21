@@ -66,7 +66,7 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
   setTestLocale({ fromPath: path });
   const auth = createTestAuthSession(options);
   let router: AppRouter | undefined;
-  const { api, queryClient } = createTestClients({
+  const { api, queryClient, flags } = createTestClients({
     ...options,
     onUnauthorized: () => {
       options.onUnauthorized?.();
@@ -80,6 +80,7 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
     api,
     queryClient,
     auth,
+    flags,
     history,
     ...(options.reportError === undefined ? {} : { reportError: options.reportError }),
   });

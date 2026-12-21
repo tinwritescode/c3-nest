@@ -1,5 +1,6 @@
 import { type ApiClient, ApiProvider } from '@c3/web-data-access/api-client';
 import { apiFailure } from '@c3/web-data-access/errors';
+import { type FeatureFlagClient, FeatureFlagProvider } from '@c3/web-data-access/feature-flags';
 import { localeRewrite } from '@c3/web-i18n';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type ErrorComponentProps, type RouterHistory } from '@tanstack/react-router';
@@ -29,6 +30,7 @@ export interface RouterContext {
   readonly api: ApiClient;
   readonly queryClient: QueryClient;
   readonly auth: AuthSession;
+  readonly flags: FeatureFlagClient;
 }
 
 interface AppRouterOptions extends RouterContext {
@@ -50,6 +52,7 @@ export function createAppRouter({
   api,
   queryClient,
   auth,
+  flags,
   reportError = () => {},
   ...options
 }: AppRouterOptions) {
@@ -57,7 +60,7 @@ export function createAppRouter({
     ...options,
     routeTree,
     rewrite: localeRewrite,
-    context: { api, queryClient, auth },
+    context: { api, queryClient, auth, flags },
     defaultErrorComponent: DeferredRouteError,
     defaultNotFoundComponent: NotFound,
     defaultOnCatch: (error: unknown) => {
@@ -71,7 +74,11 @@ export function createAppRouter({
     // Query decides what is stale, for preloading too.
     defaultPreloadStaleTime: 0,
     scrollRestoration: true,
-    Wrap: ({ children }) => <ApiProvider client={api}>{children}</ApiProvider>,
+    Wrap: ({ children }) => (
+      <FeatureFlagProvider client={flags}>
+        <ApiProvider client={api}>{children}</ApiProvider>
+      </FeatureFlagProvider>
+    ),
   });
 }
 

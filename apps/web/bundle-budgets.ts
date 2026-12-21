@@ -25,7 +25,12 @@ export default {
 
   // A route that needs more than `base`, by route id: '/notes/$noteId': 230. Say why.
   routes: {
-    // Bundles the CSV/JSON import parser and polling UI on top of the shared design system and theme switcher.
+    // Composes the infinite NoteList (search/sort), NoteExport, and CreateNoteForm
+    // (@tanstack/react-form plus its helper packages outside @tanstack/form-core) alongside the
+    // shared design system and theme switcher.
+    '/notes/': 200,
+    // Bundles the CSV/JSON import parser and polling UI on top of the shared design system and
+    // theme switcher.
     '/notes/import': 195,
   },
 } satisfies Budgets;

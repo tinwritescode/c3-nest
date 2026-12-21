@@ -118,4 +118,22 @@ describe('validateEnv', () => {
     expect(message).toContain('CLERK_SECRET_KEY');
     expect(message).not.toContain(CLERK_PUBLISHABLE_KEY);
   });
+
+  test('accepts valid PUBLIC_FEATURE_FLAGS overrides', () => {
+    expect(() => {
+      validateEnv({ ...example, PUBLIC_FEATURE_FLAGS: 'note-import=false' });
+    }).not.toThrow();
+  });
+
+  test('rejects unknown feature flags in PUBLIC_FEATURE_FLAGS', () => {
+    const unknownMessage = messageOf(() => {
+      validateEnv({ ...example, PUBLIC_FEATURE_FLAGS: 'unknown-flag=true' });
+    });
+    expect(unknownMessage).toContain('PUBLIC_FEATURE_FLAGS');
+
+    const invalidMessage = messageOf(() => {
+      validateEnv({ ...example, PUBLIC_FEATURE_FLAGS: 'note-import=yes' });
+    });
+    expect(invalidMessage).toContain('PUBLIC_FEATURE_FLAGS');
+  });
 });
