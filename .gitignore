@@ -6,6 +6,8 @@ coverage/
 apps/api/src/generated/
 apps/docs/.astro/
 apps/web/src/generated/
+libs/web-i18n/project.inlang/
+libs/web-i18n/src/generated/
 .output/
 .nitro/
 .tanstack/
