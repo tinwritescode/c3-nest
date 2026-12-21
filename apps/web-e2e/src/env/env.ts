@@ -14,6 +14,8 @@ const stackSchema = z.object({
   webUrl: z.url(),
   databaseUrl: z.string(),
   jwtSecret: z.string(),
+  /** MinIO, which only the compose stack starts. */
+  storageUrl: z.url().optional(),
 });
 
 export type StackInfo = z.infer<typeof stackSchema>;
@@ -31,6 +33,20 @@ export function databaseServerUrl(): string {
 export function childProcessBasics(): Record<string, string> {
   const { PATH = '', HOME = '' } = process.env;
   return { PATH, HOME };
+}
+
+/** Whether to test the Docker images of `docker-compose.yml` instead of servers from source. */
+export function runsOnCompose(): boolean {
+  return process.env['E2E_STACK'] === 'compose';
+}
+
+/** What the `docker` command needs to find its server and its login. */
+export function dockerEnvironment(): Record<string, string> {
+  const found = ['DOCKER_HOST', 'DOCKER_CONTEXT', 'DOCKER_CONFIG'].flatMap((name) => {
+    const value = process.env[name];
+    return value === undefined ? [] : [[name, value] as const];
+  });
+  return { ...childProcessBasics(), ...Object.fromEntries(found) };
 }
 
 /** Playwright hands the environment of the global setup to its workers. */

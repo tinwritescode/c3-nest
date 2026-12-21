@@ -50,11 +50,11 @@ export const test = base.extend<Fixtures>({
   },
   openDevice: async ({ browser, owner: testOwner, stack }, provide) => {
     const contexts: BrowserContext[] = [];
-    await provide(async ({ owner = testOwner, ...options } = {}) => {
-      const context = await browser.newContext({ baseURL: stack.webUrl, ...options });
+    await provide(async ({ owner = testOwner, baseURL = stack.webUrl, ...options } = {}) => {
+      const context = await browser.newContext({ baseURL, ...options });
       contexts.push(context);
       if (owner !== null) {
-        await signIn(context, owner, stack.webUrl);
+        await signIn(context, owner, baseURL);
       }
       return context.newPage();
     });
