@@ -6,6 +6,7 @@ import type { RouterContext } from '../app-router';
 import { AuthControls } from '../auth/auth-controls';
 import { AuthProvider } from '../auth/auth-provider';
 import { LanguageSwitcher } from '../i18n/language-switcher';
+import { OfflineBanner } from '../offline/offline-banner';
 import { pageHead } from '../seo/page-head';
 
 import appCss from '../styles/app.css?url';
@@ -18,6 +19,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'theme-color', content: '#f59e0b' },
       ...pageHead({
         title: m.layout_title(),
         description: m.layout_description(),
@@ -25,7 +27,9 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
+      { rel: 'manifest', href: '/manifest.webmanifest' },
       { rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' },
+      { rel: 'apple-touch-icon', href: '/icons/icon-192.png' },
     ],
   }),
   shellComponent: Document,
@@ -36,6 +40,7 @@ function Layout() {
   const { auth } = Route.useRouteContext();
   return (
     <AuthProvider auth={auth}>
+      <OfflineBanner />
       <header className="flex items-center justify-end gap-2 px-6 py-3">
         <AuthControls />
         <LanguageSwitcher />

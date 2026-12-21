@@ -6,6 +6,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { nitro } from 'nitro/vite';
 import { defineConfig, type Plugin } from 'vite';
 
+import { pwaAssets } from './src/offline/pwa-vite-plugin.ts';
 import { SECURITY_HEADERS } from './src/security/headers.ts';
 
 /**
@@ -40,12 +41,16 @@ export default defineConfig({
     tanstackStart({ router: { generatedRouteTree: 'generated/route-tree.gen.ts' } }),
     nitro({
       plugins: ['./nitro/validate-env.ts'],
-      routeRules: { '/**': { headers: SECURITY_HEADERS } },
+      routeRules: {
+        '/**': { headers: SECURITY_HEADERS },
+        '/sw.js': { headers: { ...SECURITY_HEADERS, 'Cache-Control': 'no-cache' } },
+      },
       // Next to the API and its database; see the root vercel.json.
       vercel: { functions: { regions: ['sin1'] } },
     }),
     // After Start, whose compiler must see the source first.
     reactPlugins(),
+    pwaAssets(),
     bundleReport('dist/bundle-report.json'),
   ],
 });
