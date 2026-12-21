@@ -35,6 +35,8 @@
         "{workspaceRoot}/package.json",
         "{workspaceRoot}/{apps,libs,tools}/*/{package,project}.json",
         "{workspaceRoot}/{AGENTS,CLAUDE}.md",
+        "{workspaceRoot}/.agents/skills/**/*",
+        "{workspaceRoot}/.claude/skills",
         "{workspaceRoot}/apps/*/{AGENTS,CLAUDE}.md",
         "{workspaceRoot}/apps/*/Dockerfile",
         "{workspaceRoot}/docker-compose.yml",

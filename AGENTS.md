@@ -27,6 +27,15 @@ Run `bun run fmt`, then `bunx nx run rules:check`, then `bunx nx affected -t gen
 
 ## Agent skills
 
+Project skills live in `.agents/skills/` (`.claude/skills` links to it). Follow the matching skill for common changes:
+
+- `add-route` — add a route in `apps/web`
+- `add-web-feature` — add a `libs/web-feature-*` library or a component in one
+- `add-api-endpoint` — add a C3 TS Extension endpoint in `apps/api`
+- `regenerate-contract` — regenerate `@c3/api-contract` from the API's OpenAPI document
+- `add-rule` — add a rule in `docs/rules/` with its enforcer
+- `add-migration` — add a forward-only Prisma SQL migration in `apps/api`
+
 ### Issue tracker
 
 Issues live in GitHub Issues for `tinwritescode/c3-nest`, managed with `gh`; blocking edges use GitHub's native issue dependencies. See `docs/agents/issue-tracker.md`.
