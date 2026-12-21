@@ -120,7 +120,7 @@ export function applyNoteEvent(
       );
       const detailKey = getNoteQueryKey({ client, path: { id: event.note.id } });
       const existingDetail = queryClient.getQueryData<NoteResponseDto>(detailKey);
-      if (existingDetail !== undefined && existingDetail.version < event.note.version) {
+      if (existingDetail === undefined || existingDetail.version < event.note.version) {
         queryClient.setQueryData<NoteResponseDto>(detailKey, event.note);
       }
       return;

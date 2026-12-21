@@ -30,6 +30,11 @@ describe('applyNoteEvent', () => {
 
     const afterCreate = queryClient.getQueryData<typeof initialPages>(listKey);
     expect(afterCreate?.pages[0]?.items.map((item) => item.id)).toEqual([incoming.id, existing.id]);
+    expect(
+      queryClient.getQueryData<NoteResponseDto>(
+        getNoteQueryKey({ client: api, path: { id: incoming.id } }),
+      ),
+    ).toEqual(incoming);
 
     // Echoed note.created for an already-cached Note Version is ignored (preserves reference).
     applyNoteEvent(queryClient, api, { type: 'note.created', note: incoming });
