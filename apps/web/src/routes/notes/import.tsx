@@ -4,13 +4,19 @@ import { Button } from '@c3/web-ui/button';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { z } from 'zod';
 
+import { pageHead } from '../../seo/page-head';
+
 const importSearchSchema = z.object({
   job: z.uuid().optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/notes/import')({
   validateSearch: importSearchSchema,
-  head: () => ({ meta: [{ title: m.import_page_title() }] }),
+  head: () =>
+    pageHead({
+      title: m.import_page_title(),
+      description: m.import_page_description(),
+    }),
   component: ImportNotesPage,
 });
 

@@ -32,7 +32,7 @@ test('Sentry gets the failure with its request id, then one trace from the brows
   owner,
   stack,
 }) => {
-  await seedNotes(owner, [{ title: 'zq-title', body: 'zq-body' }]);
+  await seedNotes(owner, [{ title: 'zq-title', body: 'zq-body zq-search' }]);
   const sentry = await startFakeSentry();
   const port = await freePort();
   const web = await startWeb({

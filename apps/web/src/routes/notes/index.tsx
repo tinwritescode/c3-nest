@@ -1,18 +1,42 @@
-import { listNotesOptions } from '@c3/api-contract/react-query';
-import { NoteList } from '@c3/web-feature-notes';
+import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
+import { NoteExport } from '@c3/web-feature-export';
+import {
+  DEFAULT_NOTES_SEARCH,
+  NoteList,
+  notesSearchSchema,
+  toNotesSearchParams,
+} from '@c3/web-feature-notes';
 import { m } from '@c3/web-i18n';
 import { Button } from '@c3/web-ui/button';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, stripSearchParams } from '@tanstack/react-router';
+
+import { pageHead } from '../../seo/page-head';
 
 export const Route = createFileRoute('/notes/')({
-  loader: async ({ context: { api, queryClient } }) => {
-    await queryClient.query({ ...listNotesOptions({ client: api }), staleTime: 'static' });
+  validateSearch: notesSearchSchema,
+  search: {
+    middlewares: [stripSearchParams(DEFAULT_NOTES_SEARCH)],
   },
-  head: () => ({ meta: [{ title: m.notes_page_title() }] }),
+  loader: async ({ context: { api, queryClient } }) => {
+    await queryClient.infiniteQuery({
+      ...listNotesInfiniteOptions({ client: api }),
+      staleTime: 'static',
+    });
+  },
+  head: ({ match }) =>
+    pageHead({
+      title: match.search.q
+        ? m.notes_page_search_title({ query: match.search.q })
+        : m.notes_page_title(),
+      description: m.notes_page_description(),
+    }),
   component: NotesPage,
 });
 
 function NotesPage() {
+  const search = Route.useSearch();
+  const navigate = Route.useNavigate();
+
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-6 py-10">
       <div className="flex items-center justify-between gap-4">
@@ -21,7 +45,22 @@ function NotesPage() {
           <Link to="/notes/import">{m.notes_page_import_link()}</Link>
         </Button>
       </div>
-      <NoteList />
+      <NoteExport />
+      <NoteList
+        search={search}
+        onSearchChange={(next) => {
+          void navigate({ search: toNotesSearchParams(next), replace: true });
+        }}
+        renderNoteLink={(note, children) => (
+          <Link
+            to="/notes/$noteId"
+            params={{ noteId: note.id }}
+            className="hover:bg-accent/50 -m-4 flex flex-1 rounded-md p-4 transition-colors outline-none"
+          >
+            {children}
+          </Link>
+        )}
+      />
     </main>
   );
 }

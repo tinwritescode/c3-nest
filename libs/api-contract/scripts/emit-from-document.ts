@@ -100,9 +100,10 @@ ${names.map((name) => `    z${name}`).join(',\n')}
 }
 
 /**
- * A list operation takes `?cursor=` and answers `next_cursor`. hey-api's own infinite options hide a
- * type error behind `@ts-ignore`, which leaves `useInfiniteQuery` data untyped, and leave paging to
- * the caller; these are typed and page by themselves.
+ * A list operation takes `?cursor=` and answers a `Link` header (`rel="next"`) and `next_cursor`.
+ * hey-api's own infinite options hide a type error behind `@ts-ignore`, which leaves
+ * `useInfiniteQuery` data untyped, and leave paging to the caller; these are typed and follow
+ * the `Link` header (falling back to `next_cursor`).
  */
 export function emitInfiniteQueries(document: unknown): string {
   const lists = parseOperations(document).filter((operation) =>
@@ -127,13 +128,14 @@ export const ${sdk}InfiniteOptions = (options?: Options<${type}Data>) =>
     >({
         queryKey: ${sdk}InfiniteQueryKey(options),
         queryFn: async ({ pageParam, signal }) => {
-            const { data } = await ${sdk}({
+            const { data, response } = await ${sdk}({
                 ...options,
                 query: { ...options?.query, ...(pageParam === undefined ? {} : { cursor: pageParam }) },
                 signal,
                 throwOnError: true
             });
-            return data;
+            const linkCursor = nextCursorFromLink(responseHeader(response, 'Link'));
+            return linkCursor === undefined ? data : { ...data, next_cursor: linkCursor };
         },
         initialPageParam: options?.query?.cursor,
         getNextPageParam: (page) => page.next_cursor
@@ -144,6 +146,8 @@ export const ${sdk}InfiniteOptions = (options?: Options<${type}Data>) =>
   return `${BANNER}
 import { type InfiniteData, infiniteQueryOptions } from '@tanstack/react-query';
 
+import { nextCursorFromLink } from '../../next-cursor-from-link';
+import { responseHeader } from '../../response-header';
 import { ${[...sdkNames, 'type Options'].join(', ')} } from '../sdk.gen';
 import type { ${typeNames.flatMap((name) => [`${name}Data`, `${name}Error`, `${name}Response`]).join(', ')} } from '../types.gen';
 import { ${[...sdkNames.map((name) => `${name}QueryKey`), 'type QueryKey'].join(', ')} } from './react-query.gen';
