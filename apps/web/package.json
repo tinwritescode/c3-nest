@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "build:vercel": "NITRO_PRESET=vercel vite build",
     "start": "node .output/server/index.mjs",
     "budget:check": "node scripts/check-budgets.ts",
     "generate:routes": "node scripts/generate-routes.ts",
@@ -18,6 +19,7 @@
   "dependencies": {
     "@c3/api-contract": "workspace:*",
     "@c3/web-data-access": "workspace:*",
+    "@c3/web-feature-import": "workspace:*",
     "@c3/web-feature-notes": "workspace:*",
     "@c3/web-i18n": "workspace:*",
     "@c3/web-ui": "workspace:*",
@@ -75,6 +77,26 @@
         "dependsOn": [
           "build"
         ]
+      },
+      "build:vercel": {
+        "cache": true,
+        "dependsOn": [
+          "build"
+        ],
+        "inputs": [
+          "production",
+          "^production"
+        ],
+        "outputs": [
+          "{projectRoot}/.vercel/output"
+        ]
+      },
+      "docker-build": {
+        "command": "docker build -f apps/web/Dockerfile -t c3-nest-web .",
+        "options": {
+          "cwd": "{workspaceRoot}"
+        },
+        "cache": false
       },
       "lint": {
         "dependsOn": [

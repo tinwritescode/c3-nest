@@ -1,4 +1,5 @@
 import pino, { type Logger } from 'pino';
+import pretty from 'pino-pretty';
 
 export type AppLogger = Logger;
 
@@ -16,17 +17,12 @@ export function createLogger(options: { isProd: boolean; level?: string }): AppL
     });
   }
 
-  return pino({
-    level: options.level ?? 'debug',
-    transport: {
-      target: 'pino-pretty',
-      options: {
-        colorize: true,
-        translateTime: 'SYS:standard',
-        ignore: 'pid,hostname',
-      },
-    },
-  });
+  // A stream, not a `transport`: that one starts a worker from node_modules, which the bundle in the
+  // Docker image does not have.
+  return pino(
+    { level: options.level ?? 'debug' },
+    pretty({ colorize: true, translateTime: 'SYS:standard', ignore: 'pid,hostname' }),
+  );
 }
 
 /**

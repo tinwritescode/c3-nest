@@ -70,3 +70,51 @@ useSuspenseQuery({ ...listNotesOptions({ client }), staleTime: 0, retry: 10 });
 // The job changes every second while it runs.
 useQuery({ ...getImportOptions({ client, path: { id } }), refetchInterval: 1000 });
 ```
+
+## stop-polling-terminal-jobs
+
+Poll a background job with a `refetchInterval` function that returns `false` once the job reaches a terminal state (`completed` or `failed`) or the query errors out, and invalidate affected lists when it completes.
+
+**Reason:** A constant polling interval keeps calling the API after the job has finished or failed, wasting quota on idle tabs, and forgetting to invalidate leaves the Owner staring at a stale Note list.
+
+**Enforcer:** `test:libs/web-feature-import/src/note-import/note-import.spec.tsx#polls until completed, stops polling, and refreshes the Note list`, `test:libs/web-feature-import/src/note-import/note-import.spec.tsx#shows the API reason when a Note Import Job fails and stops polling`
+
+**Bad**
+
+```ts
+useQuery({
+  ...getNoteImportJobOptions({ client, path: { id } }),
+  refetchInterval: 1000,
+});
+```
+
+**Good**
+
+```ts
+useQuery({
+  ...getNoteImportJobOptions({ client, path: { id } }),
+  // Stop polling once the Note Import Job completes, fails, or errors out.
+  refetchInterval: (query) => nextImportPollInterval(query),
+});
+```
+
+## resume-background-job
+
+Persist the active background job id in browser storage and read it through an SSR-safe store (`useSyncExternalStore` with a `null` server snapshot) so leaving and returning to the page resumes tracking the same job without hydration mismatches.
+
+**Reason:** Keeping the job id only in component state loses track of a running Note Import Job the moment the Owner navigates away or reloads; reading `localStorage` during render breaks SSR hydration.
+
+**Enforcer:** `test:apps/web-e2e/src/notes/import-notes.spec.ts#returning to the import page resumes tracking the same job`
+
+**Bad**
+
+```tsx
+const [jobId, setJobId] = useState<string | null>(() => localStorage.getItem('job-id'));
+```
+
+**Good**
+
+```tsx
+const storedJobId = useStoredImportJobId();
+const activeJobId = initialJobId ?? storedJobId;
+```
