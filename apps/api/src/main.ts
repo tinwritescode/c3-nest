@@ -3,11 +3,15 @@ import { createC3App } from './app-bootstrap';
 import { parseListenTarget, resolveListenAddr } from './config/config';
 import { assertHttpServer } from './platform/httpserver/http-setup';
 
+/** Part of SHUTDOWN_TIMEOUT: an unreachable Sentry must not hold the shutdown up. */
+const FLUSH_TIMEOUT_MS = 2_000;
+
 /**
  * Long-running HTTP entrypoint for C3 NestJS (Docker / local development).
  */
 async function main(): Promise<void> {
-  const { app, cfg, log, httpHandle, prismaService, goEngineConfigured } = await createC3App();
+  const { app, cfg, log, httpHandle, prismaService, goEngineConfigured, observability } =
+    await createC3App();
 
   const listenAddr = resolveListenAddr(cfg);
   const { host, port } = parseListenTarget(listenAddr);
@@ -51,6 +55,7 @@ async function main(): Promise<void> {
       httpHandle.dispose();
       await app.close();
       await prismaService.disconnect();
+      await observability.close(FLUSH_TIMEOUT_MS);
       clearTimeout(forceExitTimer);
       process.exit(0);
     } catch (err) {

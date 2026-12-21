@@ -13,6 +13,7 @@ import { ZodValidationException, ZodValidationPipe } from 'nestjs-zod';
 import { z } from 'zod';
 
 import type { AppLogger } from '../logger/logger';
+import type { ErrorReporter } from '../observability/observability';
 
 import { ensureRequestContext, getRequestContext } from './request-context';
 
@@ -188,9 +189,11 @@ export class ProblemDetailsException extends HttpException {
     title?: string | undefined;
     errors?: ProblemErrorDetail[] | undefined;
     headers?: Record<string, string> | undefined;
+    /** The error behind a 5xx. Reported and logged, never sent to the client. */
+    cause?: unknown;
   }) {
     const problem = buildProblemDetails(options);
-    super(problem, options.status);
+    super(problem, options.status, { cause: options.cause });
     this.problem = problem;
     this.responseHeaders = options.headers ?? {};
   }
@@ -206,6 +209,33 @@ export function internalServerProblem(
   return new ProblemDetailsException({
     status: HttpStatus.INTERNAL_SERVER_ERROR,
     detail: 'internal server error',
+    cause: err,
+  });
+}
+
+export interface ServerErrorSinks {
+  readonly log?: AppLogger;
+  readonly reportError?: ErrorReporter;
+}
+
+/** Logs and reports an error the API answers with a 5xx, once per request. */
+export function recordServerError(
+  options: ServerErrorSinks & {
+    readonly req: Request;
+    readonly res: Response;
+    readonly status: number;
+    readonly err: unknown;
+  },
+): void {
+  const { log, reportError, req, res, status, err } = options;
+  const requestId = String(res.getHeader('X-Request-Id') ?? '');
+  log?.error(
+    { status, method: req.method, path: req.path, request_id: requestId, err },
+    'unhandled http error',
+  );
+  reportError?.({
+    error: err instanceof ProblemDetailsException ? (err.cause ?? err) : err,
+    requestId,
   });
 }
 
@@ -340,7 +370,7 @@ function extractClientMessage(exception: HttpException, status: number): string 
  */
 @Catch()
 export class ProblemDetailsFilter implements ExceptionFilter {
-  constructor(private readonly log?: AppLogger) {}
+  constructor(private readonly sinks: ServerErrorSinks = {}) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
@@ -356,7 +386,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       const status = exception.getStatus();
       const detail = status >= 500 ? 'internal server error' : exception.problem.detail;
       if (status >= 500) {
-        this.logUnhandledError(req, res, status, exception);
+        recordServerError({ ...this.sinks, req, res, status, err: exception });
       }
       sendProblemResponse({
         req,
@@ -385,7 +415,7 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       if (status >= 500) {
-        this.logUnhandledError(req, res, status, exception);
+        recordServerError({ ...this.sinks, req, res, status, err: exception });
         sendProblemResponse({
           req,
           res,
@@ -424,26 +454,19 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       return;
     }
 
-    this.logUnhandledError(req, res, HttpStatus.INTERNAL_SERVER_ERROR, exception);
+    recordServerError({
+      ...this.sinks,
+      req,
+      res,
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      err: exception,
+    });
     sendProblemResponse({
       req,
       res,
       status: HttpStatus.INTERNAL_SERVER_ERROR,
       detail: 'internal server error',
     });
-  }
-
-  private logUnhandledError(req: Request, res: Response, status: number, err: unknown): void {
-    this.log?.error(
-      {
-        status,
-        method: req.method,
-        path: req.path,
-        request_id: String(res.getHeader('X-Request-Id') ?? ''),
-        err,
-      },
-      'unhandled http error',
-    );
   }
 }
 
