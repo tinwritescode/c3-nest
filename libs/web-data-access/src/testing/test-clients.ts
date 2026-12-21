@@ -1,0 +1,30 @@
+import type { QueryClient } from '@tanstack/react-query';
+
+import { type ApiClient, createApiClient } from '../api-client';
+import { createQueryClient } from '../query-client';
+
+import { API_URL } from './api-test';
+
+export interface TestClientOptions {
+  /** `real` waits between retries as the app does. By default a test does not wait. */
+  readonly retryDelay?: 'none' | 'real';
+}
+
+interface TestClients {
+  readonly api: ApiClient;
+  readonly queryClient: QueryClient;
+}
+
+/** The app's own clients, signed in and pointed at MSW. */
+export function createTestClients({ retryDelay = 'none' }: TestClientOptions = {}): TestClients {
+  const api = createApiClient({
+    baseUrl: API_URL,
+    accessToken: () => Promise.resolve('test-token'),
+  });
+  const queryClient = createQueryClient();
+  if (retryDelay === 'none') {
+    const { queries, ...defaults } = queryClient.getDefaultOptions();
+    queryClient.setDefaultOptions({ ...defaults, queries: { ...queries, retryDelay: 0 } });
+  }
+  return { api, queryClient };
+}
