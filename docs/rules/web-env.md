@@ -55,7 +55,7 @@ List every variable of the schema in `.env.example`, with a value that works on 
 
 **Reason:** `cp .env.example .env` is the whole setup. A variable missing from it costs each newcomer a failed start.
 
-**Enforcer:** `test:apps/web/src/env/env.spec.ts#lists exactly the variables of the schema`, `test:apps/api/src/config/config.spec.ts#names no variable the API does not read`
+**Enforcer:** `test:apps/web/src/env/env.spec.ts#lists exactly the variables of the schema`, `test:apps/api/src/config/config.spec.ts#names no variable that neither the API nor docker-compose.yml reads`
 
 **Bad**
 

@@ -19,13 +19,15 @@ Follow these steps to run **C3 NestJS** locally, explore the live OpenAPI 3.1 Sc
    bunx nx run api:prisma:generate
    ```
 
-2. **Start PostgreSQL 16 via Docker Compose**
+2. **Start PostgreSQL 16 and MinIO via Docker Compose**
 
    ```bash
-   make up          # PostgreSQL 16 on :5432
+   make up          # PostgreSQL 16 on :5432, MinIO on :9000
    # Optional Adminer DB UI on :8081:
    make db-tools
    ```
+
+   To run the API, the web app and the Go engine in Docker too, use `make stack` instead and skip step 3. See [Deploy the web app and run the full stack](/web/deploy/).
 
 3. **Run the NestJS (Bun) API server**
 
