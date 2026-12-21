@@ -6,8 +6,14 @@ import { join, resolve } from 'node:path';
 import { z } from 'zod';
 
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
-const SCOPES = ['scope:web', 'scope:api', 'scope:shared'];
-const TYPES = ['type:app', 'type:feature', 'type:data-access', 'type:ui', 'type:util'];
+const SCOPES: ReadonlySet<string> = new Set(['scope:web', 'scope:api', 'scope:shared']);
+const TYPES: ReadonlySet<string> = new Set([
+  'type:app',
+  'type:feature',
+  'type:data-access',
+  'type:ui',
+  'type:util',
+]);
 const NX_TIMEOUT_MS = 60_000;
 
 const graphSchema = z.object({
@@ -37,7 +43,11 @@ async function readProjects(): Promise<Project[]> {
     });
     expect(await proc.exited).toBe(0);
     const { graph } = graphSchema.parse(JSON.parse(await readFile(file, 'utf8')));
-    return Object.entries(graph.nodes).map(([name, { data }]) => ({ name, ...data }));
+    return Object.entries(graph.nodes).map(([name, { data }]) => ({
+      name,
+      root: data.root,
+      tags: data.tags,
+    }));
   } finally {
     await rm(dir, { recursive: true });
   }
@@ -55,8 +65,8 @@ test('every project has one scope and one type', () => {
     return !(
       scopes.length === 1 &&
       types.length === 1 &&
-      scopes.every((tag) => SCOPES.includes(tag)) &&
-      types.every((tag) => TYPES.includes(tag))
+      scopes.every((tag) => SCOPES.has(tag)) &&
+      types.every((tag) => TYPES.has(tag))
     );
   });
   expect(projects.map(({ name }) => name)).toContain('api');
@@ -64,7 +74,10 @@ test('every project has one scope and one type', () => {
 });
 
 test('the root and every app have an AGENTS.md that CLAUDE.md links to', async () => {
-  const folders = ['.', ...projects.map(({ root }) => root).filter((root) => /^apps\//.test(root))];
+  const folders = [
+    '.',
+    ...projects.map(({ root }) => root).filter((root) => root.startsWith('apps/')),
+  ];
   const broken = await Promise.all(
     folders.map(async (folder) => {
       const guide = await readFile(join(REPO_ROOT, folder, 'AGENTS.md'), 'utf8').catch(() => '');
