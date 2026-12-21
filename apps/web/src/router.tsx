@@ -1,8 +1,14 @@
 import { createApiClient } from '@c3/web-data-access/api-client';
 import { apiFailure } from '@c3/web-data-access/errors';
+import {
+  CREATE_NOTE_MUTATION_KEY,
+  DELETE_NOTE_MUTATION_KEY,
+  OFFLINE_NOTE_MUTATION_SCOPE,
+  UPDATE_NOTE_MUTATION_KEY,
+} from '@c3/web-data-access/offline-sync';
 import type { QueryCachePersistence } from '@c3/web-data-access/persister';
 import { createQueryClient } from '@c3/web-data-access/query-client';
-import { onlineManager } from '@tanstack/react-query';
+import { onlineManager, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { getGlobalStartContext } from '@tanstack/react-start';
@@ -20,6 +26,112 @@ import { createAppFeatureFlags, createAppFeatureFlagsProvider } from './flags/fe
 import { observeBrowser } from './observability/browser';
 import { reportError } from './observability/report-error';
 import { saveRuntimeConfig } from './offline/runtime-config';
+
+/**
+ * Defers Note mutations triggered before the lazy `browser-sync` chunk finishes loading so fast
+ * post-hydration clicks never fail with "No mutationFn found". `attachBrowserSync` overwrites
+ * these defaults with the real implementations as soon as the chunk resolves.
+ */
+function registerDeferredNoteMutationDefaults(
+  queryClient: QueryClient,
+  ready: Promise<unknown>,
+): void {
+  const keys = [
+    CREATE_NOTE_MUTATION_KEY,
+    UPDATE_NOTE_MUTATION_KEY,
+    DELETE_NOTE_MUTATION_KEY,
+  ] as const;
+
+  for (const key of keys) {
+    const deferredMutationFn = async (
+      variables: unknown,
+      context: Parameters<
+        NonNullable<ReturnType<QueryClient['getMutationDefaults']>['mutationFn']>
+      >[1],
+    ) => {
+      await ready;
+      const fn = queryClient.getMutationDefaults(key).mutationFn;
+      if (fn === undefined || fn === deferredMutationFn) {
+        throw new Error('Note mutation defaults were not registered');
+      }
+      const result: unknown = await fn(variables, context);
+      return result;
+    };
+
+    const deferredOnMutate = async (
+      variables: unknown,
+      context: Parameters<
+        NonNullable<ReturnType<QueryClient['getMutationDefaults']>['onMutate']>
+      >[1],
+    ) => {
+      await ready;
+      const handler = queryClient.getMutationDefaults(key).onMutate;
+      if (handler === undefined || handler === deferredOnMutate) {
+        return undefined;
+      }
+      const result: unknown = await handler(variables, context);
+      return result;
+    };
+
+    const deferredOnSuccess = async (
+      data: unknown,
+      variables: unknown,
+      onMutateResult: unknown,
+      context: Parameters<
+        NonNullable<ReturnType<QueryClient['getMutationDefaults']>['onSuccess']>
+      >[3],
+    ) => {
+      await ready;
+      const handler = queryClient.getMutationDefaults(key).onSuccess;
+      if (handler === undefined || handler === deferredOnSuccess) {
+        return undefined;
+      }
+      return handler(data, variables, onMutateResult, context);
+    };
+
+    const deferredOnError = async (
+      error: Error,
+      variables: unknown,
+      onMutateResult: unknown,
+      context: Parameters<
+        NonNullable<ReturnType<QueryClient['getMutationDefaults']>['onError']>
+      >[3],
+    ) => {
+      await ready;
+      const handler = queryClient.getMutationDefaults(key).onError;
+      if (handler === undefined || handler === deferredOnError) {
+        return undefined;
+      }
+      return handler(error, variables, onMutateResult, context);
+    };
+
+    const deferredOnSettled = async (
+      data: unknown,
+      error: Error | null,
+      variables: unknown,
+      onMutateResult: unknown,
+      context: Parameters<
+        NonNullable<ReturnType<QueryClient['getMutationDefaults']>['onSettled']>
+      >[4],
+    ) => {
+      await ready;
+      const handler = queryClient.getMutationDefaults(key).onSettled;
+      if (handler === undefined || handler === deferredOnSettled) {
+        return undefined;
+      }
+      return handler(data, error, variables, onMutateResult, context);
+    };
+
+    queryClient.setMutationDefaults(key, {
+      scope: OFFLINE_NOTE_MUTATION_SCOPE,
+      onMutate: deferredOnMutate,
+      mutationFn: deferredMutationFn,
+      onSuccess: deferredOnSuccess,
+      onError: deferredOnError,
+      onSettled: deferredOnSettled,
+    });
+  }
+}
 
 /** On the server the router turns a loader's error into a page and tells nobody. */
 function reportLoaderErrors(router: AnyRouter): void {
@@ -113,6 +225,9 @@ export function createConfiguredRouter({
         pending = undefined;
         return handles.persistence;
       });
+  if (!import.meta.env.SSR) {
+    registerDeferredNoteMutationDefaults(queryClient, persistenceReady);
+  }
 
   if (import.meta.env.SSR) {
     api.setConfig(serverApiConfig());
