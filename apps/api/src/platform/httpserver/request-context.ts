@@ -12,6 +12,7 @@ export interface RequestContext {
   rawBody?: Buffer;
   abortController?: AbortController;
   deadlineMs?: number;
+  disableWriteTimeout?: () => void;
   timedOut: boolean;
   disconnected: boolean;
   responseFinalizing: boolean;
@@ -56,4 +57,12 @@ export function getRequestCancellation(req: IncomingMessage): {
     signal: ctx.abortController?.signal,
     timeoutMs,
   };
+}
+
+/**
+ * Cancels the per-response `WRITE_TIMEOUT` deadline for long-lived streaming
+ * endpoints such as Server-Sent Events (`text/event-stream`).
+ */
+export function disableRequestWriteTimeout(req: IncomingMessage): void {
+  requestContexts.get(req)?.disableWriteTimeout?.();
 }

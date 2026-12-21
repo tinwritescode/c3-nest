@@ -204,6 +204,18 @@ describe('live responses match the document', () => {
     );
 
     await expectCase('export-notes-csv', 200, await call('GET', '/api/v1/notes/export.csv'));
+    const eventsStream = await call('GET', '/api/v1/notes/events', undefined, {
+      Accept: 'text/event-stream',
+    });
+    await expectCase('stream-note-events', 200, eventsStream);
+    await eventsStream.body?.cancel();
+    await expectCase(
+      'stream-note-events',
+      401,
+      await fetch(`${server.baseUrl}/api/v1/notes/events`, {
+        headers: { Accept: 'text/event-stream' },
+      }),
+    );
     const job = await call('POST', '/api/v1/notes/imports', { items: [{ title: 'Imported' }] });
     const jobId = z.object({ id: z.string() }).parse(await job.clone().json()).id;
     await expectCase('enqueue-note-import', 202, job);
