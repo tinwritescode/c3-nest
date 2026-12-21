@@ -59,7 +59,8 @@ test('Sentry gets the failure with its request id, then one trace from the brows
     });
     try {
       const listRequest = page.waitForRequest(
-        (request) => request.url().includes('/api/v1/notes') && request.method() === 'GET',
+        (request) =>
+          new URL(request.url()).pathname === '/api/v1/notes' && request.method() === 'GET',
       );
       await page.getByRole('button', { name: 'Try again' }).click();
       await expect(page.getByText('zq-title')).toBeVisible();
@@ -90,7 +91,7 @@ test('without a DSN the page talks to the web app and the API only', async ({ pa
   await page.goto('/notes');
   await expect(page.getByRole('heading', { name: 'Notes', exact: true })).toBeVisible();
   // The SDK would load once the page is idle.
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('load');
   await page.evaluate(
     () =>
       new Promise((resolve) => {
