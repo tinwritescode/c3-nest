@@ -166,12 +166,15 @@ test('a Vietnamese Note page stays in Vietnamese', async ({ api }) => {
 test('an Unsynced Note route loads from cache and updates the URL in place when synced', async ({
   api,
 }) => {
-  let getNoteCalls = 0;
+  const requestedNoteIds: string[] = [];
   api.use(
     handleListNotes({ body: aNotePage([]) }),
     handleListNoteAttachments({ body: { items: [] } }),
-    handleGetNote(() => {
-      getNoteCalls += 1;
+    handleGetNote(({ params }) => {
+      if (params.id === 'events') {
+        return undefined;
+      }
+      requestedNoteIds.push(params.id);
       return HttpResponse.json(aNote({ id: SYNCED_NOTE_ID, title: 'Synced offline note' }));
     }),
     handleCreateNote(async ({ request }) => {
@@ -203,7 +206,7 @@ test('an Unsynced Note route loads from cache and updates the URL in place when 
     .toBeVisible();
   await expect.element(screen.getByText('Unsynced Note')).toBeVisible();
   expect(router?.state.location.pathname).toMatch(/^\/notes\/temp-[\da-f-]+$/u);
-  expect(getNoteCalls).toBe(0);
+  expect(requestedNoteIds).toEqual([]);
 
   // Reconnect: the URL updates in place to the real API UUID without moving the Owner off the page.
   onlineManager.setOnline(true);
