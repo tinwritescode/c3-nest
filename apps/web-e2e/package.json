@@ -29,14 +29,16 @@
     ],
     "implicitDependencies": [
       "web",
-      "api"
+      "api",
+      "go-engine"
     ],
     "targets": {
       "e2e": {
         "cache": false,
         "dependsOn": [
           "web:build",
-          "api:prisma:generate"
+          "api:prisma:generate",
+          "go-engine:build"
         ]
       }
     }
