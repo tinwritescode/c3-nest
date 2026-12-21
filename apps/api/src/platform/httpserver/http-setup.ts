@@ -4,6 +4,7 @@ import type { Socket } from 'node:net';
 
 import { HttpStatus, type INestApplication } from '@nestjs/common';
 import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import { context } from '@opentelemetry/api';
 import type express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { cleanupOpenApiDoc } from 'nestjs-zod';
@@ -12,6 +13,8 @@ import YAML from 'yaml';
 import { type AppConfig, isProduction, parseByteLimit } from '../../config/config';
 import { BEARER_SCHEME_NAME } from '../auth/auth.types';
 import type { AppLogger } from '../logger/logger';
+import type { ErrorReporter } from '../observability/observability';
+import { traceRequests } from '../observability/request-tracing';
 
 import { API_SURFACE_TAG_DESCRIPTIONS } from './api-surface';
 import {
@@ -22,6 +25,7 @@ import {
   isServerErrorStatus,
   JSON_PARSE_ERROR_SENTINEL,
   ProblemDetailsFilter,
+  recordServerError,
   sendProblemResponse,
 } from './problem-details';
 import { documentHttpStack, PROBLEM_MODELS } from './problem-responses';
@@ -32,7 +36,7 @@ import { ensureRequestContext } from './request-context';
 
 const ALLOWED_CORS_METHODS = 'GET, POST, PUT, PATCH, DELETE, OPTIONS';
 const ALLOWED_CORS_HEADERS =
-  'Accept, Authorization, Content-Type, X-Request-Id, Idempotency-Key, If-Match';
+  'Accept, Authorization, Content-Type, X-Request-Id, Idempotency-Key, If-Match, sentry-trace, baggage';
 const EXPOSED_CORS_HEADERS =
   'X-Request-Id, ETag, Location, Link, Retry-After, X-RateLimit-Limit, Idempotency-Replayed, X-Export-Engine';
 
@@ -269,6 +273,7 @@ export function attachServerTimeouts(params: {
  *   - Security headers (`X-Content-Type-Options`, `Referrer-Policy`, production `HSTS`)
  *   - BodyLimit (streaming-safe `413` RFC 9457 Problem Details + rawBody capture for idempotency)
  *   - CORS (auto-disables credentials on `*`, exposes ETag/Location/Link/Retry-After/etc.)
+ *   - OpenTelemetry server span per request (does nothing until observability is started)
  *   - Edge IP RateLimiter (4x ceiling, skips `/healthz`, `/docs`, `/openapi*`)
  *   - Auth IP RateLimiter (strict `/api/v1/auth/token` bucket, normalized for trailing slashes & case)
  *   - Wall-clock WriteTimeout (`WRITE_TIMEOUT`) covering full response write completion
@@ -281,8 +286,10 @@ export async function bootstrapHttpApp(options: {
   app: INestApplication;
   cfg: AppConfig;
   log: AppLogger;
+  reportError?: ErrorReporter;
 }): Promise<HttpSetupHandle> {
-  const { app, cfg, log } = options;
+  const { app, cfg, log, reportError } = options;
+  const errorSinks = { log, ...(reportError ? { reportError } : {}) };
   const rawInstance: unknown = app.getHttpAdapter().getInstance();
   if (!isExpressApp(rawInstance)) {
     throw new Error('expected Express HTTP adapter instance from NestJS application');
@@ -361,6 +368,9 @@ export async function bootstrapHttpApp(options: {
 
     next();
   });
+
+  // One OpenTelemetry span per request. After CORS, so preflights are not traced.
+  expressApp.use(traceRequests);
 
   // 5. Edge IP ceiling (4x per-principal allowance so multiple authenticated users behind
   //    a shared NAT IP do not throttle each other before hitting their own principal bucket).
@@ -518,7 +528,8 @@ export async function bootstrapHttpApp(options: {
       settled = true;
     });
 
-    req.on('end', () => {
+    // Socket events run outside the request's async context, which holds the current trace span.
+    const onEnd = context.bind(context.active(), () => {
       if (settled) return;
       settled = true;
 
@@ -547,12 +558,13 @@ export async function bootstrapHttpApp(options: {
 
       next();
     });
+    req.on('end', onEnd);
   });
 
   // 10. Global location-aware Zod validation pipe (422 strict / 415 media type / 400 empty or bad JSON)
   //     and global RFC 9457 Problem Details exception filter.
   app.useGlobalPipes(new C3ValidationPipe());
-  app.useGlobalFilters(new ProblemDetailsFilter(log));
+  app.useGlobalFilters(new ProblemDetailsFilter(errorSinks));
 
   // 11. OpenAPI 3.1.0 Spec + RapiDoc UI at /docs (1-click inline TRY + persist-auth).
   const swaggerBuilder = new DocumentBuilder()
@@ -634,16 +646,13 @@ export async function bootstrapHttpApp(options: {
       });
       return;
     }
-    log.error(
-      {
-        status: HttpStatus.INTERNAL_SERVER_ERROR,
-        method: req.method,
-        path: req.path,
-        request_id: String(res.getHeader('X-Request-Id') ?? ''),
-        err,
-      },
-      'unhandled express error',
-    );
+    recordServerError({
+      ...errorSinks,
+      req,
+      res,
+      status: HttpStatus.INTERNAL_SERVER_ERROR,
+      err,
+    });
     sendProblemResponse({
       req,
       res,

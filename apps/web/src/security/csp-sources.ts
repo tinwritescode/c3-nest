@@ -26,10 +26,15 @@ export type CspSources = Readonly<
  * The app's own origin is always allowed, which covers its service worker and web manifest.
  */
 export function cspSourcesOf(env: PublicEnv): readonly CspSources[] {
-  return [apiSources(env), clerkCspSources(env)];
+  return [apiSources(env), sentrySources(env), clerkCspSources(env)];
 }
 
 /** Requests, and the event stream: `connect-src` covers both. */
 function apiSources({ PUBLIC_API_URL }: PublicEnv): CspSources {
   return { 'connect-src': [new URL(PUBLIC_API_URL).origin] };
+}
+
+/** Browser errors, traces and Web Vitals go to the Sentry DSN's origin. */
+function sentrySources({ PUBLIC_SENTRY_DSN }: PublicEnv): CspSources {
+  return PUBLIC_SENTRY_DSN === '' ? {} : { 'connect-src': [new URL(PUBLIC_SENTRY_DSN).origin] };
 }

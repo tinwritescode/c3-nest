@@ -1,6 +1,6 @@
-import { handleListNotes, problemResponse } from '@c3/api-contract/msw';
-import { listNotesOptions } from '@c3/api-contract/react-query';
-import { useQuery } from '@tanstack/react-query';
+import { handleListNotes, handleUpdateNote, problemResponse } from '@c3/api-contract/msw';
+import { listNotesOptions, updateNoteMutation } from '@c3/api-contract/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { HttpResponse } from 'msw';
 import { afterEach, expect, vi } from 'vitest';
 
@@ -87,6 +87,45 @@ test('never retries 4xx responses other than 408 and 429', async ({ api }) => {
     await expect.element(screen.getByText(`failed: ${expectedKind}`)).toBeVisible();
     await screen.unmount();
   }
+});
+
+test('reports a query once, after the last retry, with the id the API logged', async ({ api }) => {
+  const reported: unknown[] = [];
+  api.use(handleListNotes(() => problemResponse(PROBLEMS[503], { 'X-Request-Id': 'req-503' })));
+  const screen = await renderWithApi(<Titles />, { reportError: (error) => reported.push(error) });
+  await expect.element(screen.getByText('failed: server')).toBeVisible();
+  expect(reported.map((error) => apiFailure(error)?.requestId)).toEqual(['req-503']);
+});
+
+test('does not report what an Owner can cause', async ({ api }) => {
+  const reported: unknown[] = [];
+  api.use(answersFirst(() => problemResponse(PROBLEMS[404])));
+  const screen = await renderWithApi(<Titles />, { reportError: (error) => reported.push(error) });
+  await expect.element(screen.getByText('failed: not-found')).toBeVisible();
+  expect(reported).toEqual([]);
+});
+
+function Save() {
+  const { mutate, error } = useMutation(updateNoteMutation({ client: useApiClient() }));
+  const forgetIfMatch = () => {
+    mutate({ path: { id: crypto.randomUUID() }, body: { title: 'New' } });
+  };
+  return (
+    <button type="button" onClick={forgetIfMatch}>
+      {error ? `failed: ${apiFailure(error)?.kind}` : 'Save'}
+    </button>
+  );
+}
+
+test('reports a 428, because it means this app forgot If-Match', async ({ api }) => {
+  const reported: unknown[] = [];
+  api.use(handleUpdateNote(() => problemResponse(PROBLEMS[428], { 'X-Request-Id': 'req-428' })));
+  const screen = await renderWithApi(<Save />, { reportError: (error) => reported.push(error) });
+  await screen.getByRole('button').click();
+  await expect.element(screen.getByText('failed: precondition-required')).toBeVisible();
+  expect(reported.map((error) => apiFailure(error))).toMatchObject([
+    { kind: 'precondition-required', requestId: 'req-428' },
+  ]);
 });
 
 test('notifies onUnauthorized on a 401 without retrying', async ({ api }) => {
