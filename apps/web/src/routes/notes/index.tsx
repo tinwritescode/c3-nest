@@ -1,5 +1,5 @@
-import { listNotesInfiniteOptions } from '@c3/api-contract/react-query';
 import { FeatureFlag } from '@c3/web-data-access/feature-flags';
+import { loadNotesList } from '@c3/web-data-access/offline-query';
 import { NewNoteAttachmentPicker } from '@c3/web-feature-attachments';
 import { NoteExport } from '@c3/web-feature-export';
 import {
@@ -21,10 +21,7 @@ export const Route = createFileRoute('/notes/')({
     middlewares: [stripSearchParams(DEFAULT_NOTES_SEARCH)],
   },
   loader: async ({ context: { api, queryClient } }) => {
-    await queryClient.infiniteQuery({
-      ...listNotesInfiniteOptions({ client: api }),
-      staleTime: 'static',
-    });
+    await loadNotesList(queryClient, api);
   },
   head: ({ match }) =>
     pageHead({
