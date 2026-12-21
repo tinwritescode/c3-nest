@@ -14,6 +14,7 @@ import type { RouterContext } from '../app-router';
 import { AuthControls } from '../auth/auth-controls';
 import { AuthProvider } from '../auth/auth-provider';
 import { LanguageSwitcher } from '../i18n/language-switcher';
+import { pageHead } from '../seo/page-head';
 
 import appCss from '../styles/app.css?url';
 
@@ -25,7 +26,10 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: m.layout_title() },
+      ...pageHead({
+        title: m.layout_title(),
+        description: m.layout_description(),
+      }).meta,
     ],
     links: [
       { rel: 'stylesheet', href: appCss },

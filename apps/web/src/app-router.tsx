@@ -20,6 +20,13 @@ interface AppRouterOptions extends RouterContext {
   readonly history?: RouterHistory;
 }
 
+/**
+ * Delay before a route's `pendingComponent` mounts, and the shortest time it stays once shown.
+ * Fast responses never flash a skeleton; slow ones transition steadily.
+ */
+export const DEFAULT_PENDING_MS = 200;
+export const DEFAULT_PENDING_MIN_MS = 300;
+
 /** The routes with the app's defaults. `router.tsx` adds what only a running server provides. */
 export function createAppRouter({ api, queryClient, auth, ...options }: AppRouterOptions) {
   return createRouter({
@@ -29,6 +36,8 @@ export function createAppRouter({ api, queryClient, auth, ...options }: AppRoute
     context: { api, queryClient, auth },
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: NotFound,
+    defaultPendingMs: DEFAULT_PENDING_MS,
+    defaultPendingMinMs: DEFAULT_PENDING_MIN_MS,
     defaultPreload: 'intent',
     // Query decides what is stale, for preloading too.
     defaultPreloadStaleTime: 0,

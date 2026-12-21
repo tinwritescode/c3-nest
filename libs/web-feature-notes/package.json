@@ -2,7 +2,7 @@
   "name": "@c3/web-feature-notes",
   "version": "1.0.0",
   "private": true,
-  "description": "The Owner's Notes: list and empty state.",
+  "description": "The Owner's Notes: infinite list, search, sort and detail view.",
   "type": "module",
   "exports": {
     ".": "./src/index.ts"
@@ -19,12 +19,14 @@
     "@c3/web-i18n": "workspace:*",
     "@c3/web-ui": "workspace:*",
     "@tanstack/react-query": "^5.108.9",
-    "react": "^19.3.1"
+    "react": "^19.3.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@c3/web-util": "workspace:*",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "msw": "^3.0.13",
     "react-dom": "^19.3.1",
     "vitest": "^5.1.2",
     "vitest-browser-react": "^2.3.0"

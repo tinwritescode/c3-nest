@@ -1,7 +1,7 @@
 import { expect, expectNoA11yViolations, seedNotes, test } from '../harness';
 
 test('every page meets WCAG 2.2 AA in light and dark mode', async ({ owner, openDevice }) => {
-  await seedNotes(owner, [{ title: 'Groceries', body: 'Milk and eggs' }]);
+  const [note] = await seedNotes(owner, [{ title: 'Groceries', body: 'Milk and eggs' }]);
 
   for (const colorScheme of ['light', 'dark'] as const) {
     const page = await openDevice({ colorScheme });
@@ -9,6 +9,12 @@ test('every page meets WCAG 2.2 AA in light and dark mode', async ({ owner, open
     await page.goto('/notes');
     await expect(page.getByRole('heading', { name: 'Groceries' })).toBeVisible();
     await expectNoA11yViolations(page);
+
+    if (note !== undefined) {
+      await page.goto(`/notes/${note.id}`);
+      await expect(page.getByRole('heading', { name: 'Groceries' })).toBeVisible();
+      await expectNoA11yViolations(page);
+    }
 
     await page.goto('/notes/import');
     await expect(page.getByRole('heading', { name: 'Import Notes' })).toBeVisible();
