@@ -8,6 +8,8 @@
 **/*.spec.ts
 **/*.spec.tsx
 **/generated/route-tree.gen.ts
+libs/web-i18n/src/generated
+libs/web-i18n/project.inlang
 .git
 .github
 .nx
