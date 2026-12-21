@@ -1,4 +1,10 @@
-import { dehydrate, type DehydratedState, hydrate, type QueryClient } from '@tanstack/react-query';
+import {
+  dehydrate,
+  type DehydratedState,
+  hydrate,
+  onlineManager,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { z } from 'zod';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -377,6 +383,13 @@ export function attachQueryCachePersistence({
   let disposed = false;
   let readyToPersist = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let writeQueue: Promise<void> = Promise.resolve();
+
+  const enqueueWrite = (operation: () => Promise<void>): Promise<void> => {
+    const next = writeQueue.then(operation, operation);
+    writeQueue = next.catch(() => {});
+    return next;
+  };
 
   const cancelPendingWrite = () => {
     if (timer !== undefined) {
@@ -385,25 +398,30 @@ export function attachQueryCachePersistence({
     }
   };
 
-  const persistNow = async (): Promise<void> => {
+  const persistNow = (): Promise<void> => {
     cancelPendingWrite();
     if (disposed) {
-      return;
+      return Promise.resolve();
     }
-    const snapshot = sanitizeDehydratedState(
-      dehydrate(queryClient, {
-        shouldDehydrateQuery: (query) => query.state.status === 'success',
-        shouldDehydrateMutation: (mutation) => mutation.state.isPaused,
-      }),
-    );
-    if (snapshot.queries.length === 0 && snapshot.mutations.length === 0) {
-      await persister.remove();
-      return;
-    }
-    await persister.persist({
-      timestamp: Date.now(),
-      buster,
-      state: snapshot,
+    return enqueueWrite(async () => {
+      if (disposed) {
+        return;
+      }
+      const snapshot = sanitizeDehydratedState(
+        dehydrate(queryClient, {
+          shouldDehydrateQuery: (query) => query.state.status === 'success',
+          shouldDehydrateMutation: (mutation) => mutation.state.isPaused,
+        }),
+      );
+      if (snapshot.queries.length === 0 && snapshot.mutations.length === 0) {
+        await persister.remove();
+        return;
+      }
+      await persister.persist({
+        timestamp: Date.now(),
+        buster,
+        state: snapshot,
+      });
     });
   };
 
@@ -416,7 +434,7 @@ export function attachQueryCachePersistence({
       queryClient.getMutationCache().getAll().length === 0;
     if (isCacheEmpty) {
       cancelPendingWrite();
-      void persister.remove();
+      void enqueueWrite(() => persister.remove());
       return;
     }
     if (timer !== undefined) {
@@ -435,7 +453,12 @@ export function attachQueryCachePersistence({
   });
   const unsubscribeMutation = queryClient.getMutationCache().subscribe((event) => {
     if (event.type === 'added' || event.type === 'removed' || event.type === 'updated') {
-      schedulePersist();
+      if (!readyToPersist) {
+        return;
+      }
+      // Flush mutation transitions immediately so merges and settlements never replay stale
+      // paused mutations after a fast reload.
+      void persistNow();
     }
   });
 
@@ -475,15 +498,22 @@ export function attachQueryCachePersistence({
       } else {
         hydrate(queryClient, persisted.state);
         hydrated = true;
+        if (onlineManager.isOnline() && persisted.state.mutations.length > 0) {
+          void queryClient.resumePausedMutations();
+        }
       }
     }
     readyToPersist = true;
-    // Persist immediately if SSR or an early navigation already populated queries.
+    // Persist immediately if SSR, early navigation, or restored paused mutations populated the cache.
     if (
       queryClient
         .getQueryCache()
         .getAll()
-        .some((query) => query.state.status === 'success')
+        .some((query) => query.state.status === 'success') ||
+      queryClient
+        .getMutationCache()
+        .getAll()
+        .some((mutation) => mutation.state.isPaused)
     ) {
       await persistNow();
     }
@@ -495,7 +525,7 @@ export function attachQueryCachePersistence({
     persistNow,
     clear: async () => {
       cancelPendingWrite();
-      await persister.remove();
+      await enqueueWrite(() => persister.remove());
     },
     dispose: () => {
       disposed = true;
