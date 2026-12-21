@@ -1,4 +1,5 @@
-import { reactPlugins } from '@c3/web-util/vite';
+import { bundleReport } from '@c3/web-util/bundle-report';
+import { browserTargets, reactPlugins } from '@c3/web-util/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import { nitro } from 'nitro/vite';
@@ -28,6 +29,8 @@ const zodWithoutEval: Plugin = {
 };
 
 export default defineConfig({
+  // The server runs on Node, which needs none of this.
+  environments: { client: { build: { target: browserTargets(import.meta.dirname) } } },
   plugins: [
     tailwindcss(),
     zodWithoutEval,
@@ -39,5 +42,6 @@ export default defineConfig({
     }),
     // After Start, whose compiler must see the source first.
     reactPlugins(),
+    bundleReport('dist/bundle-report.json'),
   ],
 });

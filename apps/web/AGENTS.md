@@ -4,6 +4,7 @@ TanStack Start on Vite and Nitro. Read every `docs/rules/web-*.md`, plus `docs/r
 
 - `src/generated/route-tree.gen.ts` is not committed. `web:dev` keeps it up to date; `bunx nx run web:generate:routes` writes it once.
 - Pass `client` to every generated option: `context.api` in a loader, `useApiClient()` in a component. Without it the SDK uses a global client that has no token and no address, and the query key does not match.
+- `bundle-budgets.ts` limits what a first visit to each route downloads; `bunx nx run web:budget:check` prints the sizes. A loader's imports are in the shared entry, which every route downloads.
 - `src/styles/app.css` names the folders Tailwind scans. `libs/web-*` is covered; classes anywhere else produce no CSS and no error.
 - A thrown value reaches the browser as a plain `Error` unless `src/start.ts` has a serialization adapter for its class.
 - Add a shadcn component in the UI library: `cd libs/web-ui && bunx shadcn@latest add <name> --yes`.
