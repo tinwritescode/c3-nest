@@ -2,6 +2,8 @@
 
 import { type InfiniteData, infiniteQueryOptions } from '@tanstack/react-query';
 
+import { nextCursorFromLink } from '../../next-cursor-from-link';
+import { responseHeader } from '../../response-header';
 import { listNotes, type Options } from '../sdk.gen';
 import type { ListNotesData, ListNotesError, ListNotesResponse } from '../types.gen';
 import { listNotesQueryKey, type QueryKey } from './react-query.gen';
@@ -20,13 +22,14 @@ export const listNotesInfiniteOptions = (options?: Options<ListNotesData>) =>
     >({
         queryKey: listNotesInfiniteQueryKey(options),
         queryFn: async ({ pageParam, signal }) => {
-            const { data } = await listNotes({
+            const { data, response } = await listNotes({
                 ...options,
                 query: { ...options?.query, ...(pageParam === undefined ? {} : { cursor: pageParam }) },
                 signal,
                 throwOnError: true
             });
-            return data;
+            const linkCursor = nextCursorFromLink(responseHeader(response, 'Link'));
+            return linkCursor === undefined ? data : { ...data, next_cursor: linkCursor };
         },
         initialPageParam: options?.query?.cursor,
         getNextPageParam: (page) => page.next_cursor

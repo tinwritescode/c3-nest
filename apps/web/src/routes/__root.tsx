@@ -3,16 +3,25 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanst
 import type { ReactNode } from 'react';
 
 import type { RouterContext } from '../app-router';
+import { AuthControls } from '../auth/auth-controls';
+import { AuthProvider } from '../auth/auth-provider';
 import { LanguageSwitcher } from '../i18n/language-switcher';
+import { pageHead } from '../seo/page-head';
 
 import appCss from '../styles/app.css?url';
 
 export const Route = createRootRouteWithContext<RouterContext>()({
+  beforeLoad: async ({ context }) => ({
+    signedIn: await context.auth.isSignedIn(),
+  }),
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: m.layout_title() },
+      ...pageHead({
+        title: m.layout_title(),
+        description: m.layout_description(),
+      }).meta,
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
@@ -24,13 +33,15 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 });
 
 function Layout() {
+  const { auth } = Route.useRouteContext();
   return (
-    <>
-      <header className="flex justify-end px-6 py-3">
+    <AuthProvider auth={auth}>
+      <header className="flex items-center justify-end gap-2 px-6 py-3">
+        <AuthControls />
         <LanguageSwitcher />
       </header>
       <Outlet />
-    </>
+    </AuthProvider>
   );
 }
 

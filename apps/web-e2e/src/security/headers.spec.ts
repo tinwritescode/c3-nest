@@ -9,12 +9,13 @@ const HEADERS = {
 };
 
 test('pages, redirects, errors and static files all carry the security headers', async ({
+  page,
   request,
 }) => {
-  const page = await (await request.get('/notes')).text();
-  const script = /\/assets\/[\w.-]+\.js/.exec(page)?.[0] ?? 'no script on the page';
+  const html = await (await page.request.get('/notes')).text();
+  const script = /\/assets\/[\w.-]+\.js/.exec(html)?.[0] ?? 'no script on the page';
 
-  const expected = [
+  const signedInExpected = [
     ['/notes', 200],
     ['/', 307],
     ['/nope', 404],
@@ -22,9 +23,13 @@ test('pages, redirects, errors and static files all carry the security headers',
     [script, 200],
     ['/assets/gone.js', 404],
   ] as const;
-  for (const [path, status] of expected) {
-    const response = await request.get(path, { maxRedirects: 0 });
+  for (const [path, status] of signedInExpected) {
+    const response = await page.request.get(path, { maxRedirects: 0 });
     expect(response.status(), path).toBe(status);
     expect(response.headers(), path).toMatchObject(HEADERS);
   }
+
+  const publicSignIn = await request.get('/sign-in', { maxRedirects: 0 });
+  expect(publicSignIn.status(), '/sign-in').toBe(200);
+  expect(publicSignIn.headers(), '/sign-in').toMatchObject(HEADERS);
 });

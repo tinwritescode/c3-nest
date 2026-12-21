@@ -4,12 +4,15 @@ import { InfiniteQueryObserver, QueryClient, useInfiniteQuery } from '@tanstack/
 
 import {
   client,
+  createClient,
+  createConfig,
   createNote,
   deleteNote,
   exportNotesCsv,
   getNote,
   issueToken,
   listNotes,
+  nextCursorFromLink,
   type NoteResponseDto,
   responseHeader,
   updateNote,
@@ -153,6 +156,60 @@ describe('generated TanStack Query options', () => {
     await queryClient.invalidateQueries({ queryKey: listNotesQueryKey(), refetchType: 'none' });
     const invalidated = queryClient.getQueryCache().getAll();
     expect(invalidated.map((query) => query.state.isInvalidated)).toEqual([true, true]);
+  });
+  test('infinite options follow the Link header cursor when next_cursor is absent from the body', async () => {
+    const requestedCursors: Array<string | null> = [];
+    const server = Bun.serve({
+      port: 0,
+      fetch(req) {
+        const url = new URL(req.url);
+        const cursor = url.searchParams.get('cursor');
+        requestedCursors.push(cursor);
+        if (cursor === null) {
+          return Response.json(
+            { items: [], has_more: true, limit: 1 },
+            {
+              headers: {
+                Link: '</api/v1/notes?limit=1&cursor=from-link-header>; rel="next"',
+              },
+            },
+          );
+        }
+        return Response.json({ items: [], has_more: false, limit: 1 });
+      },
+    });
+    try {
+      const customClient = createClient(
+        createConfig({ baseUrl: `http://127.0.0.1:${server.port}` }),
+      );
+      const queryClient = new QueryClient();
+      const observer = new InfiniteQueryObserver(
+        queryClient,
+        listNotesInfiniteOptions({ client: customClient, query: { limit: 1 } }),
+      );
+      await observer.refetch();
+      expect(observer.getCurrentResult().hasNextPage).toBe(true);
+      await observer.fetchNextPage();
+      expect(requestedCursors).toEqual([null, 'from-link-header']);
+      expect(observer.getCurrentResult().hasNextPage).toBe(false);
+    } finally {
+      await server.stop(true);
+    }
+  });
+});
+
+describe('nextCursorFromLink', () => {
+  test.each([
+    ['</api/v1/notes?limit=20&cursor=abc123>; rel="next"', 'abc123'],
+    ['</api/v1/notes?limit=20>; rel="first", </api/v1/notes?cursor=page2>; rel=next', 'page2'],
+    ['</api/v1/notes?cursor=p2>; rel="prefetch next"', 'p2'],
+    ['</api/v1/notes?cursor=prev1>; rel="prev"', undefined],
+    ['</api/v1/notes?limit=20>; rel="next"', undefined],
+    ['', undefined],
+    [null, undefined],
+    [undefined, undefined],
+  ])('reads %j as %j', (header, expected) => {
+    expect(nextCursorFromLink(header)).toBe(expected);
   });
 });
 

@@ -1,7 +1,7 @@
 import { jwtVerify } from 'jose';
 import { describe, expect, test } from 'vitest';
 
-import { devTokenExpiresAt, signDevToken } from './dev-token';
+import { devTokenExpiresAt, signDevToken, verifyDevToken } from './dev-token';
 
 const SECRET = 'a-secret-of-at-least-thirty-two-bytes';
 const options = { secret: SECRET, issuer: 'c3-api', ownerId: 'owner-1', ttlSeconds: 600 };
@@ -14,6 +14,35 @@ describe('signDevToken', () => {
       issuer: 'c3-api',
     });
     expect(payload.sub).toBe('owner-1');
+  });
+});
+
+describe('verifyDevToken', () => {
+  test('returns the Owner id for a valid token', async () => {
+    const token = await signDevToken(options);
+    expect(await verifyDevToken({ token, secret: SECRET, issuer: 'c3-api' })).toBe('owner-1');
+  });
+
+  test('rejects an expired token, a wrong secret, a wrong issuer, or garbage', async () => {
+    const valid = await signDevToken(options);
+    const expired = await signDevToken({ ...options, ttlSeconds: -10 });
+
+    expect(
+      await verifyDevToken({ token: expired, secret: SECRET, issuer: 'c3-api' }),
+    ).toBeUndefined();
+    expect(
+      await verifyDevToken({
+        token: valid,
+        secret: 'another-secret-of-thirty-two-bytes',
+        issuer: 'c3-api',
+      }),
+    ).toBeUndefined();
+    expect(
+      await verifyDevToken({ token: valid, secret: SECRET, issuer: 'other-issuer' }),
+    ).toBeUndefined();
+    expect(
+      await verifyDevToken({ token: 'not-a-jwt', secret: SECRET, issuer: 'c3-api' }),
+    ).toBeUndefined();
   });
 });
 
