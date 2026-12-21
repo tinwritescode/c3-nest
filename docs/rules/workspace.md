@@ -85,3 +85,64 @@ export function NoteList() {
   return <List items={data.items} />;
 }
 ```
+
+## agents-md
+
+Give every app an `AGENTS.md`, with `CLAUDE.md` as a symlink to it. Write only what an agent cannot find by looking: which rule files apply, and the traps no config admits to. A convention goes in `docs/rules/` instead.
+
+**Reason:** `AGENTS.md` is loaded on every turn, so each line costs attention even when it does not apply. Two real files would drift apart.
+
+**Enforcer:** `test:tools/rules/test/workspace.spec.ts#the root and every app have an AGENTS.md that CLAUDE.md links to`
+
+**Bad**
+
+```bash
+cp apps/web/AGENTS.md apps/web/CLAUDE.md
+```
+
+**Good**
+
+```bash
+ln -s AGENTS.md apps/web/CLAUDE.md
+```
+
+## formatting
+
+Format with `bun run fmt`. It covers every file type, import order and Tailwind class order.
+
+**Reason:** One formatter with one config leaves nothing to discuss in review, and diffs show only real changes.
+
+**Enforcer:** `ci:affected#Check formatting (oxfmt)`
+
+**Bad**
+
+```ts
+// oxfmt-ignore
+import {z} from "zod";
+```
+
+**Good**
+
+```ts
+import { z } from 'zod';
+```
+
+## commit-messages
+
+Write Conventional Commits: a type from `.commitlintrc.json`, a scope when one project changed, and a lower-case summary.
+
+**Reason:** History can be searched by type and project, and Renovate and people write it the same way.
+
+**Enforcer:** `ci:affected#Check commit messages (commitlint)`
+
+**Bad**
+
+```text
+Updated the notes stuff.
+```
+
+**Good**
+
+```text
+feat(api): stream the notes export as CSV
+```

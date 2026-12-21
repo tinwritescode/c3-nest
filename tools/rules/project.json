@@ -28,7 +28,15 @@
       "command": "bun test",
       "options": {
         "cwd": "{projectRoot}"
-      }
+      },
+      "inputs": [
+        "default",
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/package.json",
+        "{workspaceRoot}/{apps,libs,tools}/*/{package,project}.json",
+        "{workspaceRoot}/{AGENTS,CLAUDE}.md",
+        "{workspaceRoot}/apps/*/{AGENTS,CLAUDE}.md"
+      ]
     }
   }
 }
