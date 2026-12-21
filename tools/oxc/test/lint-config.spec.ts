@@ -60,6 +60,7 @@ describe('repo oxlint config', () => {
     ['local rules', 'disable-without-reason.ts', 'c3(require-disable-reason)'],
     ['local rules', 'hand-written-contract.ts', 'c3(no-hand-written-contract)'],
     ['local rules', 'domain-imports-nest.ts', 'c3(slice-layers)'],
+    ['local rules', 'direct-feature-flag-sdk.ts', 'c3(no-direct-feature-flag-sdk)'],
     ['local rules', 'env-elsewhere.ts', 'c3(no-env-outside-module)'],
     ['local rules', 'hardcoded-string.tsx', 'c3(no-hardcoded-strings)'],
     ['local rules', 'hardcoded-string.tsx', 'c3(no-unlocalized-link)'],

@@ -102,6 +102,7 @@
 
     // Local rules
     "c3/locale-at-render": "error",
+    "c3/no-direct-feature-flag-sdk": "error",
     "c3/no-env-outside-module": "error",
     "c3/no-hand-written-contract": "error",
     "c3/no-hardcoded-strings": "error",
