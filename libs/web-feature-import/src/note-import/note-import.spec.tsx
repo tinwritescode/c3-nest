@@ -8,6 +8,7 @@ import { listNotesOptions } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
 import { aNote, aNoteImportJob, aNotePage, renderWithApi, test } from '@c3/web-data-access/testing';
 import { setTestLocale } from '@c3/web-i18n/testing';
+import { expectNoA11yViolations } from '@c3/web-util/a11y';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { HttpResponse } from 'msw';
 import { Suspense } from 'react';
@@ -91,6 +92,7 @@ test('polls until completed, stops polling, and refreshes the Note list', async 
   await expect.element(screen.getByText('Groceries')).toBeVisible();
   await expect.element(screen.getByText('Ideas')).toBeVisible();
   expect(capturedIdempotencyKey).toBeTruthy();
+  await expectNoA11yViolations(screen.container);
 
   // Wait several poll intervals to verify polling stopped once completed.
   const pollsAtCompletion = pollCount;
@@ -129,6 +131,7 @@ test('shows the API reason when a Note Import Job fails and stops polling', asyn
   await expect
     .element(screen.getByText('item[0].title must be between 1 and 120 characters'))
     .toBeVisible();
+  await expectNoA11yViolations(screen.container);
 
   const pollsAtFailure = pollCount;
   await new Promise((resolve) => setTimeout(resolve, 180));
@@ -234,4 +237,5 @@ test('shows Vietnamese labels and glossary terms when locale is vi', async () =>
     .element(screen.getByRole('heading', { name: 'Chuẩn bị ghi chú để nhập' }))
     .toBeVisible();
   await expect.element(screen.getByRole('button', { name: 'Bắt đầu lượt nhập' })).toBeVisible();
+  await expectNoA11yViolations(screen.container);
 });

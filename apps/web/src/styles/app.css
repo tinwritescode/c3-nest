@@ -3,3 +3,6 @@
 /* Every folder whose class names the app uses; theme.css turns automatic scanning off. */
 @source '../';
 @source '../../../../libs/web-*/src/**/*.{ts,tsx}';
+@source not '../**/*.spec.{ts,tsx}';
+@source not '../../../../libs/web-*/src/**/*.stories.tsx';
+@source not '../../../../libs/web-*/src/**/*.spec.{ts,tsx}';

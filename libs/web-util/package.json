@@ -5,6 +5,7 @@
   "description": "Dev token signing, and the Vite and Vitest setup shared by the web projects.",
   "type": "module",
   "exports": {
+    "./a11y": "./src/a11y.ts",
     "./bundle-budget": "./src/bundle-budget.ts",
     "./bundle-report": "./src/bundle-report.ts",
     "./dev-token": "./src/dev-token.ts",
@@ -26,6 +27,7 @@
     "@types/node": "^26.6.12",
     "@vitejs/plugin-react": "^6.3.1",
     "@vitest/browser-playwright": "^5.1.2",
+    "axe-core": "^4.14.1",
     "babel-plugin-react-compiler": "1.0.0",
     "browserslist": "^4.29.6",
     "msw": "^3.0.13",

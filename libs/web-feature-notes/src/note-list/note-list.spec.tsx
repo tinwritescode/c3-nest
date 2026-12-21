@@ -1,5 +1,6 @@
 import { handleListNotes } from '@c3/api-contract/msw';
 import { aNote, aNotePage, renderWithApi, test } from '@c3/web-data-access/testing';
+import { expectNoA11yViolations } from '@c3/web-util/a11y';
 import { HttpResponse } from 'msw';
 import { expect } from 'vitest';
 
@@ -30,6 +31,7 @@ test("shows the Owner's Notes newest first by default", async ({ api }) => {
   await expect.element(items.first()).toMatchTextContent(/Newer note/);
   await expect.element(items.last()).toMatchTextContent(/Older note/);
   await expect.element(screen.getByText('You have reached the end of your Notes.')).toBeVisible();
+  await expectNoA11yViolations(screen.container);
 });
 
 test('says so when the Owner has no Notes', async ({ api }) => {
@@ -39,6 +41,7 @@ test('says so when the Owner has no Notes', async ({ api }) => {
 
   await expect.element(screen.getByText('No Notes yet')).toBeVisible();
   await expect.element(screen.getByRole('list')).not.toBeInTheDocument();
+  await expectNoA11yViolations(screen.container);
 });
 
 test('renders the loading state', async () => {
