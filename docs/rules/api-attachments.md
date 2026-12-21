@@ -96,3 +96,33 @@ return this.storage.presignDownload({
   expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
 });
 ```
+
+## emit-attachment-event-only-when-ready
+
+Publish an `attachment.added` Note Event only after `headObject` verification and `markReady` succeed, never during `presign` for a Pending Attachment and never a second time on an idempotent re-confirm.
+
+**Reason:** Broadcasting Pending Attachments before object verification would show broken entries on sibling devices for uploads that were never completed or failed size and MIME checks.
+
+**Enforcer:** `test:apps/api/src/modules/attachment/domain/attachment.service.spec.ts#publishes attachment.added only once when confirmed ready and never on presign`, `test:apps/api/src/modules/note/presentation/note-events.spec.ts#streams attachment.added, attachment.removed, and import.finished only to the authenticated Owner`
+
+**Bad**
+
+```ts
+// Publishing during presign before the browser uploads or verifies the object
+const attachment = await this.attachmentRepo.createPending({ attachment: pending });
+this.events?.publish({ type: 'attachment.added', ownerId: cmd.ownerId, attachment });
+```
+
+**Good**
+
+```ts
+if (attachment.status === 'ready') {
+  return attachment;
+}
+const confirmed = await this.attachmentRepo.markReady({ ... });
+this.events?.publish({
+  type: 'attachment.added',
+  ownerId: confirmed.ownerId,
+  attachment: confirmed,
+});
+```
