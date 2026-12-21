@@ -6,7 +6,8 @@ export class ApiError extends Error {
   readonly failure: ApiFailure;
 
   constructor(failure: ApiFailure, options?: ErrorOptions) {
-    super(failure.detail ?? `the request failed: ${failure.kind}`, options);
+    // Never the API's own words: messages go to Sentry, and a `detail` may quote what the Owner typed.
+    super(`the request failed: ${failure.kind}`, options);
     this.failure = failure;
   }
 }
