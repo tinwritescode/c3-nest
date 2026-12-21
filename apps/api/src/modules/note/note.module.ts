@@ -16,14 +16,17 @@ import {
 } from './domain/note-import.repository';
 import { NoteImportService } from './domain/note-import.service';
 import { NOTE_REPOSITORY_TOKEN, type NoteRepository } from './domain/note.repository';
-import { NoteService } from './domain/note.service';
+import { type NoteAttachmentCleanupPort, NoteService } from './domain/note.service';
 import { NoteController } from './presentation/note.controller';
+
+export const NOTE_ATTACHMENT_CLEANUP_TOKEN = Symbol('NOTE_ATTACHMENT_CLEANUP');
 
 export interface NoteModuleOptions {
   readonly repository: NoteRepository;
   readonly exporter?: NoteCsvExporter | undefined;
   readonly importRepository?: NoteImportRepository | undefined;
   readonly importWakeNotifier?: NoteImportWakeNotifier | undefined;
+  readonly attachmentCleanup?: NoteAttachmentCleanupPort | undefined;
 }
 
 @Module({})
@@ -53,10 +56,22 @@ export class NoteModule {
           useValue: options.importWakeNotifier,
         },
         {
+          provide: NOTE_ATTACHMENT_CLEANUP_TOKEN,
+          useValue: options.attachmentCleanup,
+        },
+        {
           provide: NoteService,
-          inject: [NOTE_REPOSITORY_TOKEN, APP_LOGGER_TOKEN],
-          useFactory: (repo: NoteRepository, log: AppLogger) =>
-            new NoteService({ repo, log: log.child({ module: 'note' }) }),
+          inject: [NOTE_REPOSITORY_TOKEN, NOTE_ATTACHMENT_CLEANUP_TOKEN, APP_LOGGER_TOKEN],
+          useFactory: (
+            repo: NoteRepository,
+            attachmentCleanup: NoteAttachmentCleanupPort | undefined,
+            log: AppLogger,
+          ) =>
+            new NoteService({
+              repo,
+              attachmentCleanup,
+              log: log.child({ module: 'note' }),
+            }),
         },
         {
           provide: NoteImportService,

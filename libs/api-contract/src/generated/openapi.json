@@ -3154,6 +3154,190 @@
           "C3 TS Extension"
         ]
       }
+    },
+    "/api/v1/notes/{noteId}/attachments/{attachmentId}": {
+      "delete": {
+        "description": "Removes an Attachment owned by the authenticated principal without changing the Note Version, and deletes the stored object in the background.",
+        "operationId": "delete-note-attachment",
+        "parameters": [
+          {
+            "name": "noteId",
+            "required": true,
+            "in": "path",
+            "description": "Note UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "attachmentId",
+            "required": true,
+            "in": "path",
+            "description": "Attachment UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Attachment removed successfully",
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnauthorizedProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotFoundProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnprocessableEntityProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TooManyRequestsProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 1
+                }
+              },
+              "X-RateLimit-Limit": {
+                "description": "Burst size of the rate limit that was exceeded",
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "example": 40
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InternalServerErrorProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceUnavailableProblem"
+                }
+              }
+            },
+            "headers": {
+              "X-Request-Id": {
+                "description": "Id of this request, for support and log correlation",
+                "required": true,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Remove an Attachment from a Note",
+        "tags": [
+          "Attachments",
+          "C3 TS Extension"
+        ]
+      }
     }
   },
   "info": {

@@ -195,10 +195,14 @@ describe('config', () => {
       S3_ACCESS_KEY: 'access-key',
       S3_SECRET_KEY: 'secret-key',
       S3_FORCE_PATH_STYLE: 'true',
+      ATTACHMENT_PENDING_TTL: '12h',
+      ATTACHMENT_CLEANUP_INTERVAL: '30m',
     });
     expect(cfg.s3Endpoint).toBe('http://minio:9000');
     expect(cfg.s3PublicEndpoint).toBe('http://localhost:9000');
     expect(cfg.s3Bucket).toBe('c3-attachments');
     expect(cfg.s3ForcePathStyle).toBe(true);
+    expect(cfg.attachmentPendingTtlMs).toBe(12 * 60 * 60 * 1000);
+    expect(cfg.attachmentCleanupIntervalMs).toBe(30 * 60 * 1000);
   });
 });

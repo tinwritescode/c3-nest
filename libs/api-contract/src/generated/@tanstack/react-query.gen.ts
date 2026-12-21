@@ -3,8 +3,8 @@
 import { queryOptions, type UseMutationOptions } from '@tanstack/react-query';
 
 import { client } from '../client.gen';
-import { authMe, confirmNoteAttachment, createNote, deleteNote, enqueueNoteImport, exportNotesCsv, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, healthCheck, issueToken, listNoteAttachments, listNotes, type Options, presignNoteAttachment, updateNote } from '../sdk.gen';
-import type { AuthMeData, AuthMeError, AuthMeResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse } from '../types.gen';
+import { authMe, confirmNoteAttachment, createNote, deleteNote, deleteNoteAttachment, enqueueNoteImport, exportNotesCsv, getNote, getNoteAttachmentDownloadUrl, getNoteImportJob, healthCheck, issueToken, listNoteAttachments, listNotes, type Options, presignNoteAttachment, updateNote } from '../sdk.gen';
+import type { AuthMeData, AuthMeError, AuthMeResponse, ConfirmNoteAttachmentData, ConfirmNoteAttachmentError, ConfirmNoteAttachmentResponse, CreateNoteData, CreateNoteError, CreateNoteResponse, DeleteNoteAttachmentData, DeleteNoteAttachmentError, DeleteNoteAttachmentResponse, DeleteNoteData, DeleteNoteError, DeleteNoteResponse, EnqueueNoteImportData, EnqueueNoteImportError, EnqueueNoteImportResponse, ExportNotesCsvData, ExportNotesCsvError, ExportNotesCsvResponse, GetNoteAttachmentDownloadUrlData, GetNoteAttachmentDownloadUrlError, GetNoteAttachmentDownloadUrlResponse, GetNoteData, GetNoteError, GetNoteImportJobData, GetNoteImportJobError, GetNoteImportJobResponse, GetNoteResponse, HealthCheckData, HealthCheckError, HealthCheckResponse, IssueTokenData, IssueTokenError, IssueTokenResponse, ListNoteAttachmentsData, ListNoteAttachmentsError, ListNoteAttachmentsResponse, ListNotesData, ListNotesError, ListNotesResponse, PresignNoteAttachmentData, PresignNoteAttachmentError, PresignNoteAttachmentResponse, UpdateNoteData, UpdateNoteError, UpdateNoteResponse } from '../types.gen';
 
 export type QueryKey<TOptions extends Options> = [
     Pick<TOptions, 'baseUrl' | 'body' | 'headers' | 'path' | 'query'> & {
@@ -331,3 +331,22 @@ export const getNoteAttachmentDownloadUrlOptions = (options: Options<GetNoteAtta
     },
     queryKey: getNoteAttachmentDownloadUrlQueryKey(options)
 });
+
+/**
+ * Remove an Attachment from a Note
+ *
+ * Removes an Attachment owned by the authenticated principal without changing the Note Version, and deletes the stored object in the background.
+ */
+export const deleteNoteAttachmentMutation = (options?: Partial<Options<DeleteNoteAttachmentData>>): UseMutationOptions<DeleteNoteAttachmentResponse, DeleteNoteAttachmentError, Options<DeleteNoteAttachmentData>> => {
+    const mutationOptions: UseMutationOptions<DeleteNoteAttachmentResponse, DeleteNoteAttachmentError, Options<DeleteNoteAttachmentData>> = {
+        mutationFn: async (fnOptions) => {
+            const { data } = await deleteNoteAttachment({
+                ...options,
+                ...fnOptions,
+                throwOnError: true
+            });
+            return data;
+        }
+    };
+    return mutationOptions;
+};

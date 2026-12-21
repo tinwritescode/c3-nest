@@ -2,8 +2,16 @@ import { type DynamicModule, Global, Module, type Provider } from '@nestjs/commo
 
 import { APP_CONFIG_TOKEN, type AppConfig } from './config/config';
 import { AttachmentModule } from './modules/attachment/attachment.module';
-import type { AttachmentRepository } from './modules/attachment/domain/attachment.repository';
-import type { ObjectStoragePort } from './modules/attachment/domain/object-storage.port';
+import {
+  type AttachmentRepository,
+  MemoryAttachmentRepository,
+} from './modules/attachment/domain/attachment.repository';
+import { createNoteAttachmentCleanup } from './modules/attachment/domain/attachment.service';
+import { AttachmentObjectCleanup } from './modules/attachment/domain/object-cleanup-queue';
+import {
+  MemoryObjectStorage,
+  type ObjectStoragePort,
+} from './modules/attachment/domain/object-storage.port';
 import type { NoteCsvExporter } from './modules/note/domain/note-export.port';
 import type {
   NoteImportRepository,
@@ -78,6 +86,18 @@ export class AppModule {
       });
     }
 
+    const attachmentRepository = options.attachmentRepository ?? new MemoryAttachmentRepository();
+    const objectStorage = options.objectStorage ?? new MemoryObjectStorage();
+    const objectCleanup = new AttachmentObjectCleanup({
+      storage: objectStorage,
+      log: options.log.child({ module: 'attachment-cleanup' }),
+    });
+    const noteAttachmentCleanup = createNoteAttachmentCleanup({
+      attachmentRepo: attachmentRepository,
+      objectCleanup,
+      log: options.log.child({ module: 'attachment' }),
+    });
+
     return {
       module: AppModule,
       imports: [
@@ -93,11 +113,15 @@ export class AppModule {
           exporter: options.noteExporter,
           importRepository: options.noteImportRepository,
           importWakeNotifier: options.noteImportWakeNotifier,
+          attachmentCleanup: noteAttachmentCleanup,
         }),
         AttachmentModule.register({
           noteRepository: options.noteRepository,
-          attachmentRepository: options.attachmentRepository,
-          objectStorage: options.objectStorage,
+          attachmentRepository,
+          objectStorage,
+          objectCleanup,
+          pendingTtlMs: options.cfg.attachmentPendingTtlMs,
+          cleanupIntervalMs: options.cfg.attachmentCleanupIntervalMs,
         }),
       ],
       controllers: [HealthController],

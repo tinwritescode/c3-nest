@@ -6,6 +6,7 @@ import { NestFactory } from '@nestjs/core';
 
 import { AppModule } from './app.module';
 import { type AppConfig, isProduction, loadConfig } from './config/config';
+import { AttachmentService } from './modules/attachment/domain/attachment.service';
 import {
   type ObjectStoragePort,
   UnconfiguredObjectStorage,
@@ -36,6 +37,7 @@ export interface C3AppContext {
   readonly goEngineConfigured: boolean;
   readonly observability: Observability;
   readonly requestHandler: HttpRequestHandler;
+  readonly drainBackgroundWork: () => Promise<void>;
 }
 
 function isRequestHandler(value: unknown): value is HttpRequestHandler {
@@ -133,6 +135,8 @@ export async function createC3App(): Promise<C3AppContext> {
       throw new Error('expected Express request handler from NestJS HTTP adapter');
     }
 
+    const attachmentService = app.get(AttachmentService);
+
     return {
       app,
       cfg,
@@ -142,6 +146,7 @@ export async function createC3App(): Promise<C3AppContext> {
       goEngineConfigured,
       observability,
       requestHandler: instance,
+      drainBackgroundWork: () => attachmentService.drainBackgroundCleanup(),
     };
   } catch (err) {
     await prismaService.disconnect().catch(() => {});

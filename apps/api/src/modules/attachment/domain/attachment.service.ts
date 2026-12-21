@@ -18,6 +18,7 @@ import {
   AttachmentObjectInvalidError,
   AttachmentObjectMissingError,
   buildAttachmentStorageKey,
+  DEFAULT_PENDING_CLEANUP_BATCH_SIZE,
   DOWNLOAD_URL_TTL_SECONDS,
   InvalidAttachmentContentTypeError,
   InvalidAttachmentFilenameError,
@@ -29,9 +30,11 @@ import {
   MIN_ATTACHMENT_SIZE_BYTES,
   normalizeContentType,
   parseAttachmentId,
+  PENDING_ATTACHMENT_TTL_MS,
   UPLOAD_URL_TTL_SECONDS,
 } from './attachment.model';
 import type { AttachmentRepository } from './attachment.repository';
+import { AttachmentObjectCleanup } from './object-cleanup-queue';
 import type { ObjectStoragePort, PresignedDownload, PresignedUpload } from './object-storage.port';
 
 export interface PresignAttachmentCommand extends OperationCancellation {
@@ -68,15 +71,95 @@ export interface GetDownloadUrlResult extends PresignedDownload {
   readonly expiresInSeconds: number;
 }
 
+export interface RemoveAttachmentCommand extends OperationCancellation {
+  readonly ownerId: OwnerId;
+  readonly noteId: NoteId;
+  readonly attachmentId: AttachmentId;
+}
+
+export interface CleanupAfterNoteDeletedCommand {
+  readonly ownerId: OwnerId;
+  readonly noteId: NoteId;
+  readonly storageKeys: readonly string[];
+}
+
+export interface CleanupExpiredPendingOptions extends OperationCancellation {
+  readonly olderThan?: Date | undefined;
+  readonly batchSize?: number | undefined;
+}
+
+export interface CleanupExpiredPendingResult {
+  readonly removedCount: number;
+  readonly failedCount: number;
+}
+
+export interface NoteAttachmentCleanupAdapter {
+  listStorageKeysForNote(cmd: ListAttachmentsCommand): Promise<readonly string[]>;
+  onNoteDeleted(cmd: CleanupAfterNoteDeletedCommand): Promise<void>;
+}
+
+/**
+ * Shared Note-deletion Attachment cleanup adapter so `NoteService.delete` and `AttachmentService`
+ * reuse one implementation without coupling the Note slice to Attachment internals.
+ */
+export function createNoteAttachmentCleanup(deps: {
+  readonly attachmentRepo: AttachmentRepository;
+  readonly objectCleanup: AttachmentObjectCleanup;
+  readonly log?: AppLogger | undefined;
+}): NoteAttachmentCleanupAdapter {
+  const log = deps.log ?? createSilentLogger();
+  return {
+    async listStorageKeysForNote(cmd: ListAttachmentsCommand): Promise<readonly string[]> {
+      const items = await deps.attachmentRepo.listAllByNote({
+        ownerId: cmd.ownerId,
+        noteId: cmd.noteId,
+        signal: cmd.signal,
+        timeoutMs: cmd.timeoutMs,
+      });
+      return items.map((item) => item.storageKey);
+    },
+
+    async onNoteDeleted(cmd: CleanupAfterNoteDeletedCommand): Promise<void> {
+      const keys = new Set(cmd.storageKeys);
+      try {
+        const residual = await deps.attachmentRepo.deleteAllByNote({
+          ownerId: cmd.ownerId,
+          noteId: cmd.noteId,
+        });
+        for (const item of residual) {
+          keys.add(item.storageKey);
+        }
+      } catch (err) {
+        log.warn(
+          { err, note_id: cmd.noteId, owner_id: cmd.ownerId },
+          'residual attachment cleanup after note delete failed',
+        );
+      }
+
+      if (keys.size > 0) {
+        deps.objectCleanup.enqueue([...keys]);
+        log.info(
+          { note_id: cmd.noteId, owner_id: cmd.ownerId, object_count: keys.size },
+          'scheduled background attachment cleanup for deleted note',
+        );
+      }
+    },
+  };
+}
+
 /**
  * Pure domain service for Note Attachments (ADR 0008, ADR 0010).
  * Enforces ownership, size/type/count limits at both presign and confirm,
- * verifies stored objects before marking ready, and never alters Note Version.
+ * verifies stored objects before marking ready, removes objects asynchronously
+ * on Attachment/Note deletion, reaps Pending Attachments older than 24 hours,
+ * and never alters Note Version.
  */
 export class AttachmentService {
   private readonly attachmentRepo: AttachmentRepository;
   private readonly noteRepo: NoteRepository;
   private readonly storage: ObjectStoragePort;
+  private readonly objectCleanup: AttachmentObjectCleanup;
+  private readonly pendingTtlMs: number;
   private readonly log: AppLogger;
   private readonly now: () => Date;
 
@@ -84,6 +167,8 @@ export class AttachmentService {
     readonly attachmentRepo: AttachmentRepository;
     readonly noteRepo: NoteRepository;
     readonly storage: ObjectStoragePort;
+    readonly objectCleanup?: AttachmentObjectCleanup | undefined;
+    readonly pendingTtlMs?: number | undefined;
     readonly log?: AppLogger | undefined;
     readonly now?: (() => Date) | undefined;
   }) {
@@ -91,6 +176,13 @@ export class AttachmentService {
     this.noteRepo = deps.noteRepo;
     this.storage = deps.storage;
     this.log = deps.log ?? createSilentLogger();
+    this.objectCleanup =
+      deps.objectCleanup ??
+      new AttachmentObjectCleanup({
+        storage: deps.storage,
+        log: this.log,
+      });
+    this.pendingTtlMs = deps.pendingTtlMs ?? PENDING_ATTACHMENT_TTL_MS;
     this.now = deps.now ?? (() => new Date());
   }
 
@@ -294,6 +386,139 @@ export class AttachmentService {
       ...signed,
       expiresInSeconds: DOWNLOAD_URL_TTL_SECONDS,
     };
+  }
+
+  /**
+   * Removes an Attachment belonging to the Owner's Note without changing Note Version (ADR 0010),
+   * and deletes the stored object asynchronously in the background.
+   */
+  async remove(cmd: RemoveAttachmentCommand): Promise<void> {
+    await this.assertNoteOwned(cmd);
+
+    const removed = await this.attachmentRepo.deleteById({
+      ownerId: cmd.ownerId,
+      noteId: cmd.noteId,
+      attachmentId: cmd.attachmentId,
+      signal: cmd.signal,
+      timeoutMs: cmd.timeoutMs,
+    });
+
+    this.objectCleanup.enqueue([removed.storageKey]);
+
+    this.log.info(
+      {
+        attachment_id: removed.id,
+        note_id: removed.noteId,
+        owner_id: removed.ownerId,
+      },
+      'attachment removed',
+    );
+  }
+
+  /**
+   * Lists storage keys for all Attachments (pending and ready) of a Note prior to Note deletion.
+   */
+  async listStorageKeysForNote(cmd: ListAttachmentsCommand): Promise<readonly string[]> {
+    return this.noteCleanupAdapter().listStorageKeysForNote(cmd);
+  }
+
+  /**
+   * Removes any residual Attachment rows after a Note is deleted (Postgres ON DELETE CASCADE
+   * already deletes rows; in-memory repositories delete them here) and schedules background
+   * deletion of all stored objects.
+   */
+  async cleanupAfterNoteDeleted(cmd: CleanupAfterNoteDeletedCommand): Promise<void> {
+    return this.noteCleanupAdapter().onNoteDeleted(cmd);
+  }
+
+  private noteCleanupAdapter(): NoteAttachmentCleanupAdapter {
+    return createNoteAttachmentCleanup({
+      attachmentRepo: this.attachmentRepo,
+      objectCleanup: this.objectCleanup,
+      log: this.log,
+    });
+  }
+
+  /**
+   * Removes Pending Attachments older than the TTL (24 hours by default) together with their
+   * stored objects. Deletes each object before removing its `pending` row so transient storage
+   * failures never leave orphaned objects behind and `ready` Attachments are never touched.
+   */
+  async cleanupExpiredPending(
+    options: CleanupExpiredPendingOptions = {},
+  ): Promise<CleanupExpiredPendingResult> {
+    const olderThan = options.olderThan ?? new Date(this.now().getTime() - this.pendingTtlMs);
+    const batchSize = Math.max(1, options.batchSize ?? DEFAULT_PENDING_CLEANUP_BATCH_SIZE);
+    const attemptedFailedIds = new Set<AttachmentId>();
+
+    let removedCount = 0;
+    let failedCount = 0;
+
+    while (true) {
+      const expired = await this.attachmentRepo.listExpiredPending({
+        olderThan,
+        limit: batchSize,
+        signal: options.signal,
+        timeoutMs: options.timeoutMs,
+      });
+
+      const candidates = expired.filter((item) => !attemptedFailedIds.has(item.id));
+      if (candidates.length === 0) {
+        break;
+      }
+
+      let removedInBatch = 0;
+      for (const item of candidates) {
+        try {
+          await this.storage.deleteObject({
+            key: item.storageKey,
+            signal: options.signal,
+          });
+        } catch (err) {
+          attemptedFailedIds.add(item.id);
+          failedCount += 1;
+          this.log.warn(
+            { err, attachment_id: item.id, storage_key: item.storageKey },
+            'failed to delete expired pending attachment object; keeping row for retry',
+          );
+          continue;
+        }
+
+        const deleted = await this.attachmentRepo.deletePendingById({
+          id: item.id,
+          signal: options.signal,
+          timeoutMs: options.timeoutMs,
+        });
+        if (deleted) {
+          removedCount += 1;
+          removedInBatch += 1;
+        }
+      }
+
+      if (expired.length < batchSize || removedInBatch === 0) {
+        break;
+      }
+    }
+
+    if (removedCount > 0 || failedCount > 0) {
+      this.log.info(
+        {
+          removed_count: removedCount,
+          failed_count: failedCount,
+          older_than: olderThan.toISOString(),
+        },
+        'expired pending attachment cleanup finished',
+      );
+    }
+
+    return { removedCount, failedCount };
+  }
+
+  /**
+   * Waits for all queued background object deletions to complete.
+   */
+  async drainBackgroundCleanup(): Promise<void> {
+    await this.objectCleanup.drain();
   }
 
   private async assertNoteOwned(

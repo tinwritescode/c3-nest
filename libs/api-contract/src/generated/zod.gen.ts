@@ -416,3 +416,13 @@ export const zGetNoteAttachmentDownloadUrlPath = z.object({
 });
 
 export const zGetNoteAttachmentDownloadUrlResponse = zAttachmentDownloadUrlResponseDto;
+
+export const zDeleteNoteAttachmentPath = z.object({
+    noteId: z.uuid(),
+    attachmentId: z.uuid()
+});
+
+/**
+ * Attachment removed successfully
+ */
+export const zDeleteNoteAttachmentResponse = z.void();

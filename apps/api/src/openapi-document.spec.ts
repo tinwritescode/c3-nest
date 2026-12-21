@@ -302,6 +302,16 @@ describe('live responses match the document', () => {
       200,
       await call('GET', `${note}/attachments/${attachmentId}/download-url`),
     );
+    await expectCase(
+      'delete-note-attachment',
+      204,
+      await call('DELETE', `${note}/attachments/${attachmentId}`),
+    );
+    await expectCase(
+      'delete-note-attachment',
+      404,
+      await call('DELETE', `${note}/attachments/${attachmentId}`),
+    );
 
     await expectCase('delete-note', 204, await call('DELETE', note));
     await expectCase('delete-note', 404, await call('DELETE', note));

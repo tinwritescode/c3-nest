@@ -18,7 +18,12 @@ import type {
   AttachmentRepository,
   CountReadyAttachmentsParams,
   CreatePendingAttachmentParams,
+  DeleteAllAttachmentsByNoteParams,
+  DeleteAttachmentByIdParams,
+  DeletePendingAttachmentByIdParams,
   GetAttachmentByIdParams,
+  ListAllAttachmentsByNoteParams,
+  ListExpiredPendingAttachmentsParams,
   ListReadyAttachmentsParams,
   MarkAttachmentReadyParams,
 } from '../domain/attachment.repository';
@@ -52,6 +57,7 @@ const rawAttachmentRowSchema = z.object({
 
 const rawAttachmentRowsSchema = z.array(rawAttachmentRowSchema);
 const countRowsSchema = z.array(z.object({ count: z.coerce.number().int() }));
+const idRowsSchema = z.array(z.object({ id: z.string() }));
 
 type RawAttachmentRow = z.infer<typeof rawAttachmentRowSchema>;
 
@@ -242,6 +248,99 @@ export class PrismaAttachmentRepository implements AttachmentRepository {
           return rawRowToDomain(updated);
         },
       );
+    } catch (err) {
+      return translateCancellation(err);
+    }
+  }
+
+  async listAllByNote(params: ListAllAttachmentsByNoteParams): Promise<Attachment[]> {
+    const { ownerId, noteId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${ATTACHMENT_SELECT_COLUMNS}
+          FROM attachments
+          WHERE note_id = ${noteId}::uuid
+            AND owner_id = ${ownerId}
+          ORDER BY created_at ASC, id ASC
+        `;
+        return rawAttachmentRowsSchema.parse(rawRows).map(rawRowToDomain);
+      });
+    } catch (err) {
+      return translateCancellation(err);
+    }
+  }
+
+  async deleteById(params: DeleteAttachmentByIdParams): Promise<Attachment> {
+    const { ownerId, noteId, attachmentId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          DELETE FROM attachments
+          WHERE id = ${attachmentId}::uuid
+            AND note_id = ${noteId}::uuid
+            AND owner_id = ${ownerId}
+          RETURNING ${ATTACHMENT_SELECT_COLUMNS}
+        `;
+        const deleted = rawAttachmentRowsSchema.parse(rawRows)[0];
+        if (!deleted) {
+          throw new AttachmentNotFoundError();
+        }
+        return rawRowToDomain(deleted);
+      });
+    } catch (err) {
+      return translateCancellation(err);
+    }
+  }
+
+  async deleteAllByNote(params: DeleteAllAttachmentsByNoteParams): Promise<Attachment[]> {
+    const { ownerId, noteId, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          DELETE FROM attachments
+          WHERE note_id = ${noteId}::uuid
+            AND owner_id = ${ownerId}
+          RETURNING ${ATTACHMENT_SELECT_COLUMNS}
+        `;
+        return rawAttachmentRowsSchema.parse(rawRows).map(rawRowToDomain);
+      });
+    } catch (err) {
+      return translateCancellation(err);
+    }
+  }
+
+  async listExpiredPending(params: ListExpiredPendingAttachmentsParams): Promise<Attachment[]> {
+    const { olderThan, limit, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          SELECT ${ATTACHMENT_SELECT_COLUMNS}
+          FROM attachments
+          WHERE status = 'pending'
+            AND created_at < ${olderThan}::timestamptz
+          ORDER BY created_at ASC, id ASC
+          LIMIT ${limit}
+        `;
+        return rawAttachmentRowsSchema.parse(rawRows).map(rawRowToDomain);
+      });
+    } catch (err) {
+      return translateCancellation(err);
+    }
+  }
+
+  async deletePendingById(params: DeletePendingAttachmentByIdParams): Promise<boolean> {
+    const { id, signal, timeoutMs } = params;
+    try {
+      return await this.prisma.withCancellation({ signal, timeoutMs }, async (db) => {
+        const rawRows: unknown = await db.$queryRaw`
+          DELETE FROM attachments
+          WHERE id = ${id}::uuid
+            AND status = 'pending'
+          RETURNING id
+        `;
+        return idRowsSchema.parse(rawRows).length > 0;
+      });
     } catch (err) {
       return translateCancellation(err);
     }
