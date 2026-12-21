@@ -6,13 +6,15 @@ import { Fragment } from 'react';
 import type { ComponentType } from 'react';
 import { render } from 'vitest-browser-react';
 
-import { createAppRouter } from '../app-router';
+import { type AppRouter, createAppRouter } from '../app-router';
 import { handleUnauthorizedSession } from '../auth/route-guard';
 import type { AuthSession, ClerkSignInProps } from '../auth/session-types';
 import type { AuthMode } from '../env/schema';
 import { Route as rootRoute } from '../routes/__root';
 
 export interface RenderAppOptions extends TestClientOptions {
+  /** Called with the app's router before anything renders. */
+  readonly onRouter?: (router: AppRouter) => void;
   /** Whether the test Owner starts signed in. Defaults to `true`. */
   readonly signedIn?: boolean;
   readonly authMode?: AuthMode;
@@ -63,7 +65,7 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
   // The memory history leaves the test page's own address as it is.
   setTestLocale({ fromPath: path });
   const auth = createTestAuthSession(options);
-  let router: ReturnType<typeof createAppRouter> | undefined;
+  let router: AppRouter | undefined;
   const { api, queryClient, flags } = createTestClients({
     ...options,
     onUnauthorized: () => {
@@ -74,7 +76,15 @@ export function renderApp(path: string, options: RenderAppOptions = {}): ReturnT
     },
   });
   const history = createMemoryHistory({ initialEntries: [path] });
-  router = createAppRouter({ api, queryClient, auth, flags, history });
+  router = createAppRouter({
+    api,
+    queryClient,
+    auth,
+    flags,
+    history,
+    ...(options.reportError === undefined ? {} : { reportError: options.reportError }),
+  });
+  options.onRouter?.(router);
   return render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />

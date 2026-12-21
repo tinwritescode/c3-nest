@@ -92,6 +92,27 @@ test.for([
   expect(failure.retryAfterMs).toBeLessThanOrEqual(wait);
 });
 
+test.for([
+  ['missing', undefined, 1000],
+  ['blank', '   ', 1000],
+  ['invalid', 'not-a-date', 1000],
+  ['past date', new Date(Date.now() - 10_000).toUTCString(), 0],
+] as const)(
+  'falls back cleanly when Retry-After is %s',
+  async ([, retryAfter, expected], { api }) => {
+    api.use(
+      handleListNotes(() =>
+        problemResponse(
+          { title: 'Too Many Requests', status: 429, detail },
+          retryAfter === undefined ? {} : { 'Retry-After': retryAfter },
+        ),
+      ),
+    );
+    const failure = await listNotesFailure();
+    expect(failure).toMatchObject({ kind: 'rate-limited', retryAfterMs: expected });
+  },
+);
+
 test('reads an HTML error from a proxy as a server failure', async ({ api }) => {
   api.use(handleListNotes(() => HttpResponse.html('<h1>Bad Gateway</h1>', { status: 502 })));
   expect(await listNotesFailure()).toMatchObject({ kind: 'server', status: 502 });

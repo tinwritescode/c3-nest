@@ -51,6 +51,15 @@ test('a Clerk key opens what Clerk documents, on the host inside the key', () =>
   });
 });
 
+test('a Sentry DSN opens connect-src for its origin only, without credentials or path', () => {
+  expect(
+    directives({ ...API, PUBLIC_SENTRY_DSN: 'https://public@o1.ingest.sentry.example/42' }),
+  ).toEqual({
+    ...directives(API),
+    'connect-src': "'self' https://api.example.com https://o1.ingest.sentry.example",
+  });
+});
+
 test('inline styles lose the nonce, or browsers would ignore the permission', () => {
   expect(directives({ ...API, ...CLERK })['style-src']).toBe("'self' 'unsafe-inline'");
 });

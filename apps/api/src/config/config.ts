@@ -164,6 +164,13 @@ const csvEnv = (defaultValue: string[]) =>
 
 export const rawEnvSchema = z.object({
   APP_ENV: z.string().optional().default('development'),
+  SENTRY_DSN: z
+    .union([z.literal(''), z.url()])
+    .optional()
+    .default(''),
+  SENTRY_TRACES_SAMPLE_RATE: numberEnv(0.1).refine((rate) => rate >= 0 && rate <= 1, {
+    error: 'must be between 0 and 1',
+  }),
   ADDR: z.string().optional().default(':8080'),
   PORT: z.string().optional().default(''),
   BODY_LIMIT: z.string().optional().default('1M'),
@@ -218,6 +225,9 @@ export const rawEnvSchema = z.object({
 
 export interface AppConfig {
   readonly appEnv: string;
+  /** Empty: errors and traces go nowhere. */
+  readonly sentryDsn: string;
+  readonly sentryTracesSampleRate: number;
   readonly addr: string;
   readonly port: string;
   readonly bodyLimit: string;
@@ -361,6 +371,8 @@ export function loadConfig(envSource: Record<string, string | undefined> = proce
 
   return {
     appEnv: parsed.APP_ENV,
+    sentryDsn: parsed.SENTRY_DSN,
+    sentryTracesSampleRate: parsed.SENTRY_TRACES_SAMPLE_RATE,
     addr: parsed.ADDR,
     port: parsed.PORT,
     bodyLimit: parsed.BODY_LIMIT,

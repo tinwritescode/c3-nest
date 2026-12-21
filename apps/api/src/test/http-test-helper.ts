@@ -15,12 +15,18 @@ import { createOpenFeatureFlags } from '../platform/feature-flags/feature-flags.
 import { assertHttpServer, bootstrapHttpApp } from '../platform/httpserver/http-setup';
 import { MemoryIdempotencyStore } from '../platform/idempotency/idempotency.types';
 import { createSilentLogger } from '../platform/logger/logger';
+import {
+  DISABLED_OBSERVABILITY,
+  type Observability,
+} from '../platform/observability/observability';
 
 let nextTestFlagDomain = 0;
 
 export function createTestConfig(overrides: Partial<AppConfig> = {}): AppConfig {
   return {
     appEnv: 'development',
+    sentryDsn: '',
+    sentryTracesSampleRate: 1,
     addr: '127.0.0.1:0',
     port: '',
     bodyLimit: '1M',
@@ -103,7 +109,7 @@ export interface RunningTestServer {
  * so parallel test suites never collide on hardcoded ports.
  */
 export async function startTestServer(
-  options: Partial<AppModuleOptions> & { cfg?: AppConfig } = {},
+  options: Partial<AppModuleOptions> & { cfg?: AppConfig; observability?: Observability } = {},
 ): Promise<RunningTestServer> {
   const cfg = options.cfg ?? createTestConfig();
   const log = options.log ?? createSilentLogger();
@@ -139,7 +145,12 @@ export async function startTestServer(
     },
   );
 
-  const handle = await bootstrapHttpApp({ app, cfg, log });
+  const handle = await bootstrapHttpApp({
+    app,
+    cfg,
+    log,
+    reportError: (options.observability ?? DISABLED_OBSERVABILITY).reportError,
+  });
   const httpServer = assertHttpServer(await app.listen(0, '127.0.0.1'));
   const port = getBoundPort(httpServer);
   const baseUrl = `http://127.0.0.1:${port}`;

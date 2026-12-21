@@ -164,6 +164,24 @@
       "rules": { "c3/no-hand-written-contract": "off" },
     },
     {
+      // Sentry stays behind observability/, so the rest of the app only uses OpenTelemetry or reportError.
+      "files": ["**/apps/api/src/**", "**/apps/web/src/**", "**/libs/**"],
+      "excludeFiles": ["**/observability/**", "**/testing/fake-sentry.ts"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["@sentry/*", "**/observability/browser-sdk"],
+                "message": "Import @sentry/* only inside observability/ (use @opentelemetry/api, ErrorReporter or reportError elsewhere).",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // Only the harness's own pages are watched for Content Security Policy violations.
       "files": ["**/apps/web-e2e/src/**"],
       "excludeFiles": ["**/apps/web-e2e/src/harness/**"],
