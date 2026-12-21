@@ -17,7 +17,7 @@ test('creating a Note in one tab shows it in another open tab without reloading'
 
   await expect(tab1.getByRole('heading', { name: 'Synced across tabs' })).toBeVisible();
   await expect(tab2.getByRole('heading', { name: 'Synced across tabs' })).toBeVisible();
-  await expect(tab2.getByText('Created in the first tab')).toBeVisible();
+  await expect(tab2.getByRole('listitem').getByText('Created in the first tab')).toBeVisible();
 
   // Opening the synced Note from the second tab reaches its persisted detail route.
   await tab2.getByRole('heading', { name: 'Synced across tabs' }).click();
