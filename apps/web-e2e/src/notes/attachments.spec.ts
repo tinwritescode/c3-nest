@@ -32,9 +32,9 @@ test('an Owner attaches PNG, PDF and text files to a Note, views them via 5-minu
     { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Hello attachment!', 'utf8') },
   ]);
 
-  await expect(page.getByText('pixel.png')).toBeVisible();
-  await expect(page.getByText('spec.pdf')).toBeVisible();
-  await expect(page.getByText('notes.txt')).toBeVisible();
+  await expect(page.getByText('pixel.png', { exact: true })).toBeVisible();
+  await expect(page.getByText('spec.pdf', { exact: true })).toBeVisible();
+  await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('3 of 10')).toBeVisible();
 
   // Adding Attachments must never change the Note Version (ADR 0010).
@@ -48,9 +48,9 @@ test('an Owner attaches PNG, PDF and text files to a Note, views them via 5-minu
 
   // Reload to prove persistence in Postgres + MinIO.
   await page.reload();
-  await expect(page.getByText('pixel.png')).toBeVisible();
-  await expect(page.getByText('spec.pdf')).toBeVisible();
-  await expect(page.getByText('notes.txt')).toBeVisible();
+  await expect(page.getByText('pixel.png', { exact: true })).toBeVisible();
+  await expect(page.getByText('spec.pdf', { exact: true })).toBeVisible();
+  await expect(page.getByText('notes.txt', { exact: true })).toBeVisible();
 
   // View the image Attachment: loads inline from MinIO via 5-minute presigned URL without CSP errors.
   const imageItem = page.getByRole('listitem').filter({ hasText: 'pixel.png' });
@@ -110,7 +110,7 @@ test('attaching a file to a new Note saves the Note first and uploads the Attach
   await expect(page).toHaveURL(/\/notes\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('heading', { name: 'Trip Receipt' })).toBeVisible();
   await expect(page.getByText('Version 1')).toBeVisible();
-  await expect(page.getByText('receipt.txt')).toBeVisible();
+  await expect(page.getByText('receipt.txt', { exact: true })).toBeVisible();
   await expect(page.getByText('1 of 10')).toBeVisible();
   expect(problems).toEqual([]);
 });
