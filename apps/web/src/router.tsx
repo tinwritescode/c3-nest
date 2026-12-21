@@ -1,29 +1,46 @@
 import { createApiClient } from '@c3/web-data-access/api-client';
+import { apiFailure } from '@c3/web-data-access/errors';
 import { createQueryClient } from '@c3/web-data-access/query-client';
+import type { AnyRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 
 import { createAppRouter } from './app-router';
 import { accessToken } from './auth/access-token';
 import { publicEnv, receivePublicEnv } from './env/public-env';
 import { publicEnvSchema } from './env/schema';
+import { observeBrowser } from './observability/browser';
+import { reportError } from './observability/report-error';
+
+/** On the server the router turns a loader's error into a page and tells nobody. */
+function reportLoaderErrors(router: AnyRouter): void {
+  for (const { status, error } of router.state.matches) {
+    if (status === 'error' && apiFailure(error) === undefined) {
+      reportError(error);
+    }
+  }
+}
 
 /** TanStack Start calls this once per tab in the browser, and once per request on the server. */
 export function getRouter() {
   const api = createApiClient({ accessToken: () => accessToken() });
-  const queryClient = createQueryClient();
-  const router = createAppRouter({ api, queryClient });
+  const queryClient = createQueryClient({ reportError });
+  const router = createAppRouter({ api, queryClient, reportError });
 
   if (import.meta.env.SSR) {
     api.setConfig({ baseUrl: publicEnv().PUBLIC_API_URL });
   }
   router.update({
     ...router.options,
-    dehydrate: () => ({ publicEnv: publicEnv() }),
+    dehydrate: () => {
+      reportLoaderErrors(router);
+      return { publicEnv: publicEnv() };
+    },
     // Runs before the first render and before the cached queries arrive, whose keys hold the API URL.
     hydrate: (dehydrated) => {
       const env = publicEnvSchema.parse(dehydrated['publicEnv']);
       receivePublicEnv(env);
       api.setConfig({ baseUrl: env.PUBLIC_API_URL });
+      observeBrowser({ env, router });
     },
   });
   setupRouterSsrQueryIntegration({ router, queryClient });

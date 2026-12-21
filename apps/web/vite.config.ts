@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     // Relative to src/. The route tree is generated, so it is never committed.
     tanstackStart({ router: { generatedRouteTree: 'generated/route-tree.gen.ts' } }),
-    nitro({ plugins: ['./nitro/validate-env.ts'] }),
+    nitro({ plugins: ['./nitro/validate-env.ts', './nitro/observability.ts'] }),
     // After Start, whose compiler must see the source first.
     reactPlugins(),
   ],

@@ -4,18 +4,30 @@ import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { Fragment } from 'react';
 import { render } from 'vitest-browser-react';
 
-import { createAppRouter } from '../app-router';
+import { type AppRouter, createAppRouter } from '../app-router';
 import { Route as rootRoute } from '../routes/__root';
 
+interface AppOptions extends TestClientOptions {
+  /** Called with the app's router before anything renders. */
+  readonly onRouter?: (router: AppRouter) => void;
+}
+
 /** Renders the app's real routes at `path`, in the browser only: `renderApp('/notes')`. */
-export function renderApp(path: string, options?: TestClientOptions): ReturnType<typeof render> {
+export function renderApp(path: string, options: AppOptions = {}): ReturnType<typeof render> {
   // The test page already has an <html>.
   Object.assign(rootRoute.options, { shellComponent: Fragment });
   const { api, queryClient } = createTestClients(options);
   const history = createMemoryHistory({ initialEntries: [path] });
+  const router = createAppRouter({
+    api,
+    queryClient,
+    history,
+    ...(options.reportError === undefined ? {} : { reportError: options.reportError }),
+  });
+  options.onRouter?.(router);
   return render(
     <QueryClientProvider client={queryClient}>
-      <RouterProvider router={createAppRouter({ api, queryClient, history })} />
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 }

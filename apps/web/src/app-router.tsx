@@ -1,4 +1,5 @@
 import { type ApiClient, ApiProvider } from '@c3/web-data-access/api-client';
+import { apiFailure } from '@c3/web-data-access/errors';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
@@ -13,18 +14,30 @@ export interface RouterContext {
 }
 
 interface AppRouterOptions extends RouterContext {
+  /** Gets the errors a component threw. A failed request is reported where it fails, by Query. */
+  readonly reportError?: (error: unknown) => void;
   /** Tests pass a memory history; the app uses the address bar. */
   readonly history?: RouterHistory;
 }
 
 /** The routes with the app's defaults. `router.tsx` adds what only a running server provides. */
-export function createAppRouter({ api, queryClient, ...options }: AppRouterOptions) {
+export function createAppRouter({
+  api,
+  queryClient,
+  reportError = () => {},
+  ...options
+}: AppRouterOptions) {
   return createRouter({
     ...options,
     routeTree,
     context: { api, queryClient },
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: NotFound,
+    defaultOnCatch: (error: unknown) => {
+      if (apiFailure(error) === undefined) {
+        reportError(error);
+      }
+    },
     defaultPreload: 'intent',
     // Query decides what is stale, for preloading too.
     defaultPreloadStaleTime: 0,
@@ -32,3 +45,5 @@ export function createAppRouter({ api, queryClient, ...options }: AppRouterOptio
     Wrap: ({ children }) => <ApiProvider client={api}>{children}</ApiProvider>,
   });
 }
+
+export type AppRouter = ReturnType<typeof createAppRouter>;

@@ -4,6 +4,12 @@ import { z } from 'zod';
 export const publicEnvSchema = z.object({
   /** The API's origin. Server and browser use the same one, because it is part of the query keys. */
   PUBLIC_API_URL: z.url({ protocol: /^https?$/ }).transform((url) => url.replace(/\/+$/, '')),
+  /** Not a secret: it can only send events. Empty: nothing is sent, and the SDK is not loaded. */
+  PUBLIC_SENTRY_DSN: z.union([z.literal(''), z.url({ protocol: /^https?$/ })]).default(''),
+  /** The name Sentry shows this deployment under. */
+  PUBLIC_SENTRY_ENVIRONMENT: z.string().min(1).default('development'),
+  /** Share of page loads, from 0 to 1, whose trace and Web Vitals are sent. Errors always are. */
+  PUBLIC_SENTRY_TRACES_SAMPLE_RATE: z.coerce.number().min(0).max(1).default(0.1),
 });
 
 /** What only the server may see. */
