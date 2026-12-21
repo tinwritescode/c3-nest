@@ -93,3 +93,31 @@ export const SECURITY_HEADERS = {
   'X-Content-Type-Options': 'nosniff',
 } as const;
 ```
+
+## csrf-on-server-functions
+
+Register TanStack Start's `createCsrfMiddleware` for server functions in `apps/web/src/start.ts`.
+
+**Reason:** Server functions are same-origin RPC endpoints that may mutate cookies or server state. Without Origin and `Sec-Fetch-Site` verification, another site can trigger them with the browser's cookies.
+
+**Enforcer:** `test:apps/web/src/security/csrf.spec.ts#rejects a cross-site POST to a server function with 403`, `test:apps/web-e2e/src/security/csrf.spec.ts#a cross-site POST to a server function is rejected with 403`
+
+**Bad**
+
+```ts
+export const startInstance = createStart(() => ({
+  requestMiddleware: [cspMiddleware, localeMiddleware],
+}));
+```
+
+**Good**
+
+```ts
+export const csrfMiddleware = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === 'serverFn',
+});
+
+export const startInstance = createStart(() => ({
+  requestMiddleware: [csrfMiddleware, cspMiddleware, localeMiddleware, authMiddleware],
+}));
+```

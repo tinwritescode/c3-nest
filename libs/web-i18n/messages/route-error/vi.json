@@ -5,6 +5,9 @@
   "route_error_server_description": "Máy chủ chưa thể phản hồi. Vui lòng thử lại sau giây lát.",
   "route_error_network_title": "Không kết nối được với máy chủ",
   "route_error_network_description": "Vui lòng kiểm tra kết nối mạng hoặc thử lại sau giây lát.",
+  "route_error_unauthorized_title": "Phiên đăng nhập đã hết hạn",
+  "route_error_unauthorized_description": "Vui lòng đăng nhập lại để tiếp tục.",
+  "route_error_sign_in": "Đăng nhập",
   "route_error_retry": "Thử lại",
   "route_error_retrying": "Đang thử lại…"
 }

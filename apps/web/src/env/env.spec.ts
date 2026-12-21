@@ -4,10 +4,13 @@ import { parseEnv } from 'node:util';
 
 import { describe, expect, test } from 'vitest';
 
-import { validateEnv } from './env.server';
+import { serverEnv, validateEnv } from './env.server';
 import { publicEnvSchema, serverEnvSchema } from './schema';
 
 const example = parseEnv(readFileSync(resolve(import.meta.dirname, '../../.env.example'), 'utf8'));
+// "clerk.example.com$" in base64
+const CLERK_PUBLISHABLE_KEY = 'pk_live_Y2xlcmsuZXhhbXBsZS5jb20k';
+const CLERK_SECRET_KEY = 'sk_live_example_secret_key_for_tests';
 
 function messageOf(act: () => void): string {
   try {
@@ -45,5 +48,74 @@ describe('validateEnv', () => {
     expect(() => {
       validateEnv({ ...example, AUTH_MODE: undefined });
     }).toThrow(/AUTH_MODE/);
+  });
+
+  test('refuses dev-token in production', () => {
+    expect(() => {
+      validateEnv({ ...example, APP_ENV: 'production', AUTH_MODE: 'dev-token' });
+    }).toThrow(/AUTH_MODE/);
+
+    expect(() => {
+      validateEnv({
+        ...example,
+        APP_ENV: undefined,
+        NODE_ENV: 'production',
+        AUTH_MODE: 'dev-token',
+      });
+    }).toThrow(/AUTH_MODE/);
+
+    expect(() => {
+      validateEnv({ ...example, VERCEL_ENV: 'production', AUTH_MODE: 'dev-token' });
+    }).toThrow(/AUTH_MODE/);
+
+    expect(() => {
+      serverEnv({ ...example, APP_ENV: 'production', AUTH_MODE: 'dev-token' });
+    }).toThrow(/AUTH_MODE/);
+  });
+
+  test('allows dev-token in test mode even when NODE_ENV is production', () => {
+    expect(() => {
+      validateEnv({ ...example, APP_ENV: 'test', NODE_ENV: 'production', AUTH_MODE: 'dev-token' });
+    }).not.toThrow();
+  });
+
+  test('requires Clerk keys when AUTH_MODE is clerk, and allows production without JWT_SECRET', () => {
+    const message = messageOf(() => {
+      validateEnv({
+        ...example,
+        APP_ENV: 'production',
+        AUTH_MODE: 'clerk',
+        JWT_SECRET: '',
+        PUBLIC_CLERK_PUBLISHABLE_KEY: '',
+        CLERK_SECRET_KEY: '',
+      });
+    });
+    expect(message).toContain('PUBLIC_CLERK_PUBLISHABLE_KEY');
+    expect(message).toContain('CLERK_SECRET_KEY');
+    expect(message).not.toContain('JWT_SECRET');
+
+    expect(() => {
+      validateEnv({
+        ...example,
+        APP_ENV: 'production',
+        AUTH_MODE: 'clerk',
+        JWT_SECRET: '',
+        PUBLIC_CLERK_PUBLISHABLE_KEY: CLERK_PUBLISHABLE_KEY,
+        CLERK_SECRET_KEY,
+      });
+    }).not.toThrow();
+  });
+
+  test('rejects a publishable key put in CLERK_SECRET_KEY without leaking it', () => {
+    const message = messageOf(() => {
+      validateEnv({
+        ...example,
+        AUTH_MODE: 'clerk',
+        PUBLIC_CLERK_PUBLISHABLE_KEY: CLERK_PUBLISHABLE_KEY,
+        CLERK_SECRET_KEY: CLERK_PUBLISHABLE_KEY,
+      });
+    });
+    expect(message).toContain('CLERK_SECRET_KEY');
+    expect(message).not.toContain(CLERK_PUBLISHABLE_KEY);
   });
 });
