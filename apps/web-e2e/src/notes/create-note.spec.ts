@@ -78,6 +78,9 @@ test('a double-clicked or retried save sends one Idempotency-Key and creates onl
 
   await expect(page.getByRole('listitem')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Only once' })).toBeVisible();
+  // Wait for the mutation to settle (form resets only after the API response returns, not on
+  // the optimistic insert) before inspecting the captured response header or unrouting.
+  await expect(page.getByLabel('Title')).toHaveValue('');
   expect(sentKeys).toHaveLength(2);
   expect(sentKeys[0]).toMatch(/^[\w-]{36}$/);
   expect(sentKeys[1]).toBe(sentKeys[0]);
@@ -138,6 +141,7 @@ test('field validation rejects empty and over-limit titles, and server 422 maps 
   await page.getByRole('button', { name: 'Save Note' }).click();
   await expect(page.getByRole('listitem')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Valid Note' })).toBeVisible();
+  await expect(page.getByLabel('Title')).toHaveValue('');
 });
 
 test('a Draft survives leaving and returning to the form, then clears once saved', async ({
