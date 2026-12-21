@@ -10,6 +10,10 @@ export interface TestClientOptions {
   readonly retryDelay?: 'none' | 'real';
   /** What the app does with errors worth a look. By default a test ignores them. */
   readonly reportError?: (error: unknown) => void;
+  /** Override the Bearer token provider in tests. Defaults to a signed-in test token. */
+  readonly accessToken?: () => Promise<string | undefined>;
+  /** Called when any query or mutation fails with 401 Unauthorized. */
+  readonly onUnauthorized?: () => void;
 }
 
 interface TestClients {
@@ -21,12 +25,17 @@ interface TestClients {
 export function createTestClients({
   retryDelay = 'none',
   reportError = () => {},
+  accessToken = () => Promise.resolve('test-token'),
+  onUnauthorized,
 }: TestClientOptions = {}): TestClients {
   const api = createApiClient({
     baseUrl: API_URL,
-    accessToken: () => Promise.resolve('test-token'),
+    accessToken,
   });
-  const queryClient = createQueryClient({ reportError });
+  const queryClient = createQueryClient({
+    reportError,
+    ...(onUnauthorized === undefined ? {} : { onUnauthorized }),
+  });
   if (retryDelay === 'none') {
     const { queries, ...defaults } = queryClient.getDefaultOptions();
     queryClient.setDefaultOptions({ ...defaults, queries: { ...queries, retryDelay: 0 } });

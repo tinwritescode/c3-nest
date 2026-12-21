@@ -10,6 +10,7 @@ import { aNote, aNotePage, renderWithApi, test } from '../testing';
 
 const detail = 'what the API said';
 const PROBLEMS = {
+  401: { title: 'Unauthorized', status: 401, detail },
   404: { title: 'Not Found', status: 404, detail },
   428: { title: 'Precondition Required', status: 428, detail },
   429: { title: 'Too Many Requests', status: 429, detail },
@@ -98,6 +99,14 @@ test('does not ask again after a 404', async ({ api }) => {
   api.use(answersFirst(() => problemResponse(PROBLEMS[404])));
   const screen = await renderWithApi(<Titles />);
   await expect.element(screen.getByText('failed: not-found')).toBeVisible();
+});
+
+test('notifies onUnauthorized on a 401 without retrying', async ({ api }) => {
+  const onUnauthorized = vi.fn<() => void>();
+  api.use(answersFirst(() => problemResponse(PROBLEMS[401])));
+  const screen = await renderWithApi(<Titles />, { onUnauthorized });
+  await expect.element(screen.getByText('failed: unauthorized')).toBeVisible();
+  expect(onUnauthorized).toHaveBeenCalledTimes(1);
 });
 
 test('waits as long as a 429 asks for', async ({ api }) => {

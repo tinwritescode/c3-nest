@@ -4,6 +4,7 @@ import { localeRewrite } from '@c3/web-i18n';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
+import type { AuthSession } from './auth/session-types';
 import { NotFound } from './errors/not-found';
 import { RouteError } from './errors/route-error';
 import { routeTree } from './generated/route-tree.gen';
@@ -12,6 +13,7 @@ import { routeTree } from './generated/route-tree.gen';
 export interface RouterContext {
   readonly api: ApiClient;
   readonly queryClient: QueryClient;
+  readonly auth: AuthSession;
 }
 
 interface AppRouterOptions extends RouterContext {
@@ -25,6 +27,7 @@ interface AppRouterOptions extends RouterContext {
 export function createAppRouter({
   api,
   queryClient,
+  auth,
   reportError = () => {},
   ...options
 }: AppRouterOptions) {
@@ -32,7 +35,7 @@ export function createAppRouter({
     ...options,
     routeTree,
     rewrite: localeRewrite,
-    context: { api, queryClient },
+    context: { api, queryClient, auth },
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: NotFound,
     defaultOnCatch: (error: unknown) => {
