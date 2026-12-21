@@ -25,16 +25,18 @@ export default {
 
   // A route that needs more than `base`, by route id: '/notes/$noteId': 230. Say why.
   routes: {
-    // Composes the infinite NoteList (search/sort), NoteExport, CreateNoteForm (@tanstack/react-form
-    // plus its helper packages outside @tanstack/form-core), NewNoteAttachmentPicker, and live
-    // Note Events (hey-api's SSE client in @c3/api-contract) alongside the shared design system
-    // and theme switcher.
-    '/notes/': 205,
-    // Composes NoteDetail (with edit/delete dialogs and remote-deletion alert), NoteAttachments
-    // (presigned upload UI and private expiring view links), and live Note Events (hey-api's SSE
-    // client in @c3/api-contract) on top of the shared design system, theme switcher, and offline
+    // Composes the infinite NoteList (search/sort + Unsynced Note/pending-sync badges),
+    // NoteExport, CreateNoteForm (@tanstack/react-form plus its helper packages outside
+    // @tanstack/form-core, offline create queueing), NewNoteAttachmentPicker, the lazy offline
+    // Edit Conflict host, and live Note Events (hey-api's SSE client in @c3/api-contract)
+    // alongside the shared design system and theme switcher.
+    '/notes/': 207,
+    // Composes NoteDetail (with edit/delete dialogs, remote-deletion alert, Unsynced Note
+    // temporary-id sync, and offline Edit Conflict recovery), NoteAttachments (presigned upload
+    // UI and private expiring view links), and live Note Events (hey-api's SSE client in
+    // @c3/api-contract) on top of the shared design system, theme switcher, and offline
     // shell/IndexedDB persistence.
-    '/notes/$noteId': 198,
+    '/notes/$noteId': 200,
     // Bundles the CSV/JSON import parser and polling UI on top of the shared design system,
     // theme switcher, and offline shell/IndexedDB persistence hooks.
     '/notes/import': 195,

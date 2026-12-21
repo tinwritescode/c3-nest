@@ -2,6 +2,7 @@ import { createApiClient } from '@c3/web-data-access/api-client';
 import { apiFailure } from '@c3/web-data-access/errors';
 import type { QueryCachePersistence } from '@c3/web-data-access/persister';
 import { createQueryClient } from '@c3/web-data-access/query-client';
+import { onlineManager } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { getGlobalStartContext } from '@tanstack/react-start';
@@ -93,12 +94,21 @@ export function createConfiguredRouter({
   });
   router = createAppRouter({ api, queryClient, auth, flags, authSync, reportError });
 
-  // Load IndexedDB persistence and cross-tab sync in one lazy chunk outside the initial entry.
+  if (!import.meta.env.SSR && typeof navigator !== 'undefined') {
+    // TanStack Query's onlineManager defaults to true even when booting an offline shell reload.
+    onlineManager.setOnline(navigator.onLine);
+  }
+
+  // Load offline mutation defaults, IndexedDB persistence, and cross-tab sync in one lazy chunk
+  // outside the initial route entry.
   const activeRouter = router;
   const persistenceReady: Promise<QueryCachePersistence | undefined> = import.meta.env.SSR
     ? Promise.resolve(undefined)
     : import('./offline/browser-sync').then(({ attachBrowserSync }) => {
-        const handles = attachBrowserSync({ router: activeRouter, queryClient, auth }, pending);
+        const handles = attachBrowserSync(
+          { router: activeRouter, queryClient, auth, api },
+          pending,
+        );
         activeSync = handles.authSync;
         pending = undefined;
         return handles.persistence;

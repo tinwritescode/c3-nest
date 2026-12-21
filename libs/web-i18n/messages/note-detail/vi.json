@@ -39,6 +39,8 @@
   "note_detail_draft_aside_body_label": "Nội dung bản nháp",
   "note_detail_draft_aside_empty_body": "Bản nháp chưa có nội dung.",
   "note_detail_draft_aside_dismiss": "Đóng bản nháp",
+  "note_detail_unsynced_label": "Ghi chú chưa đồng bộ",
+  "note_detail_pending_sync_label": "Đang chờ đồng bộ",
   "note_detail_deleted_remotely_title": "Ghi chú này đã bị xóa",
   "note_detail_deleted_remotely_description": "Ghi chú này đã bị xóa trên một thiết bị khác."
 }

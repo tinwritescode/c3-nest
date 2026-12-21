@@ -1,18 +1,27 @@
 import {
+  handleCreateNote,
   handleGetNote,
   handleListNoteAttachments,
   handleListNotes,
   problemResponse,
 } from '@c3/api-contract/msw';
+import { zCreateNoteBody } from '@c3/api-contract/zod';
 import { anAttachment, aNote, aNotePage, test } from '@c3/web-data-access/testing';
+import { onlineManager } from '@tanstack/react-query';
 import { delay, HttpResponse } from 'msw';
-import { expect } from 'vitest';
+import { afterEach, expect } from 'vitest';
 
-import { DEFAULT_PENDING_MS } from '../app-router';
+import { type AppRouter, DEFAULT_PENDING_MS } from '../app-router';
 import { renderApp } from '../testing/render-app';
 
 const EXISTING_ID = '550e8400-e29b-41d4-a716-446655440000';
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
+const SYNCED_NOTE_ID = '770e8400-e29b-41d4-a716-446655440000';
+
+afterEach(() => {
+  onlineManager.setOnline(true);
+  window.localStorage.clear();
+});
 
 test('invalid search params fall back to defaults', async ({ api }) => {
   api.use(
@@ -152,4 +161,58 @@ test('a Vietnamese Note page stays in Vietnamese', async ({ api }) => {
   await expect
     .element(screen.getByRole('link', { name: 'Quay lại danh sách ghi chú' }))
     .toHaveAttribute('href', '/vi/notes');
+});
+
+test('an Unsynced Note route loads from cache and updates the URL in place when synced', async ({
+  api,
+}) => {
+  const requestedNoteIds: string[] = [];
+  api.use(
+    handleListNotes({ body: aNotePage([]) }),
+    handleListNoteAttachments({ body: { items: [] } }),
+    handleGetNote(({ params }) => {
+      if (params.id === 'events') {
+        return undefined;
+      }
+      requestedNoteIds.push(params.id);
+      return HttpResponse.json(aNote({ id: SYNCED_NOTE_ID, title: 'Synced offline note' }));
+    }),
+    handleCreateNote(async ({ request }) => {
+      const payload = zCreateNoteBody.parse(await request.json());
+      return HttpResponse.json(
+        aNote({ id: SYNCED_NOTE_ID, title: payload.title, body: payload.body ?? '', version: 1 }),
+        { status: 201 },
+      );
+    }),
+  );
+
+  let router: AppRouter | undefined;
+  const screen = await renderApp('/notes', {
+    onRouter: (instance) => {
+      router = instance;
+    },
+  });
+  await expect.element(screen.getByText('No Notes yet')).toBeVisible();
+
+  // Go offline, create an Unsynced Note, and navigate into its temporary URL.
+  onlineManager.setOnline(false);
+  await screen.getByLabelText('Title').fill('Synced offline note');
+  await screen.getByLabelText('Body').fill('Written on the train');
+  await screen.getByRole('button', { name: 'Save Note' }).click();
+
+  await screen.getByRole('link', { name: /Synced offline note/u }).click();
+  await expect
+    .element(screen.getByRole('heading', { level: 1, name: 'Synced offline note' }))
+    .toBeVisible();
+  await expect.element(screen.getByText('Unsynced Note')).toBeVisible();
+  expect(router?.state.location.pathname).toMatch(/^\/notes\/temp-[\da-f-]+$/u);
+  expect(requestedNoteIds).toEqual([]);
+
+  // Reconnect: the URL updates in place to the real API UUID without moving the Owner off the page.
+  onlineManager.setOnline(true);
+  await expect.poll(() => router?.state.location.pathname).toBe(`/notes/${SYNCED_NOTE_ID}`);
+  await expect.element(screen.getByText('Unsynced Note')).not.toBeInTheDocument();
+  await expect
+    .element(screen.getByRole('heading', { level: 1, name: 'Synced offline note' }))
+    .toBeVisible();
 });

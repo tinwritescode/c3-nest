@@ -11,6 +11,7 @@ import { onlineManager, type QueryClient } from '@tanstack/react-query';
 
 import type { ApiClient } from '../api-client';
 import { ApiError } from '../errors';
+import { isTemporaryNoteId } from '../offline-sync';
 
 /**
  * Loads the Notes infinite list for the `/notes/` route. Returns cached data (including data
@@ -40,6 +41,19 @@ export async function loadNoteDetail(
 ): Promise<NoteResponseDto> {
   const options = getNoteOptions({ client: api, path: { id: noteId } });
   const existing = queryClient.getQueryData(options.queryKey);
+
+  // Unsynced Notes exist only in local cache until their queued create succeeds; never query the API.
+  if (isTemporaryNoteId(noteId)) {
+    if (existing !== undefined) {
+      return existing;
+    }
+    const seeded = seedNoteFromListCache(queryClient, api, noteId);
+    if (seeded !== undefined) {
+      return seeded;
+    }
+    throw new ApiError({ kind: 'not-found', requestId: '' });
+  }
+
   if (existing !== undefined) {
     return queryClient.query({
       ...options,
@@ -70,6 +84,9 @@ export async function loadNoteAttachments(
   api: ApiClient,
   noteId: string,
 ): Promise<AttachmentListResponseDto> {
+  if (isTemporaryNoteId(noteId)) {
+    return { items: [] };
+  }
   const options = listNoteAttachmentsOptions({ client: api, path: { noteId } });
   const existing = queryClient.getQueryData(options.queryKey);
   if (existing !== undefined) {

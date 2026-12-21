@@ -6,6 +6,7 @@ import {
   type FeatureFlagClient,
   type FeatureFlagOverrides,
 } from '../feature-flags';
+import { registerOfflineNoteMutations } from '../offline-mutations';
 import { createQueryClient } from '../query-client';
 
 import { API_URL } from './api-test';
@@ -51,6 +52,7 @@ export function createTestClients({
     const { queries, ...defaults } = queryClient.getDefaultOptions();
     queryClient.setDefaultOptions({ ...defaults, queries: { ...queries, retryDelay: 0 } });
   }
+  registerOfflineNoteMutations(queryClient, api);
   nextTestFlagDomain += 1;
   const flags = createFeatureFlagClient({
     domain: `c3-test-${nextTestFlagDomain}`,
