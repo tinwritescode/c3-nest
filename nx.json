@@ -35,23 +35,27 @@
   "targetDefaults": {
     "build": {
       "cache": true,
-      "dependsOn": ["^build"],
+      "dependsOn": ["^build", "^generate:messages"],
       "inputs": ["production", "^production"]
     },
     "typecheck": {
       "cache": true,
+      "dependsOn": ["^generate:messages"],
       "inputs": ["default", "^production"]
     },
     "typecheck:tsgo": {
       "cache": true,
+      "dependsOn": ["^generate:messages"],
       "inputs": ["default", "^production"]
     },
     "lint": {
       "cache": true,
+      "dependsOn": ["^generate:messages"],
       "inputs": ["default", "^default", "lintConfig"]
     },
     "test": {
       "cache": true,
+      "dependsOn": ["^generate:messages"],
       "inputs": [
         "default",
         "^production",
@@ -62,6 +66,7 @@
     },
     "lint:eslint": {
       "cache": true,
+      "dependsOn": ["^generate:messages"],
       "inputs": ["default", "^default", "lintConfig"]
     }
   }

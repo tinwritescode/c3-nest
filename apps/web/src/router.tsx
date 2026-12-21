@@ -3,6 +3,7 @@ import { apiFailure } from '@c3/web-data-access/errors';
 import { createQueryClient } from '@c3/web-data-access/query-client';
 import type { AnyRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
+import { getGlobalStartContext } from '@tanstack/react-start';
 
 import { createAppRouter } from './app-router';
 import { accessToken } from './auth/access-token';
@@ -28,6 +29,9 @@ export function getRouter() {
 
   if (import.meta.env.SSR) {
     api.setConfig({ baseUrl: publicEnv().PUBLIC_API_URL });
+    const { nonce } = getGlobalStartContext() ?? {};
+    // In the browser the router reads the nonce from the page.
+    router.update({ ...router.options, ssr: nonce === undefined ? {} : { nonce } });
   }
   router.update({
     ...router.options,

@@ -7,3 +7,4 @@ Playwright against the built web app, the real API and an empty database. Read `
 - A test that needs other limits or a failing server starts its own with `startApi` or `startWeb` from `src/stack` and stops it in `finally`. Each takes seconds on CI, so share the stack when you can.
 - Every server listens on port 0 and every database has a random name: several worktrees run at once.
 - After a failure, read `stack-logs/` for the servers and `test-results/` for the trace.
+- "the Content Security Policy blocked something" at the end of a test: the lines below it name the directive and what it blocked. See `docs/rules/web-security.md`.

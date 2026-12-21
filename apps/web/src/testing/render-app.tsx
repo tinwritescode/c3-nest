@@ -1,4 +1,5 @@
 import { createTestClients, type TestClientOptions } from '@c3/web-data-access/testing';
+import { setTestLocale } from '@c3/web-i18n/testing';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, RouterProvider } from '@tanstack/react-router';
 import { Fragment } from 'react';
@@ -12,10 +13,15 @@ interface AppOptions extends TestClientOptions {
   readonly onRouter?: (router: AppRouter) => void;
 }
 
-/** Renders the app's real routes at `path`, in the browser only: `renderApp('/notes')`. */
+/**
+ * Renders the app's real routes at `path`, in the browser only: `renderApp('/notes')`, or
+ * `renderApp('/vi/notes')` in Vietnamese.
+ */
 export function renderApp(path: string, options: AppOptions = {}): ReturnType<typeof render> {
   // The test page already has an <html>.
   Object.assign(rootRoute.options, { shellComponent: Fragment });
+  // The memory history leaves the test page's own address as it is.
+  setTestLocale({ fromPath: path });
   const { api, queryClient } = createTestClients(options);
   const history = createMemoryHistory({ initialEntries: [path] });
   const router = createAppRouter({

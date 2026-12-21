@@ -1,0 +1,10 @@
+{
+  "route_error_unexpected_title": "Đã xảy ra lỗi",
+  "route_error_unexpected_description": "Không thể hiển thị trang này. Vui lòng thử lại.",
+  "route_error_server_title": "Hệ thống đang gặp sự cố",
+  "route_error_server_description": "Máy chủ chưa thể phản hồi. Vui lòng thử lại sau giây lát.",
+  "route_error_network_title": "Không kết nối được với máy chủ",
+  "route_error_network_description": "Vui lòng kiểm tra kết nối mạng hoặc thử lại sau giây lát.",
+  "route_error_retry": "Thử lại",
+  "route_error_retrying": "Đang thử lại…"
+}

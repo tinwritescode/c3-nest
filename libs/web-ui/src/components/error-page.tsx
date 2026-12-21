@@ -1,3 +1,4 @@
+import { m } from '@c3/web-i18n';
 import type { ReactNode } from 'react';
 
 interface ErrorPageProps {
@@ -20,7 +21,8 @@ export function ErrorPage({ title, description, requestId, children }: ErrorPage
       {children}
       {requestId === undefined ? null : (
         <p className="text-muted-foreground text-sm">
-          Request id: <code className="text-foreground font-mono break-all">{requestId}</code>
+          {m.error_page_request_id()}{' '}
+          <code className="text-foreground font-mono break-all">{requestId}</code>
         </p>
       )}
     </main>

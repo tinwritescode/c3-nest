@@ -1,5 +1,6 @@
 import { listNotesOptions } from '@c3/api-contract/react-query';
 import { useApiClient } from '@c3/web-data-access/api-client';
+import { m } from '@c3/web-i18n';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@c3/web-ui/empty';
 import { Item, ItemContent, ItemDescription, ItemGroup } from '@c3/web-ui/item';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -13,8 +14,8 @@ export function NoteList() {
     return (
       <Empty className="border">
         <EmptyHeader>
-          <EmptyTitle>No Notes yet</EmptyTitle>
-          <EmptyDescription>Notes you create will appear here.</EmptyDescription>
+          <EmptyTitle>{m.note_list_empty_title()}</EmptyTitle>
+          <EmptyDescription>{m.note_list_empty_description()}</EmptyDescription>
         </EmptyHeader>
       </Empty>
     );

@@ -96,8 +96,11 @@
     "eslint/no-await-in-loop": "off",
 
     // Local rules
+    "c3/locale-at-render": "error",
     "c3/no-env-outside-module": "error",
     "c3/no-hand-written-contract": "error",
+    "c3/no-hardcoded-strings": "error",
+    "c3/no-unlocalized-link": "error",
     "c3/require-disable-reason": "error",
     "c3/route-files-compose": "error",
     "c3/slice-layers": "error",
@@ -153,6 +156,38 @@
       // holds the rule itself.
       "files": ["api/**", "apps/api/**", "libs/api-contract/**", "tools/oxc/src/**"],
       "rules": { "c3/no-hand-written-contract": "off" },
+    },
+    {
+      // Only the harness's own pages are watched for Content Security Policy violations.
+      "files": ["**/apps/web-e2e/src/**"],
+      "excludeFiles": ["**/apps/web-e2e/src/harness/**"],
+      "rules": {
+        "eslint/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@playwright/test",
+                "importNames": ["test"],
+                "message": "Import it from src/harness, which fails the test on a Content Security Policy violation.",
+              },
+            ],
+          },
+        ],
+        "eslint/no-restricted-properties": [
+          "error",
+          {
+            "object": "browser",
+            "property": "newContext",
+            "message": "Use the openDevice fixture, which fails the test on a Content Security Policy violation.",
+          },
+          {
+            "object": "browser",
+            "property": "newPage",
+            "message": "Use the openDevice fixture, which fails the test on a Content Security Policy violation.",
+          },
+        ],
+      },
     },
   ],
   // .gitignore already covers build output.
