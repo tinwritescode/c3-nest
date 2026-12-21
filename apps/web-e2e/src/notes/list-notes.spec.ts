@@ -1,4 +1,4 @@
-import { expect, seedNotes, test } from '../harness';
+import { expect, pageProblems, seedNotes, test } from '../harness';
 
 test('an Owner sees their Notes, and nobody else’s', async ({ page, owner, otherOwner }) => {
   await seedNotes(owner, [{ title: 'Groceries', body: 'Milk and eggs' }, { title: 'Ideas' }]);
@@ -52,13 +52,7 @@ test('the browser takes over without asking the API again, then keeps the list f
       apiRequests.push(request.url());
     }
   });
-  const problems: string[] = [];
-  page.on('pageerror', (error) => problems.push(error.message));
-  page.on('console', (message) => {
-    if (message.type() === 'error') {
-      problems.push(message.text());
-    }
-  });
+  const problems = pageProblems(page);
   await page.clock.install();
 
   await page.goto('/notes', { waitUntil: 'networkidle' });

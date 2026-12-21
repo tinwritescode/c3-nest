@@ -1,0 +1,10 @@
+{
+  "route_error_unexpected_title": "Something went wrong",
+  "route_error_unexpected_description": "This page could not be shown. Trying again may help.",
+  "route_error_server_title": "Something went wrong on our side",
+  "route_error_server_description": "The server could not answer. Try again in a moment.",
+  "route_error_network_title": "We could not reach the server",
+  "route_error_network_description": "Check your connection, or try again in a moment.",
+  "route_error_retry": "Try again",
+  "route_error_retrying": "Trying again…"
+}

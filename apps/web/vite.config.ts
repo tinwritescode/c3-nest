@@ -1,3 +1,4 @@
+import { messagesPlugin } from '@c3/web-i18n/vite';
 import { bundleReport } from '@c3/web-util/bundle-report';
 import { browserTargets, reactPlugins } from '@c3/web-util/vite';
 import tailwindcss from '@tailwindcss/vite';
@@ -33,6 +34,7 @@ export default defineConfig({
   environments: { client: { build: { target: browserTargets(import.meta.dirname) } } },
   plugins: [
     tailwindcss(),
+    messagesPlugin(),
     zodWithoutEval,
     // Relative to src/. The route tree is generated, so it is never committed.
     tanstackStart({ router: { generatedRouteTree: 'generated/route-tree.gen.ts' } }),

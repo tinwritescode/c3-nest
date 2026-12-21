@@ -96,8 +96,11 @@
     "eslint/no-await-in-loop": "off",
 
     // Local rules
+    "c3/locale-at-render": "error",
     "c3/no-env-outside-module": "error",
     "c3/no-hand-written-contract": "error",
+    "c3/no-hardcoded-strings": "error",
+    "c3/no-unlocalized-link": "error",
     "c3/require-disable-reason": "error",
     "c3/route-files-compose": "error",
     "c3/slice-layers": "error",

@@ -1,4 +1,5 @@
 import { type ApiClient, ApiProvider } from '@c3/web-data-access/api-client';
+import { localeRewrite } from '@c3/web-i18n';
 import type { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
@@ -22,6 +23,7 @@ export function createAppRouter({ api, queryClient, ...options }: AppRouterOptio
   return createRouter({
     ...options,
     routeTree,
+    rewrite: localeRewrite,
     context: { api, queryClient },
     defaultErrorComponent: RouteError,
     defaultNotFoundComponent: NotFound,
