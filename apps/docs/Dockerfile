@@ -8,6 +8,7 @@ COPY package.json bun.lock bunfig.toml tsconfig.base.json ./
 COPY --parents apps/*/package.json libs/*/package.json ./
 RUN bun install --frozen-lockfile --filter @c3/docs
 COPY apps/docs/ ./apps/docs/
+COPY docs/rules/ ./docs/rules/
 WORKDIR /src/apps/docs
 ARG PUBLIC_SITE_URL=https://c3.tinwritescode.xyz
 ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}

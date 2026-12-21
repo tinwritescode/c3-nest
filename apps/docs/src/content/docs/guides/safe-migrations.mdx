@@ -5,6 +5,8 @@ description: Zero-downtime Expand–Contract policy enforced automatically by C3
 
 import { Steps, Aside } from '@astrojs/starlight/components';
 
+The enforced rules are in [API migrations](/rules/api-migrations/). This guide explains the workflow behind [`deprecate-before-drop`](/rules/api-migrations/#deprecate-before-drop).
+
 **Golden Rule:** Never `DROP TABLE` or `DROP COLUMN` in the same release that removes application code referencing it.
 
 <Aside type="danger" title="Why Immediate Drops Break Production">
