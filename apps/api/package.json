@@ -101,7 +101,8 @@
           {
             "env": "TEST_DATABASE_URL"
           },
-          "{workspaceRoot}/.env.example"
+          "{workspaceRoot}/.env.example",
+          "{workspaceRoot}/docker-compose.yml"
         ]
       },
       "prove:parity": {
